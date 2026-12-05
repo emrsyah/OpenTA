@@ -46,10 +46,32 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+
+  /* Motion: strong curves; built-in CSS easings are too weak. */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Tactile elevation: a fine ring + one crisp drop, never a big soft blur. */
+  --shadow-raised: var(--elev-raised);
+  --shadow-card: var(--elev-card);
+  --shadow-menu: var(--elev-menu);
+  --shadow-modal: var(--elev-modal);
+  --shadow-primary: var(--elev-primary);
 }
 
 :root {
-  --radius: 0rem;
+  /* 6px base: controls 4px (md), cards & overlays 6px (lg). */
+  --radius: 0.375rem;
+
+  --elev-raised: 0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px 0 oklch(0 0 0 / 0.12);
+  --elev-card: 0 0 0 1px oklch(0 0 0 / 0.07), 0 1px 2px 0 oklch(0 0 0 / 0.12),
+    0 3px 4px -2px oklch(0 0 0 / 0.06);
+  --elev-menu: 0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px 0 oklch(0 0 0 / 0.12),
+    0 4px 8px -4px oklch(0 0 0 / 0.1);
+  --elev-modal: 0 0 0 1px oklch(0 0 0 / 0.07), 0 1px 2px 0 oklch(0 0 0 / 0.12),
+    0 6px 8px -4px oklch(0 0 0 / 0.12);
+  --elev-primary: inset 0 0 0 1px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.16);
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -84,6 +106,17 @@
 }
 
 .dark {
+  /* Dark elevation: a 0.5px outline lighter than the fill + a tight black drop.
+     The outline is translucent white so it follows whatever surface it sits on. */
+  --elev-raised: 0 0 0 0.5px oklch(1 0 0 / 0.14), 0 1px 2px 0 oklch(0 0 0 / 0.5);
+  --elev-card: 0 0 0 0.5px oklch(1 0 0 / 0.1), 0 1px 2px 0 oklch(0 0 0 / 0.5),
+    0 3px 4px -2px oklch(0 0 0 / 0.4);
+  --elev-menu: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.5),
+    0 4px 8px -4px oklch(0 0 0 / 0.5);
+  --elev-modal: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.5),
+    0 6px 8px -4px oklch(0 0 0 / 0.6);
+  --elev-primary: inset 0 0 0 0.5px oklch(1 0 0 / 0.18), 0 1px 2px 0 oklch(0 0 0 / 0.5);
+
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -125,12 +158,36 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background: oklch(from var(--primary) l c h / 0.3);
+  }
+}
+
+/* Reduced motion: keep fades, drop travel and scale. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot$="-content"],
+  [data-slot$="-overlay"] {
+    --tw-enter-scale: 1;
+    --tw-exit-scale: 1;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-translate-x: 0;
+    --tw-exit-translate-y: 0;
+  }
 }
 
 @layer components {
   .markdown-content {
     & h1 {
-      @apply text-2xl font-bold mt-6 mb-3 leading-tight;
+      @apply text-2xl font-semibold tracking-tight mt-6 mb-3 leading-tight;
     }
 
     & h2 {
@@ -278,5 +335,17 @@
 }
 
 .refinement-fade-in {
-  animation: refinement-fade-in 300ms ease-out;
+  animation: refinement-fade-in 240ms var(--ease-snappy);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refinement-fade-in {
+    animation-name: fade-in-only;
+  }
+}
+
+@keyframes fade-in-only {
+  from {
+    opacity: 0;
+  }
 }
