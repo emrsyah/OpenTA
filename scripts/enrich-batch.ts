@@ -22,6 +22,7 @@ import {
   checkFigures,
   ENRICH_PROMPT_VERSION,
   enrichSchema,
+  METRICS,
 } from "../src/lib/research/enrich";
 
 const WORK = ".enrich-work";
@@ -80,7 +81,26 @@ function normaliseAliases(rec: unknown) {
     typeof r.research_type === "string"
       ? RESEARCH_TYPE_ALIASES[r.research_type]
       : undefined;
-  return alias ? { ...r, research_type: alias } : rec;
+  // Over-long lists: keep the first N (dropping extras invents nothing).
+  const cap = (v: unknown, n: number) =>
+    Array.isArray(v) && v.length > n ? v.slice(0, n) : v;
+  const o = r as Record<string, unknown>;
+  return {
+    ...o,
+    ...(alias ? { research_type: alias } : {}),
+    methods: cap(o.methods, 6),
+    keywords: cap(o.keywords, 8),
+    key_figures: (cap(o.key_figures, 5) as unknown[] | undefined)?.map((f) =>
+      // A metric outside the list is by definition "lainnya" (other).
+      f &&
+      typeof f === "object" &&
+      !(METRICS as readonly unknown[]).includes(
+        (f as { metric?: unknown }).metric,
+      )
+        ? { ...f, metric: "lainnya" }
+        : f,
+    ),
+  };
 }
 
 const contentWords = (s: string) =>
