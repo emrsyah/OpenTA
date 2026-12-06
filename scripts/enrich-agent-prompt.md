@@ -39,7 +39,9 @@ Rules:
   "pengembangan_sistem"; "perancangan_desain" is for visual, product, interior or
   architectural design work.
 - key_figures: only numbers literally written in the abstract (results, dataset size,
-  respondents). Never compute, convert or round. The quote must be an exact substring of
+  respondents). Never compute, convert or round. Leave out background statistics and
+  figures cited from other sources (national data, market size, prior studies): only
+  this study's own data and results. The quote must be an exact substring of
   the abstract and the display string must appear inside the quote. If unsure, leave the
   figure out.
 - Respect the max counts (methods ≤ 6, key_figures ≤ 5, keywords ≤ 8). Valid JSON only.

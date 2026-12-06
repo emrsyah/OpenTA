@@ -67,6 +67,21 @@ await sql.unsafe(`
 await mkdir(DONE, { recursive: true });
 
 type InRow = { id: number; title: string; abstract: string };
+
+/** Unambiguous short forms agents write for enum values. Anything else still fails. */
+const RESEARCH_TYPE_ALIASES: Record<string, string> = {
+  kuantitatif: "kuantitatif_survei",
+  survei: "kuantitatif_survei",
+};
+function normaliseAliases(rec: unknown) {
+  if (!rec || typeof rec !== "object") return rec;
+  const r = rec as { research_type?: unknown };
+  const alias =
+    typeof r.research_type === "string"
+      ? RESEARCH_TYPE_ALIASES[r.research_type]
+      : undefined;
+  return alias ? { ...r, research_type: alias } : rec;
+}
 const files = async () => readdir(WORK);
 const readJson = async <T>(f: string) =>
   JSON.parse(await readFile(`${WORK}/${f}`, "utf8")) as T;
@@ -137,7 +152,7 @@ if (cmd === "export") {
     for (const rec of records) {
       const id = (rec as { id?: unknown })?.id;
       const abstract = typeof id === "number" ? abstracts.get(id) : undefined;
-      const parsed = enrichSchema.safeParse(rec);
+      const parsed = enrichSchema.safeParse(normaliseAliases(rec));
       if (!abstract || !parsed.success) {
         rejected++;
         console.warn(
