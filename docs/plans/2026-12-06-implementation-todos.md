@@ -41,8 +41,10 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 - [x] 3.3 Audit data (`scripts/audit-catalog.ts`, read-only di DB produksi): hasil di §1 dokumen usulan
 - [x] 3.4 Index pencarian di produksi: HNSW halfvec (91 MB; versi penuh 273 MB membuat DB >500 MB, diganti) + GIN full-text berbobot. DB 373 MB.
 - [x] 3.5 Lapisan `src/lib/research/` (langkah B): `search()` hybrid (RRF vektor + kata kunci, filter di kedua lengan, facet atas kandidat), `catalog-meta` (jenis karya, prodi dari `publisher`), stoplist Indonesia. Agent chat sudah memakai `search()` (jalur lama jadi cadangan). Uji: `bun scripts/try-search.ts`.
-  - Kunci Voyage di `.env` ditolak (`Forbidden`): lengan semantik mati, pencarian jatuh ke kata kunci saja. Perlu kunci baru.
-  - Peringkat kata kunci memakai judul + subjek saja (396 ms vs 3,1 dtk dengan abstrak). Kolom `tsvector` tersimpan akan memperbaikinya: menunggu OK user.
+  - Kunci Voyage diganti user; mode hybrid jalan.
+- [x] 3.6 Kolom `catalog.search_tsv` tersimpan + trigger + GIN (`scripts/add-search-tsv.ts`), index ekspresi lama dihapus. Peringkat kata kunci kembali memakai abstrak. DB 428 MB.
+- [x] 3.7 Fungsi `catalog_semantic_search()` (PL/pgSQL, `scripts/add-semantic-search-fn.ts`): pencarian jadi satu statement tanpa transaksi (DB di ap-southeast-2, tiap round trip mahal). Filter selektif (<5.000 baris) memakai scan eksak, sisanya HNSW + iterative scan.
+  - Ukuran dari laptop dev: ±2,5–3 dtk per pencarian (Voyage ±1,5 dtk + DB ±1 dtk). Di produksi tergantung region server: sebaiknya dekat Sydney.
   - `total` dengan query = jumlah kandidat gabungan (maks ±200), bukan "semua yang menyebut kata".
 
 ## 4. Fitur (UI + backend), berurutan

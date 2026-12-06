@@ -10,7 +10,7 @@ import {
   varchar,
   vector,
 } from "drizzle-orm/pg-core";
-import { CATALOG_HALFVEC_SQL, CATALOG_TSV_SQL } from "./catalog-search";
+import { CATALOG_HALFVEC_SQL, tsvector } from "./catalog-search";
 
 export const catalogType = pgEnum("catalog_type", [
   "Artikel - Restricted Use",
@@ -66,6 +66,8 @@ export const catalog = pgTable(
     accessLink: text("access_link"),
     abstract: text(),
     embedding: vector({ dimensions: 1024 }),
+    /** Written by trigger catalog_search_tsv_trg; never set it from the app. */
+    searchTsv: tsvector("search_tsv"),
   },
   (table) => [
     index("catalog_publication_year_idx").using(
@@ -82,9 +84,7 @@ export const catalog = pgTable(
       "hnsw",
       sql.raw(`(${CATALOG_HALFVEC_SQL}) halfvec_cosine_ops`),
     ),
-    index("catalog_search_tsv_idx").using(
-      "gin",
-      sql.raw(`(${CATALOG_TSV_SQL})`),
-    ),
+    // Column + trigger + index from scripts/add-search-tsv.ts.
+    index("catalog_search_tsv_col_idx").using("gin", table.searchTsv),
   ],
 );

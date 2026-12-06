@@ -1,18 +1,16 @@
 /**
- * Adds the two search indexes on `catalog` (TODO 3.4). Additive only; safe to re-run.
+ * Adds the vector search index on `catalog` (TODO 3.4). Additive only; safe to re-run.
+ * (The full-text side now lives in scripts/add-search-tsv.ts.)
  * Uses CREATE INDEX CONCURRENTLY, which cannot run inside a transaction, so this is
  * a script rather than a drizzle-kit migration. The indexes are also declared in
  * src/db/schema/catalog.ts so drizzle-kit sees them.
  *
  *   bun scripts/apply-search-indexes.ts
  *
- * Undo: DROP INDEX CONCURRENTLY catalog_embedding_halfvec_idx; DROP INDEX CONCURRENTLY catalog_search_tsv_idx;
+ * Undo: DROP INDEX CONCURRENTLY catalog_embedding_halfvec_idx;
  */
 import postgres from "postgres";
-import {
-  CATALOG_HALFVEC_SQL,
-  CATALOG_TSV_SQL,
-} from "../src/db/schema/catalog-search";
+import { CATALOG_HALFVEC_SQL } from "../src/db/schema/catalog-search";
 
 const url = process.env.DIRECT_URL || process.env.DATABASE_URL;
 if (!url) throw new Error("DIRECT_URL or DATABASE_URL is not set");
@@ -48,10 +46,8 @@ const steps: Array<[string, string]> = [
     "catalog_embedding_halfvec_idx",
     `create index concurrently if not exists catalog_embedding_halfvec_idx on catalog using hnsw ((${CATALOG_HALFVEC_SQL}) halfvec_cosine_ops)`,
   ],
-  [
-    "catalog_search_tsv_idx",
-    `create index concurrently if not exists catalog_search_tsv_idx on catalog using gin ((${CATALOG_TSV_SQL}))`,
-  ],
+  // The full-text expression index (catalog_search_tsv_idx) was replaced by the
+  // stored column + index in scripts/add-search-tsv.ts. Not recreated here.
 ];
 
 for (const [name, statement] of steps) {

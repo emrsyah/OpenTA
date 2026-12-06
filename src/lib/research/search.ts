@@ -3,8 +3,8 @@
  * (weighted Indonesian full-text), fused with reciprocal rank fusion (RRF),
  * with structured filters applied inside both arms.
  *
- * Indexes: catalog_embedding_halfvec_idx, catalog_search_tsv_idx
- * (scripts/apply-search-indexes.ts). The expressions below must match them.
+ * Indexes: catalog_embedding_halfvec_idx (scripts/apply-search-indexes.ts) and
+ * catalog_search_tsv_col_idx on the stored search_tsv column (scripts/add-search-tsv.ts).
  */
 import {
   and,
@@ -19,11 +19,6 @@ import {
 } from "drizzle-orm";
 import { db } from "@/db";
 import { catalog, catalogType } from "@/db/schema/catalog";
-import {
-  CATALOG_HALFVEC_SQL,
-  CATALOG_RANK_TSV_SQL,
-  CATALOG_TSV_SQL,
-} from "@/db/schema/catalog-search";
 import { parseEditorField } from "@/lib/lecturer-utils";
 import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 import {
@@ -49,9 +44,7 @@ const CANDIDATES = 100;
 /** RRF constant: the usual 60 keeps one arm's top hit from dominating. */
 const RRF_K = 60;
 
-const TSV = sql.raw(`(${CATALOG_TSV_SQL})`);
-const RANK_TSV = sql.raw(`(${CATALOG_RANK_TSV_SQL})`);
-const HALFVEC = sql.raw(CATALOG_HALFVEC_SQL);
+const TSV = sql.raw("search_tsv");
 
 interface Row {
   id: number;
@@ -172,35 +165,25 @@ function facetsOf(cards: PaperCard[]): SearchFacets {
 async function hybridRows(
   query: string,
   where: SQL[],
+  filters: SearchFilters | undefined,
   embedding: number[] | null,
 ): Promise<Row[]> {
   const filter = where.length ? and(...where) : sql`true`;
   const terms = keywordTerms(query);
   const fts = sql`
-    select id, row_number() over (order by ts_rank_cd(${RANK_TSV}, q, 32) desc, publication_year desc nulls last) as r
+    select id, row_number() over (order by ts_rank_cd(${TSV}, q, 32) desc, publication_year desc nulls last) as r
     from ${catalog}, ${anyWordQuery(terms.join(" "))} q
     where ${terms.length ? sql`true` : sql`false`} and ${TSV} @@ q and ${filter}
-    order by ts_rank_cd(${RANK_TSV}, q, 32) desc, publication_year desc nulls last
+    order by ts_rank_cd(${TSV}, q, 32) desc, publication_year desc nulls last
     limit ${CANDIDATES}`;
 
-  return db.transaction(async (tx) => {
-    let fused: SQL;
-    if (embedding) {
-      const vec = `[${embedding.join(",")}]`;
-      // ef_search must be >= the rows we want; iterative scan keeps filtered searches from coming back short.
-      await tx.execute(
-        sql`set local hnsw.ef_search = ${sql.raw(String(CANDIDATES))}`,
-      );
-      await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
-      fused = sql`
+  let fused: SQL;
+  if (embedding) {
+    // One statement: the function carries hnsw.ef_search / iterative_scan itself
+    // (scripts/add-semantic-search-fn.ts), so no BEGIN / SET LOCAL / COMMIT round trips.
+    fused = sql`
         with vec as (
-          select id, row_number() over (order by d) as r from (
-            select id, ${HALFVEC} <=> ${vec}::halfvec(1024) as d
-            from ${catalog}
-            where embedding is not null and ${filter}
-            order by ${HALFVEC} <=> ${vec}::halfvec(1024)
-            limit ${CANDIDATES}
-          ) v
+          select id, r from catalog_semantic_search(${semanticArgs(embedding, filters)})
         ),
         fts as (${fts}),
         fused as (
@@ -211,20 +194,58 @@ async function hybridRows(
           from (select id, r, 'v' as src from vec union all select id, r, 'f' from fts) u
           group by id
         )`;
-    } else {
-      fused = sql`
+  } else {
+    fused = sql`
         with fts as (${fts}),
         fused as (select id, 1.0 / (${RRF_K} + r) as score, false as in_vec, true as in_fts from fts)`;
-    }
-    const rows = await tx.execute(sql`
+  }
+  const rows = await db.execute(sql`
       ${fused}
       select c.id, c.title, c.author, c.editor, c.publisher, c.subject, c.abstract,
              c.access_link, c.publication_year, c.catalog_type::text as catalog_type,
              f.score, f.in_vec, f.in_fts
       from fused f join ${catalog} c on c.id = f.id
       order by f.score desc, c.publication_year desc nulls last`);
-    return rows as unknown as Row[];
-  });
+  return rows as unknown as Row[];
+}
+
+function textArray(values: string[] | undefined) {
+  const v = values?.filter(Boolean) ?? [];
+  if (!v.length) return sql`null::text[]`;
+  return sql`array[${sql.join(
+    v.map((x) => sql`${x}`),
+    sql`, `,
+  )}]::text[]`;
+}
+
+/** Arguments for catalog_semantic_search(); semantics mirror filterConditions(). */
+function semanticArgs(embedding: number[], f: SearchFilters = {}) {
+  const types = f.kinds?.length
+    ? catalogTypesFor(f.kinds, catalogType.enumValues)
+    : undefined;
+  const ids =
+    f.ids === undefined
+      ? sql`null::int[]`
+      : sql`array[${sql.join(
+          [0, ...f.ids].map((x) => sql`${x}`),
+          sql`, `,
+        )}]::int[]`; // 0 never matches; keeps an empty list meaning "nothing"
+  const must = (f.mustMention ?? []).map((t) => t.trim()).filter(Boolean);
+  return sql.join(
+    [
+      sql`${`[${embedding.join(",")}]`}::halfvec(1024)`,
+      sql`${CANDIDATES}::int`,
+      types ? textArray(types) : sql`null::text[]`,
+      sql`${f.yearFrom ?? null}::int`,
+      sql`${f.yearTo ?? null}::int`,
+      textArray(f.publishers),
+      sql`${f.supervisor?.trim() ? `%${escapeLike(f.supervisor.trim())}%` : null}::text`,
+      ids,
+      textArray(must),
+      sql`${f.hasLink ?? false}::boolean`,
+    ],
+    sql`, `,
+  );
 }
 
 async function filterOnly(where: SQL[], limit: number, offset: number) {
@@ -278,7 +299,9 @@ export async function search(input: SearchInput): Promise<SearchResult> {
     }
   }
 
-  const cards = (await hybridRows(query, where, embedding)).map(toCard);
+  const cards = (await hybridRows(query, where, input.filters, embedding)).map(
+    toCard,
+  );
   return {
     items: cards.slice(offset, offset + limit),
     total: cards.length,
