@@ -268,6 +268,7 @@ export const InlineCitationSource = ({
           target="_blank"
           href={url}
           className="block truncate underline font-medium text-sm leading-tight hover:underline"
+          rel="noopener"
         >
           {title}
         </a>

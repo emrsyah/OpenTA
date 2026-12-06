@@ -28,7 +28,7 @@ export function LecturerCard({ lecturer, onViewDetail }: LecturerCardProps) {
       : Math.min(95, Math.max(50, Math.round((paperCount / 15) * 100)));
 
   return (
-    <Card className="overflow-hidden hover:shadow-lg transition-all duration-300 group">
+    <Card className="overflow-hidden hover:shadow-card transition-colors duration-300 group">
       <CardContent className="p-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 mb-4">
@@ -37,7 +37,7 @@ export function LecturerCard({ lecturer, onViewDetail }: LecturerCardProps) {
               <UserIcon className="w-6 h-6 text-primary" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold group-hover:text-primary transition-colors">
+              <h3 className="text-lg font-medium group-hover:text-primary transition-colors">
                 {name}
               </h3>
               <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1">
@@ -56,7 +56,7 @@ export function LecturerCard({ lecturer, onViewDetail }: LecturerCardProps) {
           </div>
 
           <div className="text-right shrink-0">
-            <div className="text-2xl font-bold text-primary">
+            <div className="text-2xl font-medium text-primary">
               {relevancePercent}%
             </div>
             <div className="text-xs text-muted-foreground">Relevansi</div>

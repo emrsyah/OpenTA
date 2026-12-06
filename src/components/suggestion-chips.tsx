@@ -6,8 +6,9 @@ interface SuggestionChipProps {
 export function SuggestionChip({ text, onClick }: SuggestionChipProps) {
   return (
     <button
+      type="button"
       onClick={() => onClick(text)}
-      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-border/50 bg-secondary/50 hover:bg-secondary hover:border-border transition-all duration-200 text-sm text-foreground/80 hover:text-foreground group"
+      className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-border/50 bg-secondary/50 hover:bg-secondary hover:border-border transition-colors duration-200 text-sm text-foreground/80 hover:text-foreground group"
     >
       <span className="flex-1 text-left">{text}</span>
       <span className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground">
@@ -34,8 +35,12 @@ export function SuggestionChips({ onSelect }: SuggestionChipsProps) {
         Try asking about research papers:
       </p>
       <div className="flex flex-col gap-2">
-        {suggestions.map((suggestion, index) => (
-          <SuggestionChip key={index} text={suggestion} onClick={onSelect} />
+        {suggestions.map((suggestion) => (
+          <SuggestionChip
+            key={suggestion}
+            text={suggestion}
+            onClick={onSelect}
+          />
         ))}
       </div>
     </div>

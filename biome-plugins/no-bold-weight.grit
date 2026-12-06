@@ -1,0 +1,8 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// One weight family: Inter 400/500. (Regex groups must be non-capturing: Grit binds capture groups.)
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $s where {
+  $s <: r"(?s).*\bfont-(?:semibold|bold|extrabold|black)\b.*",
+  register_diagnostic(span=$s, message="One weight: Inter 400/500 only. Use font-medium (500) for emphasis, never semibold/bold. See DESIGN.md §3.")
+}

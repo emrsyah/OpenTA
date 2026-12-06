@@ -62,6 +62,15 @@ export function MessageResearchPanel({
     agentStarted,
   } = message;
 
+  // Hooks first: they must run in the same order on every render, whichever path renders.
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (answerStarted) {
+      setOpen(false);
+    }
+  }, [answerStarted]);
+
   // ── DeepAgents path: rich activity feed ──────────────────────────
   // If we have any activity feed events or tool call entries, use the
   // Manus-like AgentActivityFeed component.
@@ -77,14 +86,6 @@ export function MessageResearchPanel({
   }
 
   // ── Legacy DSPy path: plan steps + thinking ──────────────────────
-
-  const [open, setOpen] = useState(true);
-
-  useEffect(() => {
-    if (answerStarted) {
-      setOpen(false);
-    }
-  }, [answerStarted]);
 
   // Show shimmer during thinking state
   if (isThinking && !acknowledgment) {

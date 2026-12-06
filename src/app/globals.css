@@ -10,6 +10,11 @@
  * The shadcn names below them are kept only as aliases so older components keep working.
  */
 @theme inline {
+  /* No Tailwind default palette (bg-red-500, text-zinc-400…): only the tokens below exist.
+     White stays for the text on the solid danger confirm. */
+  --color-*: initial;
+  --color-white: #fff;
+
   /* Surfaces */
   --color-ground: var(--ota-ground);
   --color-panel: var(--ota-panel);
@@ -212,14 +217,14 @@
     0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop),
     0 3px 4px -2px rgb(24 24 27 / 0.04);
   --elev-menu:
-    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop), 0 4px
-    8px -4px var(--ota-drop-panel);
+    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop),
+    0 4px 8px -4px var(--ota-drop-panel);
   --elev-modal:
     0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop),
     0 6px 8px -4px rgb(24 24 27 / 0.12);
   --elev-panel:
-    0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0
-    var(--ota-drop-panel);
+    0 0 0 var(--ota-edge-w) var(--ota-edge-panel),
+    0 1px 2px 0 var(--ota-drop-panel);
   --elev-primary: 0 1px 2px 0 var(--ota-drop);
 
   --radius: 6px;
@@ -317,8 +322,8 @@
   --elev-card:
     0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop);
   --elev-modal:
-    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop), 0 6px
-    8px -4px rgb(0 0 0 / 0.6);
+    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop),
+    0 6px 8px -4px rgb(0 0 0 / 0.6);
   --elev-panel: 0 0 0 var(--ota-edge-w) var(--ota-edge-panel);
 }
 

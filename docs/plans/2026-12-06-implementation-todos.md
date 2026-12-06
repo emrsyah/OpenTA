@@ -27,9 +27,12 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 
 ## 2. Guardrail desain untuk agent (AX)
 
-- [ ] 2.1 Cek docs (Context7) Ultracite, oxlint, Biome, Tailwind v4; pilih satu stack (Biome sudah terpasang)
-- [ ] 2.2 Aturan: larang `lucide-react`, warna hex/arbitrary di className, `font-serif`, `transition-all`, `font-semibold/bold`, utilitas warna Tailwind di luar token
-- [ ] 2.3 `AGENTS.md` / `CLAUDE.md` singkat yang menunjuk ke `DESIGN.md` + aturan lint
+- [x] 2.1 Pilih stack: Biome saja (dinaikkan ke 2.6.10, dipin). Aturan desain ditulis sebagai plugin GritQL di `biome-plugins/*.grit`; tidak perlu oxlint/Ultracite.
+- [x] 2.2 Aturan (error): `no-bold-weight`, `no-serif-mono`, `no-transition-all`, `no-gradient`, `no-raw-colour`, `no-default-shadow`; `noRestrictedImports` untuk `lucide-react`, `@phosphor-icons/*` langsung, `geist`. Warning: `no-legacy-tokens`. Palet bawaan Tailwind dimatikan (`--color-*: initial`).
+  - Gerbang: `bun run verify` = `tsc` + `biome check --changed` (file yang berubah vs `main`), harus exit 0.
+  - 21 file lama dibersihkan lewat codemod mekanis + perbaikan tangan; bug urutan hook di `message-research-panel.tsx` ikut diperbaiki.
+  - Utang: ±348 warning di seluruh repo (kebanyakan token lama); `biome-ignore` untuk `useExhaustiveDependencies` di chat-provider, use-streaming-chat, jelajah: tinjau ulang saat fitur itu dibangun ulang. `shimmer.tsx` masih memakai shimmer gradien di teks (lolos lint).
+- [x] 2.3 `AGENTS.md` (+ `CLAUDE.md` berisi `@AGENTS.md`): verify, ringkasan `DESIGN.md`, struktur app, tabel aturan lint.
 
 ## 3. Rancangan data dan AI (usulkan dulu, tunggu OK user)
 

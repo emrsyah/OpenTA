@@ -112,7 +112,7 @@ export default function LecturerDetailPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <div className="bg-gradient-to-b from-primary/5 to-background border-b">
+      <div className=" border-b">
         <div className="container mx-auto px-4 py-8">
           <Button variant="ghost" size="sm" asChild className="mb-4">
             <Link href="/dosen">
@@ -126,7 +126,7 @@ export default function LecturerDetailPage() {
               <UserIcon className="w-8 h-8 text-primary" />
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold">
+              <h1 className="text-2xl md:text-3xl font-medium">
                 {lecturer.name}
               </h1>
               <p className="text-muted-foreground mt-1">
@@ -152,7 +152,7 @@ export default function LecturerDetailPage() {
                     <BookOpenIcon className="w-4 h-4" />
                     Total Skripsi
                   </span>
-                  <span className="font-semibold text-lg">
+                  <span className="font-medium text-lg">
                     {lecturer.stats.totalPapers}
                   </span>
                 </div>
@@ -223,7 +223,7 @@ export default function LecturerDetailPage() {
           {/* Main Content - Papers List */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold">
+              <h2 className="text-xl font-medium">
                 Daftar Skripsi yang Dibimbing
               </h2>
               <span className="text-sm text-muted-foreground">
@@ -256,7 +256,7 @@ export default function LecturerDetailPage() {
                       {Array.from(
                         { length: Math.min(5, pagination.totalPages) },
                         (_, i) => {
-                          let pageNum;
+                          let pageNum: number;
                           if (pagination.totalPages <= 5) {
                             pageNum = i + 1;
                           } else if (currentPage <= 3) {
@@ -313,9 +313,9 @@ export default function LecturerDetailPage() {
 
 function PaperCard({ paper }: { paper: Paper }) {
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow">
+    <Card className="overflow-hidden hover:shadow-card transition-shadow">
       <CardContent className="p-5">
-        <h3 className="text-lg font-semibold mb-2">{paper.title}</h3>
+        <h3 className="text-lg font-medium mb-2">{paper.title}</h3>
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-3">
           <span className="flex items-center gap-1">
@@ -329,7 +329,7 @@ function PaperCard({ paper }: { paper: Paper }) {
             </span>
           )}
           {paper.catalogNumber && (
-            <span className="font-mono text-xs">{paper.catalogNumber}</span>
+            <span className="tabular-nums text-xs">{paper.catalogNumber}</span>
           )}
         </div>
 
@@ -395,7 +395,7 @@ function WebSearchCard({
       >
         <div className="flex items-center gap-2">
           <GlobeIcon className="w-5 h-5 text-primary" />
-          <span className="font-semibold">Cari di Internet</span>
+          <span className="font-medium">Cari di Internet</span>
         </div>
         <CaretDownIcon
           className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
@@ -457,9 +457,9 @@ function WebSearchCard({
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    {results.results.academic.map((result, idx) => (
+                    {results.results.academic.map((result) => (
                       <a
-                        key={idx}
+                        key={result.url}
                         href={result.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -497,9 +497,9 @@ function WebSearchCard({
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    {results.results.publications.map((result, idx) => (
+                    {results.results.publications.map((result) => (
                       <a
-                        key={idx}
+                        key={result.url}
                         href={result.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -537,9 +537,9 @@ function WebSearchCard({
                     </Badge>
                   </div>
                   <div className="space-y-2">
-                    {results.results.other.slice(0, 3).map((result, idx) => (
+                    {results.results.other.slice(0, 3).map((result) => (
                       <a
-                        key={idx}
+                        key={result.url}
                         href={result.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -586,7 +586,7 @@ function WebSearchCard({
 function LoadingState() {
   return (
     <div className="min-h-screen bg-background">
-      <div className="bg-gradient-to-b from-primary/5 to-background border-b">
+      <div className=" border-b">
         <div className="container mx-auto px-4 py-8">
           <Skeleton className="h-8 w-32 mb-4" />
           <div className="flex items-start gap-4">
@@ -617,6 +617,7 @@ function LoadingState() {
           <div className="lg:col-span-2 space-y-4">
             <Skeleton className="h-6 w-48" />
             {Array.from({ length: 3 }).map((_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholders
               <Card key={i} className="p-5">
                 <Skeleton className="h-6 w-full mb-2" />
                 <Skeleton className="h-4 w-2/3 mb-4" />

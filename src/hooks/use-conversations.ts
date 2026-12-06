@@ -20,7 +20,7 @@ let lastAuthState: boolean | null = null; // Track auth state changes
 const listeners: Set<() => void> = new Set();
 
 function notifyListeners() {
-  listeners.forEach((listener) => listener());
+  for (const listener of listeners) listener();
 }
 
 function mergeConversations(

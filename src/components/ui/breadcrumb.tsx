@@ -20,7 +20,7 @@ function Breadcrumb({
           const last = i === items.length - 1;
           return (
             <li
-              key={`${item.label}-${i}`}
+              key={item.href ?? item.label}
               className="flex min-w-0 items-center gap-2"
             >
               {i > 0 && (

@@ -1,0 +1,7 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $s where {
+  $s <: r"(?s).*\bfont-(?:serif|mono)\b.*",
+  register_diagnostic(span=$s, message="No serif or mono faces in the UI. Inter only. See DESIGN.md §3.")
+}

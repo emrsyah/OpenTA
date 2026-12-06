@@ -73,7 +73,7 @@ export const CatalogCard = memo(
 
     return (
       <Card
-        className={`overflow-hidden hover:shadow-lg transition-all duration-300 group ${
+        className={`overflow-hidden hover:shadow-card transition-colors duration-300 group ${
           isListView ? "flex flex-row md:flex-row flex-col" : "flex flex-col"
         }`}
       >
@@ -154,7 +154,7 @@ export const CatalogCard = memo(
               <div className="space-y-2 pt-2">
                 {item.abstract ? (
                   <div>
-                    <p className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
+                    <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
                       <ArchiveIcon className="w-3 h-3" />
                       Abstract
                     </p>
@@ -167,7 +167,7 @@ export const CatalogCard = memo(
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <HashIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Catalog:</span>
-                    <span className="font-mono">{item.catalogNumber}</span>
+                    <span className="tabular-nums">{item.catalogNumber}</span>
                   </div>
                 ) : null}
                 {item.classificationNumber ? (
@@ -195,7 +195,7 @@ export const CatalogCard = memo(
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <BookmarkSimpleIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Shelf:</span>
-                    <span className="font-mono">{item.shelfNumber}</span>
+                    <span className="tabular-nums">{item.shelfNumber}</span>
                   </div>
                 ) : null}
               </div>

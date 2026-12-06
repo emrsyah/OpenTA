@@ -1,0 +1,8 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $s where {
+  // Class start is explicit so drop-shadow-* and inset-shadow-* don't match.
+  $s <: r"(?s)(?:.*[\s'`:{]|^[\x22]?)shadow-(?:xs|sm|md|lg|xl|2xl)\b.*",
+  register_diagnostic(span=$s, message="Use the elevation tokens: shadow-raised, shadow-card, shadow-menu, shadow-modal, shadow-panel, shadow-primary.")
+}

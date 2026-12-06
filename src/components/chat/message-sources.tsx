@@ -53,7 +53,7 @@ export function MessageSources({ sources }: MessageSourcesProps) {
                 <HoverCardTrigger asChild>
                   <Source className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     <Badge
-                      className="rounded-full shrink-0 text-xs font-mono"
+                      className="rounded-full shrink-0 text-xs tabular-nums"
                       variant="secondary"
                     >
                       {primary.citation_number}

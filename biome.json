@@ -1,25 +1,77 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.2.0/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
-    "useIgnoreFile": true
+    "useIgnoreFile": true,
+    "defaultBranch": "main"
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!node_modules", "!.next", "!dist", "!build"]
+    "includes": [
+      "**",
+      "!node_modules",
+      "!.next",
+      "!dist",
+      "!build",
+      "!**/*.md"
+    ]
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
     "indentWidth": 2
   },
+  "plugins": [
+    "./biome-plugins/no-bold-weight.grit",
+    "./biome-plugins/no-serif-mono.grit",
+    "./biome-plugins/no-transition-all.grit",
+    "./biome-plugins/no-gradient.grit",
+    "./biome-plugins/no-raw-colour.grit",
+    "./biome-plugins/no-default-shadow.grit",
+    "./biome-plugins/no-legacy-tokens.grit"
+  ],
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "suspicious": {
         "noUnknownAtRules": "off"
+      },
+      "a11y": {
+        "noLabelWithoutControl": {
+          "level": "error",
+          "options": {
+            "inputComponents": [
+              "Checkbox",
+              "RadioGroupItem",
+              "Switch",
+              "Input",
+              "Textarea",
+              "SelectTrigger"
+            ]
+          }
+        }
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "lucide-react": "Icons are Phosphor only. Import from @/components/icons.",
+              "@phosphor-icons/react": "Import icons from @/components/icons (one place, bold by default). Add the icon there if it is missing.",
+              "@phosphor-icons/react/ssr": "Import icons from @/components/icons (one place, bold by default). Add the icon there if it is missing.",
+              "geist": "The UI font is Inter (next/font in app/layout.tsx).",
+              "geist/font/sans": "The UI font is Inter (next/font in app/layout.tsx).",
+              "geist/font/mono": "No mono face in the UI."
+            }
+          }
+        }
       }
     },
     "domains": {
@@ -27,6 +79,28 @@
       "react": "recommended"
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/components/icons.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/ui/**"],
+      "linter": {
+        "rules": {
+          "a11y": {
+            "useSemanticElements": "off"
+          }
+        }
+      }
+    }
+  ],
   "assist": {
     "actions": {
       "source": {

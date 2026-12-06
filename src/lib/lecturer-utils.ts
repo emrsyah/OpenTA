@@ -132,7 +132,7 @@ export function extractUniqueLecturers(
   for (const item of items) {
     if (item.editor) {
       const names = parseEditorField(item.editor);
-      names.forEach((name) => lecturers.add(name));
+      for (const name of names) lecturers.add(name);
     }
   }
 
@@ -214,7 +214,9 @@ export function calculateLecturerStats(
         .split(/[,;]/)
         .map((s) => s.trim())
         .filter((s) => s.length > 0)
-        .forEach((s) => subjects.add(s));
+        .forEach((s) => {
+          subjects.add(s);
+        });
     }
   });
 

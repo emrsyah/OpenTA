@@ -94,9 +94,9 @@ const ToolCallCard = memo(function ToolCallCard({
             "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
             "hover:bg-accent/50",
             isDone && entry.result?.success
-              ? "border-emerald-500/20 bg-emerald-500/5"
+              ? "border-success-ink/20 bg-success-tint"
               : isDone && !entry.result?.success
-                ? "border-red-500/20 bg-red-500/5"
+                ? "border-danger-ink/20 bg-danger-tint"
                 : isActive
                   ? "border-primary/30 bg-primary/5"
                   : "border-border",
@@ -106,16 +106,16 @@ const ToolCallCard = memo(function ToolCallCard({
           {isActive ? (
             <CircleNotchIcon className="size-4 shrink-0 animate-spin text-primary" />
           ) : isDone && entry.result?.success ? (
-            <CheckCircleIcon className="size-4 shrink-0 text-emerald-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-success-ink" />
           ) : isDone ? (
-            <XCircleIcon className="size-4 shrink-0 text-red-500" />
+            <XCircleIcon className="size-4 shrink-0 text-danger-ink" />
           ) : (
             <RadioButtonIcon className="size-4 shrink-0 text-muted-foreground" />
           )}
 
           {/* Tool icon + name */}
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="font-mono text-xs font-medium">{entry.tool}</span>
+          <span className="tabular-nums text-xs font-medium">{entry.tool}</span>
 
           {/* Source badge */}
           {entry.source !== "main" && (
@@ -147,7 +147,7 @@ const ToolCallCard = memo(function ToolCallCard({
             entry.searchPaperCount > 0 && (
               <Badge
                 variant="secondary"
-                className="text-[10px] px-1.5 py-0 font-mono"
+                className="text-[10px] px-1.5 py-0 tabular-nums"
               >
                 {entry.searchPaperCount} papers
               </Badge>
@@ -170,7 +170,7 @@ const ToolCallCard = memo(function ToolCallCard({
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
                 Arguments
               </p>
-              <div className="rounded-md bg-muted/50 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed">
+              <div className="rounded-md bg-muted/50 px-2.5 py-1.5 tabular-nums text-[11px] leading-relaxed">
                 {argsDisplay.map(([key, value]) => (
                   <div key={key} className="flex gap-1.5">
                     <span className="text-primary/70">{key}:</span>
@@ -199,7 +199,7 @@ const ToolCallCard = memo(function ToolCallCard({
                   >
                     <Badge
                       variant="outline"
-                      className="mt-0.5 shrink-0 text-[9px] px-1 py-0 font-mono"
+                      className="mt-0.5 shrink-0 text-[9px] px-1 py-0 tabular-nums"
                     >
                       {paper.number}
                     </Badge>
@@ -224,9 +224,7 @@ const ToolCallCard = memo(function ToolCallCard({
             <div className="text-[11px] text-muted-foreground">
               <span
                 className={
-                  entry.result.success
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-red-500"
+                  entry.result.success ? "text-success-ink " : "text-danger-ink"
                 }
               >
                 {entry.result.success ? "✓" : "✗"}
@@ -276,16 +274,16 @@ const SubagentCard = memo(function SubagentCard({
             "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
             "hover:bg-accent/50",
             isDone
-              ? "border-blue-500/20 bg-blue-500/5"
+              ? "border-line bg-well"
               : isRunning
-                ? "border-violet-500/20 bg-violet-500/5"
+                ? "border-line bg-well"
                 : "border-border",
           )}
         >
           {isRunning ? (
-            <CircleNotchIcon className="size-4 shrink-0 animate-spin text-violet-500" />
+            <CircleNotchIcon className="size-4 shrink-0 animate-spin text-ink-11" />
           ) : isDone ? (
-            <CheckCircleIcon className="size-4 shrink-0 text-blue-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-ink-11" />
           ) : (
             <ChatCenteredTextIcon className="size-4 shrink-0 text-muted-foreground" />
           )}
@@ -300,7 +298,7 @@ const SubagentCard = memo(function SubagentCard({
           {entry.toolCalls.length > 0 && (
             <Badge
               variant="secondary"
-              className="text-[10px] px-1.5 py-0 font-mono"
+              className="text-[10px] px-1.5 py-0 tabular-nums"
             >
               {entry.toolCalls.length} calls
             </Badge>
@@ -316,7 +314,7 @@ const SubagentCard = memo(function SubagentCard({
       </CollapsibleTrigger>
 
       <CollapsibleContent>
-        <div className="mt-1.5 ml-6 space-y-2 border-l-2 border-violet-500/20 pl-3 pb-1">
+        <div className="mt-1.5 ml-6 space-y-2 border-l-2 border-line pl-3 pb-1">
           {/* Description */}
           {entry.description && (
             <p className="text-[11px] text-muted-foreground">
@@ -353,7 +351,7 @@ const SubagentCard = memo(function SubagentCard({
 
           {/* Result preview */}
           {entry.resultPreview && (
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400">
+            <div className="text-[11px] text-success-ink ">
               ✓ {truncate(entry.resultPreview, 150)}
             </div>
           )}
@@ -393,9 +391,9 @@ const PlanStepRow = memo(function PlanStepRow({
     stepToolCalls.every((tc) => tc.status === "done");
 
   // A step is "done" if:
-  //  • its tool calls are all done, OR
-  //  • it has no tool calls but a later step already has tool calls (was skipped / synthesis), OR
-  //  • it has no tool calls and the agent has started writing the answer
+  // • its tool calls are all done, OR
+  // • it has no tool calls but a later step already has tool calls (was skipped / synthesis), OR
+  // • it has no tool calls and the agent has started writing the answer
   const isDone =
     allDone ||
     (stepToolCalls.length === 0 &&
@@ -432,7 +430,7 @@ const PlanStepRow = memo(function PlanStepRow({
           {hasActive ? (
             <CircleNotchIcon className="size-3.5 animate-spin text-primary" />
           ) : isDone ? (
-            <CheckCircleIcon className="size-3.5 text-emerald-500" />
+            <CheckCircleIcon className="size-3.5 text-success-ink" />
           ) : (
             <RadioButtonIcon className="size-3.5 text-muted-foreground/40" />
           )}
@@ -441,7 +439,7 @@ const PlanStepRow = memo(function PlanStepRow({
         {/* Step number */}
         <span
           className={cn(
-            "shrink-0 font-mono text-[10px] tabular-nums",
+            "shrink-0 text-[10px] tabular-nums",
             isDone
               ? "text-muted-foreground/50"
               : hasActive
@@ -476,7 +474,7 @@ const PlanStepRow = memo(function PlanStepRow({
           ) && (
             <Badge
               variant="secondary"
-              className="shrink-0 text-[10px] px-1.5 py-0 font-mono"
+              className="shrink-0 text-[10px] px-1.5 py-0 tabular-nums"
             >
               {stepToolCalls.reduce(
                 (sum, tc) => sum + (tc.searchPaperCount ?? 0),
@@ -570,6 +568,7 @@ const PlanWithSteps = memo(function PlanWithSteps({
         const stepToolCalls = enriched.filter((tc) => tc.planStepIndex === i);
         return (
           <PlanStepRow
+            // biome-ignore lint/suspicious/noArrayIndexKey: plan steps are a fixed, ordered list; the index is the step's identity
             key={i}
             index={i}
             label={label}
@@ -596,11 +595,11 @@ interface AgentActivityFeedProps {
  *
  * Two rendering modes:
  * 1. **Plan mode** (when agent called create_plan):
- *    Each plan step is shown in order. Tool calls that belong to a step
- *    are rendered inline inside that step when expanded — not as a
- *    separate flat list at the top.
+ * Each plan step is shown in order. Tool calls that belong to a step
+ * are rendered inline inside that step when expanded — not as a
+ * separate flat list at the top.
  * 2. **Flat mode** (simple single-step queries without a plan):
- *    Tool calls shown as a flat timeline, same as before.
+ * Tool calls shown as a flat timeline, same as before.
  */
 export const AgentActivityFeed = memo(function AgentActivityFeed({
   message,
@@ -695,7 +694,7 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
           className="flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground group mb-2"
         >
           {isAllDone ? (
-            <CheckCircleIcon className="size-4 shrink-0 text-emerald-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-success-ink" />
           ) : (
             <CircleNotchIcon className="size-4 shrink-0 animate-spin text-primary" />
           )}
@@ -726,13 +725,13 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
                   type="button"
                   className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm hover:bg-accent/50 transition-colors"
                 >
-                  <ListChecksIcon className="size-4 shrink-0 text-amber-500" />
+                  <ListChecksIcon className="size-4 shrink-0 text-warning-ink" />
                   <span className="font-medium text-xs">Reasoning</span>
                   <CaretDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
                 </button>
               </CollapsibleTrigger>
               <CollapsibleContent>
-                <div className="mt-1.5 ml-6 border-l-2 border-amber-500/20 pl-3 pb-1">
+                <div className="mt-1.5 ml-6 border-l-2 border-warning-ink/20 pl-3 pb-1">
                   <p className="whitespace-pre-wrap text-[11px] leading-relaxed text-muted-foreground max-h-48 overflow-y-auto">
                     {thinkingContent}
                   </p>

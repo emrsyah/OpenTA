@@ -39,7 +39,7 @@ export function AnnouncementBanner() {
           transition={{ duration: 0.3 }}
           className="w-full"
         >
-          <div className="relative flex items-center justify-center gap-3 px-4 py-2.5 bg-linear-to-r from-primary/10 via-primary/5 to-primary/10 border-b border-primary/20">
+          <div className="relative flex items-center justify-center gap-3 px-4 py-2.5 border-b border-primary/20">
             <div className="flex items-center gap-3 flex-wrap justify-center">
               <Badge variant="default" className="text-[10px] px-1.5 py-0">
                 NEW
@@ -48,7 +48,7 @@ export function AnnouncementBanner() {
                 <GraduationCapIcon className="size-4 text-primary shrink-0" />
                 <span className="text-foreground/90">
                   Introducing{" "}
-                  <strong className="font-semibold">Cari Dosen</strong> — Find
+                  <strong className="font-medium">Cari Dosen</strong> — Find
                   lecturers with AI-powered search
                 </span>
               </div>

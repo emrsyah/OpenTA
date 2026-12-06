@@ -51,7 +51,7 @@ export function CitationHoverCard({
           >
             {nums.join(", ")}
             {isInvalid && (
-              <WarningIcon className="ml-1 size-3 text-amber-500" />
+              <WarningIcon className="ml-1 size-3 text-warning-ink" />
             )}
           </Badge>
         </HoverCardTrigger>

@@ -315,6 +315,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
     setStatus("ready");
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: legacy streaming hook (rebuilt with Beranda); deps kept as authored
   const sendMessage = useCallback(
     async (text: string, options?: SendMessageOptions) => {
       if (!text.trim()) return;

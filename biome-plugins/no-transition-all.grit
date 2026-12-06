@@ -1,0 +1,7 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or { JsStringLiteralExpression(), JsxString(), JsTemplateChunkElement() } as $s where {
+  $s <: r"(?s).*\btransition-all\b.*",
+  register_diagnostic(span=$s, message="Never transition-all. Name the properties (transition-colors, transition-transform, transition-opacity) and use ease-snappy.")
+}

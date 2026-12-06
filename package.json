@@ -7,6 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "biome check",
+    "lint:changed": "biome check --changed --no-errors-on-unmatched",
+    "typecheck": "tsc --noEmit",
+    "verify": "bun run typecheck && bun run lint:changed",
     "format": "biome format --write",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -54,7 +57,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.2.0",
+    "@biomejs/biome": "2.6.10",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

@@ -140,9 +140,9 @@ export function QuickFilterChips({
               }
             }}
             className={cn(
-              "text-xs px-3 py-1.5 rounded-full transition-all duration-200 border",
+              "text-xs px-3 py-1.5 rounded-full transition-colors duration-200 border",
               isActive
-                ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                ? "bg-primary text-primary-foreground border-primary shadow-raised"
                 : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground",
             )}
           >

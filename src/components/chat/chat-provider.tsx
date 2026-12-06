@@ -77,6 +77,7 @@ export function ChatProvider({
 
   // Optimistic update: add conversation to sidebar immediately on mount
   // This shows a skeleton while waiting for the real data
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per conversation; the store action is stable
   useEffect(() => {
     if (conversationId && initialQuery) {
       addOptimisticConversation(conversationId);
@@ -117,6 +118,7 @@ export function ChatProvider({
   const clearFilters = () => setFilters({});
 
   // Handle initial query from prop (passed from Server Component)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: send the initial query exactly once (ref-guarded); adding deps would resend it
   useEffect(() => {
     if (initialSentRef.current || !initialQuery) return;
 
@@ -129,7 +131,6 @@ export function ChatProvider({
 
     initialSentRef.current = true;
     sendMessageWithFiles(initialQuery);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, initialQuery]);
 
   const state: ChatState = {

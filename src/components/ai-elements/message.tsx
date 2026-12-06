@@ -427,7 +427,7 @@ export function MessageCopyButton({
       size="icon-sm"
       className={cn(
         "opacity-0 group-hover:opacity-100 transition-opacity",
-        copied && "opacity-100 text-green-600 dark:text-green-400",
+        copied && "opacity-100 text-success-ink ",
         className,
       )}
     >

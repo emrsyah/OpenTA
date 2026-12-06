@@ -131,7 +131,7 @@ export default function SavedPapersPage() {
       <aside className="w-64 border-r bg-muted/30 p-4 hidden md:block">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">Collections</h2>
+            <h2 className="font-medium">Collections</h2>
             <Button
               variant="ghost"
               size="icon-sm"
@@ -165,7 +165,7 @@ export default function SavedPapersPage() {
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold">Saved Papers</h1>
+              <h1 className="text-2xl font-medium">Saved Papers</h1>
               <p className="text-muted-foreground">
                 {pagination?.total ?? 0} papers saved
               </p>
@@ -197,7 +197,7 @@ export default function SavedPapersPage() {
           ) : filteredPapers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <FolderOpenIcon className="h-12 w-12 text-muted-foreground mb-4" />
-              <h3 className="text-lg font-semibold">No saved papers</h3>
+              <h3 className="text-lg font-medium">No saved papers</h3>
               <p className="text-muted-foreground mt-1">
                 {searchQuery
                   ? "No papers match your search"

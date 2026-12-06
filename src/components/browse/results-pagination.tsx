@@ -31,12 +31,12 @@ export function ResultsCount({
         <Skeleton className="h-3.5 w-24" />
       ) : (
         <span>
-          <span className="text-foreground font-bold">
+          <span className="text-foreground font-medium">
             {itemsCount > 0 ? (pagination.page - 1) * pagination.limit + 1 : 0}-
             {Math.min(pagination.page * pagination.limit, pagination.total)}
           </span>
           <span> of </span>
-          <span className="text-foreground font-bold">
+          <span className="text-foreground font-medium">
             {pagination.total.toLocaleString()}
           </span>
         </span>

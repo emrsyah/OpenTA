@@ -159,7 +159,7 @@ export function HomePage({ chatMode = "default" }: HomePageProps) {
               {/* Logo Section */}
               <div className="mb-10 relative">
                 <div className="absolute -inset-8 bg-primary/10 rounded-full blur-3xl animate-pulse" />
-                <div className="relative z-10 flex items-center justify-center bg-background border rounded-3xl p-2 shadow-2xl">
+                <div className="relative z-10 flex items-center justify-center bg-background border rounded-3xl p-2 shadow-menu">
                   <Image
                     src="/favicon/android-chrome-192x192.png"
                     alt="OpenTA Logo"
@@ -172,7 +172,7 @@ export function HomePage({ chatMode = "default" }: HomePageProps) {
 
               {/* Welcome Message */}
               <div className="text-center max-w-2xl space-y-6">
-                <h1 className="text-5xl font-extrabold tracking-tight bg-linear-to-b from-foreground to-foreground/70 bg-clip-text text-transparent">
+                <h1 className="text-5xl font-medium tracking-tight text-ink-12">
                   OpenTA
                 </h1>
                 <p className="text-xl text-muted-foreground leading-relaxed">

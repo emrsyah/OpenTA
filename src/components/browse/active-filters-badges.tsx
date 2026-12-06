@@ -19,13 +19,14 @@ export function ActiveFiltersBadges() {
         {state.catalogType !== "all" && (
           <Badge
             variant="secondary"
-            className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-primary/5 text-primary border-primary/20"
+            className="h-7 px-2 text-[10px] font-medium uppercase tracking-wider bg-primary/5 text-primary border-primary/20"
           >
             <FunnelIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[120px]">
               {state.catalogType.replace("Karya Ilmiah - ", "").slice(0, 15)}
             </span>
             <button
+              type="button"
               onClick={() => actions.setCatalogType("all")}
               className="ml-1 hover:bg-primary/10 rounded-full p-0.5 shrink-0"
             >
@@ -36,10 +37,11 @@ export function ActiveFiltersBadges() {
         {state.yearFrom !== "any" && (
           <Badge
             variant="secondary"
-            className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider"
+            className="h-7 px-2 text-[10px] font-medium uppercase tracking-wider"
           >
             From {state.yearFrom}
             <button
+              type="button"
               onClick={() => actions.setYearFrom("any")}
               className="ml-1 hover:bg-muted/20 rounded-full p-0.5 shrink-0"
             >
@@ -50,10 +52,11 @@ export function ActiveFiltersBadges() {
         {state.yearTo !== "any" && (
           <Badge
             variant="secondary"
-            className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider"
+            className="h-7 px-2 text-[10px] font-medium uppercase tracking-wider"
           >
             To {state.yearTo}
             <button
+              type="button"
               onClick={() => actions.setYearTo("any")}
               className="ml-1 hover:bg-muted/20 rounded-full p-0.5 shrink-0"
             >
@@ -64,15 +67,16 @@ export function ActiveFiltersBadges() {
         {state.subject !== "all" && (
           <Badge
             variant="secondary"
-            className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-orange-500/5 text-orange-600 border-orange-500/20 dark:text-orange-400"
+            className="h-7 px-2 text-[10px] font-medium uppercase tracking-wider bg-warning-tint text-warning-ink border-warning-ink/20 "
           >
             <TagIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[100px]">
               {state.subject.slice(0, 12)}
             </span>
             <button
+              type="button"
               onClick={() => actions.setSubject("all")}
-              className="ml-1 hover:bg-orange-500/10 rounded-full p-0.5 shrink-0"
+              className="ml-1 hover:bg-warning-tint rounded-full p-0.5 shrink-0"
             >
               <XIcon className="w-2.5 h-2.5" />
             </button>
@@ -81,15 +85,16 @@ export function ActiveFiltersBadges() {
         {state.editor !== "all" && (
           <Badge
             variant="secondary"
-            className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-blue-500/5 text-blue-600 border-blue-500/20 dark:text-blue-400"
+            className="h-7 px-2 text-[10px] font-medium uppercase tracking-wider bg-well text-ink-11 border-line "
           >
             <UserIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[100px]">
               {state.editor.slice(0, 12)}
             </span>
             <button
+              type="button"
               onClick={() => actions.setEditor("all")}
-              className="ml-1 hover:bg-blue-500/10 rounded-full p-0.5 shrink-0"
+              className="ml-1 hover:bg-well rounded-full p-0.5 shrink-0"
             >
               <XIcon className="w-2.5 h-2.5" />
             </button>
@@ -105,7 +110,7 @@ export function ActiveFiltersBadges() {
         variant="ghost"
         size="sm"
         onClick={actions.clearFilters}
-        className="h-7 px-2 text-[10px] font-semibold text-primary hover:text-primary/80 hover:bg-primary/5"
+        className="h-7 px-2 text-[10px] font-medium text-primary hover:text-primary/80 hover:bg-primary/5"
       >
         <XIcon className="w-3 h-3 mr-1" />
         Clear

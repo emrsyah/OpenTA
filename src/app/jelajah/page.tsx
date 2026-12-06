@@ -151,6 +151,7 @@ function BrowseContent() {
   }, [state.search]);
 
   // Fetch catalog items
+  // biome-ignore lint/correctness/useExhaustiveDependencies: legacy page (rebuilt in Jelajah katalog); deps kept as-is to avoid refetch loops
   useEffect(() => {
     const fetchCatalog = async () => {
       setLoading(true);
@@ -232,7 +233,7 @@ function BrowseContent() {
   return (
     <div className="min-h-screen bg-background/50">
       {/* Header */}
-      <div className="border-b bg-background/80 backdrop-blur-xl sticky top-0 z-20 shadow-sm">
+      <div className="border-b bg-background/80 backdrop-blur-xl sticky top-0 z-20 shadow-raised">
         <div className="container mx-auto px-4 py-3">
           {/* Title & Actions Row */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
@@ -241,7 +242,7 @@ function BrowseContent() {
                 <BookOpenIcon className="w-4 h-4 text-primary" />
               </div>
               <div>
-                <h1 className="text-base font-bold tracking-tight">
+                <h1 className="text-base font-medium tracking-tight">
                   Browse Catalog
                 </h1>
                 <p className="text-[10px] text-muted-foreground font-medium">
@@ -255,11 +256,11 @@ function BrowseContent() {
             <div className="flex items-center gap-2">
               {/* Sort */}
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider hidden sm:inline-block">
+                <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider hidden sm:inline-block">
                   Sort
                 </span>
                 <Select value={state.sortBy} onValueChange={handleSortChange}>
-                  <SelectTrigger className="w-[120px] sm:w-[140px] h-8 bg-background shadow-xs text-xs">
+                  <SelectTrigger className="w-[120px] sm:w-[140px] h-8 bg-background shadow-raised text-xs">
                     <SelectValue placeholder="Sort" />
                   </SelectTrigger>
                   <SelectContent align="end">
@@ -273,7 +274,7 @@ function BrowseContent() {
               </div>
 
               {/* View Toggle */}
-              <div className="flex items-center p-0.5 border rounded-lg bg-background shadow-xs">
+              <div className="flex items-center p-0.5 border rounded-lg bg-background shadow-raised">
                 <Button
                   variant={state.viewMode === "grid" ? "secondary" : "ghost"}
                   size="icon"
@@ -327,6 +328,7 @@ function BrowseContent() {
             }
           >
             {Array.from({ length: 6 }).map((_, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton placeholders
               <Card key={i} className="overflow-hidden">
                 <CardHeader>
                   <Skeleton className="h-6 w-3/4 mb-2" />
@@ -342,7 +344,7 @@ function BrowseContent() {
         ) : items.length === 0 ? (
           <div className="text-center py-16">
             <BookOpenIcon className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-            <h3 className="text-xl font-semibold mb-2">No results found</h3>
+            <h3 className="text-xl font-medium mb-2">No results found</h3>
             <p className="text-muted-foreground">
               Try adjusting your search or filters
             </p>

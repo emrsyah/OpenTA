@@ -21,10 +21,9 @@ export function processTextForCitations(
 ): Array<string | CitationMatch> {
   const parts: Array<string | CitationMatch> = [];
   let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  CITATION_RE.lastIndex = 0;
 
-  while ((match = CITATION_RE.exec(text)) !== null) {
+  // matchAll works on a copy of the regex, so the shared global's lastIndex never leaks.
+  for (const match of text.matchAll(CITATION_RE)) {
     // Add text before the citation
     if (match.index > lastIndex) {
       parts.push(text.slice(lastIndex, match.index));
