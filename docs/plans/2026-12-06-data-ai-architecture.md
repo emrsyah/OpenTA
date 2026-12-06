@@ -23,6 +23,19 @@ Banyak keputusan di bawah bergantung pada isi tabel `catalog`, yang belum bisa d
 
 Hasilnya menentukan cakupan enrichment, biaya, dan apakah filter prodi bisa dibuat.
 
+### Hasil audit (6 Des 2026, DB produksi, read-only)
+
+- **42.188 baris**, tahun terbit hanya **2020–2025**.
+- **Karya ilmiah ±22.840**: S1 18.585, D3 2.554, S2 1.696, S3 5. Sekitar **92% punya abstrak** (≥200 karakter, median ±1.400 karakter) dan ±96% sudah punya embedding.
+- Sisanya kebanyakan buku (e-book 10.121, sirkulasi 5.898), majalah, dan case studies. Jurnal hampir tanpa abstrak.
+- **Prodi bisa diturunkan dari `publisher`**: "Universitas Telkom, S1 Informatika", "…, S1 Teknik Informatika - Kampus Purwokerto", "Institut Teknologi Telkom Jakarta". Banyak nama lama yang tidak ada di daftar PMB sekarang (S1 Teknik Fisika, S1 Seni Rupa, S1 Manajemen (MBTI), D3 Rekayasa Perangkat Lunak Aplikasi). Jadi **daftar prodi dibangun dari data**, lalu dipetakan ke fakultas dan nama sekarang lewat seed PMB.
+- `subject` = kata kunci pustakawan, berisik ("TUGAS AKHIR" 1.567 kali, "IOT" dan "INTERNET OF THINGS" terpisah). Tidak dipakai sebagai topik, hanya sebagai sinyal tambahan.
+- `classification_number` kebanyakan "0" atau tidak konsisten. Tidak dipakai.
+- **Pembimbing**: 22.496 baris punya `editor`, hampir 100% ter-parse, **1.495 dosen unik**, 1.203 dengan ≥5 TA.
+- **Tidak ada index vektor** (hanya btree tahun/jenis dan GIN `editor`). pgvector 0.8.0 terpasang, jadi HNSW dengan iterative scan untuk pencarian berfilter bisa dipakai.
+- Tabel peninggalan backend Python: `alembic_version`, `checkpoint*` (LangGraph). Dibiarkan, tidak disentuh.
+- **Perkiraan enrichment**: ±21.000 TA × (±400 token abstrak + ±400 prompt + ±250 output) ≈ 17 juta token input + 5 juta output. Dengan model kelas "flash-lite" kira-kira $3–5 sekali jalan (harga dicek saat itu), jadi dicicil 2–3 bulan dalam budget $2.
+
 ## 2. Retrieval: hybrid search
 
 **Sekarang:** cosine pgvector (Voyage `voyage-4-lite`, 1024 dim) atas judul + abstrak, lalu fallback `ILIKE` dengan seluruh query sebagai satu string. Fallback ini hampir selalu kosong untuk kalimat panjang.
