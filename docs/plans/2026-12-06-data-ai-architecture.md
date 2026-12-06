@@ -62,7 +62,19 @@ Mengikuti arah-baru §4 (pipeline batch `scripts/enrich.ts`, output terstruktur 
 | `confidence` | real | rendah → tidak tampil sebagai fakta, masuk antrian cek |
 | `model`, `prompt_version`, `enriched_at` | | |
 
-**Topik canon ditunda.** Belum ada sumber canon (pertanyaan terbuka arah-baru §7.1). v1 cukup dengan `methods`, `data_source`, `keywords_norm`, dan klaster embedding untuk "topik dekat". Tabel `canon_topics`/`paper_topics` ditambahkan begitu sumbernya jelas, tanpa mengubah tabel lain.
+**Canon topik = taksonomi OpenAlex** (keputusan 6 Des). 4 domain → 26 field → 252 subfield → 4.516 topik, lisensi CC0, ID topik tetap. Nama dan letak subfield masih bisa berubah (Nov 2026: 87 nama, 1.001 pindah subfield), jadi tarik sekali lewat API (46 halaman × 100, tanpa kunci) dan **pin tanggal snapshot**.
+
+- Tabel `canon_topics (id "T10346", subfield_id, field_id, domain_id, name_en, name_id, description, keywords text[], embedding vector(1024), snapshot_date)` + `canon_subfields`/`canon_fields`.
+- **Klasifikasi tanpa LLM:** deskripsi + kata kunci tiap topik di-embed sekali dengan Voyage (±4.516 × ±80 token), lalu tiap paper diberi 1–3 topik terdekat (cosine embedding paper ↔ topik, ambang skor). Biayanya hampir nol dan bisa diulang kapan saja.
+- LLM hanya memilih ulang dari 5 kandidat teratas bila skor ragu, dan hanya kalau budget cukup.
+- Label Indonesia (`name_id`) diterjemahkan sekali untuk ±300 subfield/topik yang benar-benar dipakai korpus, bukan semua 4.516.
+- Peringatan: label OpenAlex berbahasa Inggris dan dibuat dari klaster paper global. Uji di gold set apakah cocok untuk TA terapan (mis. manajemen, desain) sebelum ditampilkan sebagai facet.
+
+```
+paper_topics (catalog_id, canon_topic_id, score real, rank smallint, method embedding|llm)
+```
+
+**Program studi:** daftar dari situs PMB resmi (`smb.telkomuniversity.ac.id/jurusan`, `/sarjana`, `/diploma`, dibaca 6 Des 2026; `telkomuniversity.ac.id` menolak akses otomatis). 8 fakultas: FTE, FRI, FIF, FEB, FKS, FIK, FIT, FK. Disimpan sebagai seed `src/lib/data/prodi.ts` dengan URL sumber dan tanggal. Catatan: daftar S2/S3 belum lengkap, ejaan antarhalaman beda ("Sains Data"/"Data Sains", "Bisnis Digital"/"Digital Business"), jadi seed menyimpan alias. Prodi lama yang sudah ganti nama perlu ditambah dari data katalog (TA lama memakai nama lama). Cara mengetahui prodi tiap TA menunggu audit §1.
 
 ### 3.2 Angka kunci dari abstrak
 
@@ -148,7 +160,29 @@ Ketahanan: `research_runs (id, conversation_id, mode, status, current_step, inpu
 
 Model: tetap OpenRouter, dua slot env: `MODEL_FAST` (ekstraksi, cek kriteria, Cepat) dan `MODEL_WRITER` (laporan Mendalam, sintesis). Nilai default diputuskan setelah uji biaya.
 
-Sumber "Koleksi saya" = filter `catalog_id IN (koleksi user)` di langkah 2. "PDF yang diunggah" **tidak** di v1 (tidak ada parsing file dan hak penyimpanan); menu itu tetap ditandai usulan.
+Sumber "Koleksi saya" = filter `catalog_id IN (koleksi user)` di langkah 2.
+
+**PDF yang diunggah: masuk v1** (keputusan 6 Des).
+
+```
+user_documents (id, user_id, filename, bytes, pages, storage_key, status uploaded|parsing|ready|failed,
+                title, abstract, text_excerpt, embedding vector(1024), created_at)
+```
+
+- Hanya milik user (tidak pernah masuk pencarian orang lain), bisa dihapus permanen.
+- Batas: PDF berteks (bukan hasil scan), maks ±10 MB dan ±40 halaman. Scan tanpa teks → status gagal dengan pesan jelas, tidak ada OCR di v1.
+- Yang dipakai: judul, abstrak, dan ±3.000 token pertama, supaya biaya tetap kecil. Dokumen diperlakukan seperti paper katalog di Mendalam, Saring, dan Matriks (sitasi menunjuk ke dokumen itu).
+- Penyimpanan file dan library parsing PDF dipilih saat implementasi (cek docs; harus jalan di runtime Node dan nanti di Cloudflare).
+
+### Budget (keputusan 6 Des): LLM ±$2/bulan, Voyage ±$2/bulan
+
+Ini ketat, jadi desainnya menyesuaikan:
+
+- **Klasifikasi topik, pencarian, facet, statistik, saran Saring: tanpa LLM** (embedding + SQL + aturan).
+- **Enrichment** (atribut + angka kunci) memakai model termurah yang lolos gold set, hanya untuk TA/skripsi/tesis/disertasi yang punya abstrak, dan dicicil per bulan bila total korpus melebihi budget. Biaya per paper diukur di 200 paper dulu; perkiraan kasar ±800 token per paper, jadi puluhan ribu paper butuh beberapa dolar. Angka pastinya menunggu audit dan harga model saat itu.
+- **Mendalam hanya untuk user yang login**, dengan kuota harian per user dan batas global per bulan. Kalau kuota habis, tampilkan pesan jujur dan tawarkan Cepat.
+- **Cek kriteria dan kolom Matriks** di-cache per (paper, kriteria/instruksi), jadi paper yang sama tidak dibayar dua kali.
+- Penghitung biaya: setiap panggilan model mencatat token ke `llm_usage (at, feature, model, input_tokens, output_tokens, cost_usd, user_id)`. Ada pemutus otomatis bila biaya bulan berjalan melewati batas.
 
 ## 6. Integrasi MCP
 
@@ -189,11 +223,11 @@ Daftar fakultas/prodi butuh sumber kanonik (pertanyaan 3 di bawah).
 
 Migrasi Cloudflare (arah-baru §3) tidak memblokir urutan ini. Kode baru menghindari state level modul supaya pindahnya tetap mudah.
 
-## 9. Perlu keputusan user
+## 9. Keputusan user (6 Des 2026)
 
-1. **Akses DB.** Boleh saya dapat `DATABASE_URL` (cukup read-only / branch dev) untuk audit dan pengembangan lokal? Tanpa itu, langkah A–D tidak bisa diverifikasi.
-2. **Canon topik.** Setuju v1 tanpa canon (metode + data + kata kunci + klaster), dan canon ditambah nanti?
-3. **Prodi.** Ada daftar resmi fakultas/prodi, dan apakah prodi tiap TA bisa diketahui dari data (hasil audit akan menjawab sebagian)?
-4. **MCP.** Setuju v1 langsung pakai kunci per aplikasi (butuh login), bukan anonim + rate limit IP?
-5. **Budget model.** Kisaran biaya bulanan untuk LLM (enrichment satu kali + Mendalam per pemakaian) dan Voyage. Ini menentukan model default dan batas Mendalam untuk user tanpa login.
-6. **Unggah PDF.** Setuju dikeluarkan dari v1?
+1. **Akses DB:** ya. User mengisi `.env` lokal.
+2. **Canon topik:** pakai taksonomi OpenAlex (§3.1), diklasifikasi lewat embedding.
+3. **Prodi:** daftar dari situs PMB Tel-U (§3.1); pemetaan TA → prodi menunggu audit.
+4. **MCP:** wajib login, kunci per aplikasi (§6).
+5. **Budget:** LLM ±$2/bulan, Voyage ±$2/bulan (§5).
+6. **Unggah PDF:** masuk v1 (§5).
