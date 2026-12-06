@@ -10,6 +10,7 @@ import {
   varchar,
   vector,
 } from "drizzle-orm/pg-core";
+import { CATALOG_HALFVEC_SQL, CATALOG_TSV_SQL } from "./catalog-search";
 
 export const catalogType = pgEnum("catalog_type", [
   "Artikel - Restricted Use",
@@ -76,5 +77,14 @@ export const catalog = pgTable(
       sql`to_tsvector('indonesian', COALESCE(${table.editor}, ''))`,
     ),
     index("catalog_type_idx").using("btree", table.catalogType),
+    // Built by scripts/apply-search-indexes.ts (CONCURRENTLY, outside drizzle-kit).
+    index("catalog_embedding_halfvec_idx").using(
+      "hnsw",
+      sql.raw(`(${CATALOG_HALFVEC_SQL}) halfvec_cosine_ops`),
+    ),
+    index("catalog_search_tsv_idx").using(
+      "gin",
+      sql.raw(`(${CATALOG_TSV_SQL})`),
+    ),
   ],
 );
