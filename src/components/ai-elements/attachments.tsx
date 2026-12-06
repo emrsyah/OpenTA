@@ -2,7 +2,16 @@
 
 import type { FileUIPart, SourceDocumentUIPart } from "ai";
 import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
-
+import { createContext, useCallback, useContext, useMemo } from "react";
+import {
+  FileTextIcon,
+  GlobeIcon,
+  ImageIcon,
+  MusicNoteIcon,
+  PaperclipIcon,
+  VideoCameraIcon,
+  XIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   HoverCard,
@@ -10,16 +19,6 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
-import {
-  FileTextIcon,
-  GlobeIcon,
-  ImageIcon,
-  Music2Icon,
-  PaperclipIcon,
-  VideoIcon,
-  XIcon,
-} from "lucide-react";
-import { createContext, useCallback, useContext, useMemo } from "react";
 
 // ============================================================================
 // Types
@@ -40,12 +39,12 @@ export type AttachmentMediaCategory =
 export type AttachmentVariant = "grid" | "inline" | "list";
 
 const mediaCategoryIcons: Record<AttachmentMediaCategory, typeof ImageIcon> = {
-  audio: Music2Icon,
+  audio: MusicNoteIcon,
   document: FileTextIcon,
   image: ImageIcon,
   source: GlobeIcon,
   unknown: PaperclipIcon,
-  video: VideoIcon,
+  video: VideoCameraIcon,
 };
 
 // ============================================================================

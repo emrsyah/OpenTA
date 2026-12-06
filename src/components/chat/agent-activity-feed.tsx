@@ -1,33 +1,32 @@
 "use client";
 
+import { memo, useEffect, useMemo, useState } from "react";
 import {
-  BotIcon,
-  BrainIcon,
-  CheckCircle2Icon,
-  ChevronDownIcon,
-  CircleDotIcon,
-  FileSearchIcon,
-  ListTodoIcon,
-  Loader2Icon,
-  NetworkIcon,
-  SearchIcon,
+  CaretDownIcon,
+  ChatCenteredTextIcon,
+  CheckCircleIcon,
+  CircleNotchIcon,
+  FileMagnifyingGlassIcon,
+  ListChecksIcon,
+  MagnifyingGlassIcon,
+  RadioButtonIcon,
+  TreeStructureIcon,
   WrenchIcon,
   XCircleIcon,
-} from "lucide-react";
-import { memo, useEffect, useMemo, useState } from "react";
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { cn } from "@/lib/utils";
 import type {
   ActivityEvent,
   ChatMessage,
   SubagentEntry,
   ToolCallEntry,
 } from "@/hooks/use-streaming-chat";
+import { cn } from "@/lib/utils";
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -41,11 +40,11 @@ function truncate(s: string, max: number = 80): string {
   return s.slice(0, max) + "…";
 }
 
-const TOOL_ICONS: Record<string, typeof SearchIcon> = {
-  search_papers: SearchIcon,
-  get_paper_details: FileSearchIcon,
-  write_todos: ListTodoIcon,
-  task: NetworkIcon,
+const TOOL_ICONS: Record<string, typeof MagnifyingGlassIcon> = {
+  search_papers: MagnifyingGlassIcon,
+  get_paper_details: FileMagnifyingGlassIcon,
+  write_todos: ListChecksIcon,
+  task: TreeStructureIcon,
 };
 
 function getToolIcon(toolName: string) {
@@ -105,13 +104,13 @@ const ToolCallCard = memo(function ToolCallCard({
         >
           {/* Status indicator */}
           {isActive ? (
-            <Loader2Icon className="size-4 shrink-0 animate-spin text-primary" />
+            <CircleNotchIcon className="size-4 shrink-0 animate-spin text-primary" />
           ) : isDone && entry.result?.success ? (
-            <CheckCircle2Icon className="size-4 shrink-0 text-emerald-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-emerald-500" />
           ) : isDone ? (
             <XCircleIcon className="size-4 shrink-0 text-red-500" />
           ) : (
-            <CircleDotIcon className="size-4 shrink-0 text-muted-foreground" />
+            <RadioButtonIcon className="size-4 shrink-0 text-muted-foreground" />
           )}
 
           {/* Tool icon + name */}
@@ -154,7 +153,7 @@ const ToolCallCard = memo(function ToolCallCard({
               </Badge>
             )}
 
-          <ChevronDownIcon
+          <CaretDownIcon
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-180",
@@ -284,14 +283,14 @@ const SubagentCard = memo(function SubagentCard({
           )}
         >
           {isRunning ? (
-            <Loader2Icon className="size-4 shrink-0 animate-spin text-violet-500" />
+            <CircleNotchIcon className="size-4 shrink-0 animate-spin text-violet-500" />
           ) : isDone ? (
-            <CheckCircle2Icon className="size-4 shrink-0 text-blue-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-blue-500" />
           ) : (
-            <BotIcon className="size-4 shrink-0 text-muted-foreground" />
+            <ChatCenteredTextIcon className="size-4 shrink-0 text-muted-foreground" />
           )}
 
-          <NetworkIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <TreeStructureIcon className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="font-medium text-xs">{entry.type}</span>
 
           <span className="flex-1 truncate text-xs text-muted-foreground">
@@ -307,7 +306,7 @@ const SubagentCard = memo(function SubagentCard({
             </Badge>
           )}
 
-          <ChevronDownIcon
+          <CaretDownIcon
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground transition-transform",
               open && "rotate-180",
@@ -390,7 +389,8 @@ const PlanStepRow = memo(function PlanStepRow({
     (tc) => tc.status !== "done" && tc.status !== "error",
   );
   const allDone =
-    stepToolCalls.length > 0 && stepToolCalls.every((tc) => tc.status === "done");
+    stepToolCalls.length > 0 &&
+    stepToolCalls.every((tc) => tc.status === "done");
 
   // A step is "done" if:
   //  • its tool calls are all done, OR
@@ -430,11 +430,11 @@ const PlanStepRow = memo(function PlanStepRow({
         {/* Step status icon */}
         <span className="shrink-0">
           {hasActive ? (
-            <Loader2Icon className="size-3.5 animate-spin text-primary" />
+            <CircleNotchIcon className="size-3.5 animate-spin text-primary" />
           ) : isDone ? (
-            <CheckCircle2Icon className="size-3.5 text-emerald-500" />
+            <CheckCircleIcon className="size-3.5 text-emerald-500" />
           ) : (
-            <CircleDotIcon className="size-3.5 text-muted-foreground/40" />
+            <RadioButtonIcon className="size-3.5 text-muted-foreground/40" />
           )}
         </span>
 
@@ -471,7 +471,8 @@ const PlanStepRow = memo(function PlanStepRow({
         {/* Paper count summary */}
         {allDone &&
           stepToolCalls.some(
-            (tc) => tc.searchPaperCount !== undefined && tc.searchPaperCount > 0,
+            (tc) =>
+              tc.searchPaperCount !== undefined && tc.searchPaperCount > 0,
           ) && (
             <Badge
               variant="secondary"
@@ -499,7 +500,7 @@ const PlanStepRow = memo(function PlanStepRow({
 
         {/* Chevron when expandable */}
         {hasContent && (
-          <ChevronDownIcon
+          <CaretDownIcon
             className={cn(
               "size-3.5 shrink-0 text-muted-foreground/50 transition-transform",
               open && "rotate-180",
@@ -549,7 +550,8 @@ const PlanWithSteps = memo(function PlanWithSteps({
   const maxAssignedIndex = useMemo(
     () =>
       enriched.reduce(
-        (max, tc) => (tc.planStepIndex >= 0 ? Math.max(max, tc.planStepIndex) : max),
+        (max, tc) =>
+          tc.planStepIndex >= 0 ? Math.max(max, tc.planStepIndex) : max,
         -1,
       ),
     [enriched],
@@ -559,7 +561,7 @@ const PlanWithSteps = memo(function PlanWithSteps({
     <div className="space-y-0.5">
       {/* Plan header */}
       <div className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-medium text-muted-foreground/60 uppercase tracking-wider">
-        <ListTodoIcon className="size-3" />
+        <ListChecksIcon className="size-3" />
         <span>Plan ({planStepsList.length} steps)</span>
       </div>
 
@@ -635,8 +637,7 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
   const subagentEntries = useMemo(
     () =>
       Object.values(subagents).sort(
-        (a, b) =>
-          (a.events[0]?.timestamp ?? 0) - (b.events[0]?.timestamp ?? 0),
+        (a, b) => (a.events[0]?.timestamp ?? 0) - (b.events[0]?.timestamp ?? 0),
       ),
     [subagents],
   );
@@ -652,7 +653,7 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
   if (isThinking && !acknowledgment && !hasActivity) {
     return (
       <div className="flex items-center gap-2 text-muted-foreground text-sm py-1">
-        <Loader2Icon className="size-4 animate-spin shrink-0" />
+        <CircleNotchIcon className="size-4 animate-spin shrink-0" />
         <span className="text-sm animate-pulse">OpenTA is thinking...</span>
       </div>
     );
@@ -678,9 +679,7 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
   const headerLabel = isAllDone ? "Research complete" : "Researching…";
 
   const statsLabel = [
-    totalToolCalls > 0
-      ? `${completedToolCalls}/${totalToolCalls} steps`
-      : null,
+    totalToolCalls > 0 ? `${completedToolCalls}/${totalToolCalls} steps` : null,
     totalSubagents > 0
       ? `${completedSubagents}/${totalSubagents} subagents`
       : null,
@@ -696,17 +695,19 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
           className="flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground group mb-2"
         >
           {isAllDone ? (
-            <CheckCircle2Icon className="size-4 shrink-0 text-emerald-500" />
+            <CheckCircleIcon className="size-4 shrink-0 text-emerald-500" />
           ) : (
-            <Loader2Icon className="size-4 shrink-0 animate-spin text-primary" />
+            <CircleNotchIcon className="size-4 shrink-0 animate-spin text-primary" />
           )}
           <span className="flex-1 text-left text-sm font-medium">
             {headerLabel}
           </span>
           {statsLabel && (
-            <span className="text-xs text-muted-foreground/60">{statsLabel}</span>
+            <span className="text-xs text-muted-foreground/60">
+              {statsLabel}
+            </span>
           )}
-          <ChevronDownIcon
+          <CaretDownIcon
             className={cn(
               "size-4 shrink-0 transition-transform",
               feedOpen && "rotate-180",
@@ -725,9 +726,9 @@ export const AgentActivityFeed = memo(function AgentActivityFeed({
                   type="button"
                   className="flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm hover:bg-accent/50 transition-colors"
                 >
-                  <BrainIcon className="size-4 shrink-0 text-amber-500" />
+                  <ListChecksIcon className="size-4 shrink-0 text-amber-500" />
                   <span className="font-medium text-xs">Reasoning</span>
-                  <ChevronDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+                  <CaretDownIcon className="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
                 </button>
               </CollapsibleTrigger>
               <CollapsibleContent>

@@ -14,7 +14,9 @@ const envSchema = z.object({
     .default("development"),
 
   // AI Agent variables
-  OPENROUTER_API_KEY: z.string().min(1, "OPENROUTER_API_KEY is required for the AI agent"),
+  OPENROUTER_API_KEY: z
+    .string()
+    .min(1, "OPENROUTER_API_KEY is required for the AI agent"),
   AGENT_MODEL: z
     .string()
     .default("google/gemini-2.5-flash")
@@ -24,7 +26,9 @@ const envSchema = z.object({
   REDIS_URL: z
     .string()
     .default("redis://localhost:6379")
-    .describe("Redis URL for session caching. Falls back to DB-only if unavailable."),
+    .describe(
+      "Redis URL for session caching. Falls back to DB-only if unavailable.",
+    ),
 
   // Client-side variables
   NEXT_PUBLIC_APP_URL: z.string().url(),

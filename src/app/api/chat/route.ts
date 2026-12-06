@@ -1,12 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
+import { auth } from "@/lib/auth";
 
 // Allow streaming responses up to 300 seconds (complex research queries can take 60s+)
 export const maxDuration = 300;
 
-function extractQuery(messages: Array<{ content?: string; parts?: Array<{ type: string; text?: string }> }>): string {
+function extractQuery(
+  messages: Array<{
+    content?: string;
+    parts?: Array<{ type: string; text?: string }>;
+  }>,
+): string {
   const lastMessage = messages?.[messages.length - 1];
   if (!lastMessage) return "";
 
@@ -38,7 +43,12 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { messages, conversationId, filters } = body as {
-      messages: Array<{ id: string; role: "user" | "assistant"; content: string; parts?: Array<{ type: string; text?: string }> }>;
+      messages: Array<{
+        id: string;
+        role: "user" | "assistant";
+        content: string;
+        parts?: Array<{ type: string; text?: string }>;
+      }>;
       conversationId?: string;
       filters?: ChatFilters;
     };
@@ -54,11 +64,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Extract optional parameters
-    const language = req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
+    const language =
+      req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
 
     // Determine if this is the first message in the conversation
     // (messages array only contains the current conversation's messages)
-    const isFirstMessage = messages.filter((m) => m.role === "user").length <= 1;
+    const isFirstMessage =
+      messages.filter((m) => m.role === "user").length <= 1;
 
     // Check if conversation exists to determine first-message status more accurately
     // If conversationId is provided and there are existing messages, it's not the first

@@ -1,5 +1,4 @@
 import { relations } from "drizzle-orm";
-import { user } from "@/lib/auth/schema";
 import {
   boolean,
   index,
@@ -10,6 +9,7 @@ import {
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
+import { user } from "@/lib/auth/schema";
 
 // Conversations table - id is the client-generated nanoid (matches BE schema)
 export const conversations = pgTable(

@@ -24,7 +24,10 @@ interface CatalogRowLike {
 /**
  * Convert a database catalog row to a PaperResult.
  */
-function catalogToPaper(row: CatalogRowLike, relevanceScore: number = 0): PaperResult {
+function catalogToPaper(
+  row: CatalogRowLike,
+  relevanceScore: number = 0,
+): PaperResult {
   const abstract = row.abstract || row.subject || "No abstract available";
   return {
     id: `catalog_${row.id}`,
@@ -41,7 +44,10 @@ function catalogToPaper(row: CatalogRowLike, relevanceScore: number = 0): PaperR
  * Search papers using pgvector cosine similarity.
  * Falls back to keyword search if Voyage AI is not configured.
  */
-export async function searchPapers(query: string, opts?: SearchOptions): Promise<PaperResult[]> {
+export async function searchPapers(
+  query: string,
+  opts?: SearchOptions,
+): Promise<PaperResult[]> {
   const limit = Math.max(1, Math.min(opts?.limit || 5, 10));
   const conditions = [];
 
@@ -78,12 +84,7 @@ export async function searchPapers(query: string, opts?: SearchOptions): Promise
           similarity: sql<number>`1 - (embedding <=> ${embeddingStr}::vector)`,
         })
         .from(catalog)
-        .where(
-          and(
-            whereClause,
-            sql`embedding IS NOT NULL`,
-          ),
-        )
+        .where(and(whereClause, sql`embedding IS NOT NULL`))
         .orderBy(sql`embedding <=> ${embeddingStr}::vector`)
         .limit(limit);
 
@@ -95,7 +96,10 @@ export async function searchPapers(query: string, opts?: SearchOptions): Promise
 
       // Vector search returned 0 results — fall through to keyword search
     } catch (error) {
-      console.error("[RETRIEVER] Vector search failed, falling back to keyword:", error);
+      console.error(
+        "[RETRIEVER] Vector search failed, falling back to keyword:",
+        error,
+      );
     }
   }
 
@@ -186,7 +190,9 @@ export async function getPapersWithContext(
  * Get a single paper by its database ID.
  * Accepts both "catalog_123" and "123" formats.
  */
-export async function getPaperById(paperId: string): Promise<PaperResult | null> {
+export async function getPaperById(
+  paperId: string,
+): Promise<PaperResult | null> {
   const numericId = paperId.replace(/^catalog_/, "");
   const id = Number.parseInt(numericId, 10);
   if (Number.isNaN(id)) return null;
@@ -206,7 +212,9 @@ export async function getPaperById(paperId: string): Promise<PaperResult | null>
  * Accepts both "catalog_123" string IDs (as returned by search_papers)
  * and plain numeric strings / legacy number arrays for backward-compat.
  */
-export async function getPapersByIds(paperIds: string[]): Promise<PaperResult[]> {
+export async function getPapersByIds(
+  paperIds: string[],
+): Promise<PaperResult[]> {
   if (paperIds.length === 0) return [];
 
   const numericIds = paperIds

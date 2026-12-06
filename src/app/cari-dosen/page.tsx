@@ -1,10 +1,18 @@
 "use client";
 
-import { BookOpen, GraduationCap, Loader2, Search, Sparkles, Users, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 import { useDebouncedCallback } from "use-debounce";
+import {
+  BookOpenIcon,
+  CircleNotchIcon,
+  GraduationCapIcon,
+  LightbulbIcon,
+  LightningIcon,
+  MagnifyingGlassIcon,
+  UsersIcon,
+} from "@/components/icons";
 import { LecturerCard } from "@/components/lecturer-card";
 import { Button } from "@/components/ui/button";
 
@@ -12,11 +20,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import { SearchResponse } from "@/types/lecturer";
+import type { SearchResponse } from "@/types/lecturer";
 
 type SearchMode = "keyword" | "semantic";
-
-
 
 const EXAMPLE_TOPICS = [
   "machine learning untuk prediksi churn pelanggan",
@@ -29,13 +35,13 @@ const EXAMPLE_TOPICS = [
 const SEARCH_MODE_CONFIG = {
   keyword: {
     label: "Kata Kunci",
-    icon: Zap,
+    icon: LightningIcon,
     description: "Cepat (2-3 detik)",
     detail: "Pencarian berdasarkan kata kunci eksak",
   },
   semantic: {
     label: "Semantik (AI)",
-    icon: Sparkles,
+    icon: LightbulbIcon,
     description: "Lebih dalam (5-10 detik)",
     detail: "Pencarian berbasis AI yang memahami makna",
   },
@@ -52,7 +58,9 @@ export default function CariDosenPage() {
     const res = await fetch(url);
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      throw new Error(errorData.error || "Terjadi kesalahan saat mencari dosen");
+      throw new Error(
+        errorData.error || "Terjadi kesalahan saat mencari dosen",
+      );
     }
     return res.json() as Promise<SearchResponse>;
   };
@@ -65,23 +73,29 @@ export default function CariDosenPage() {
     ? `/api/lecturers/search?topic=${encodeURIComponent(topic.trim())}&limit=20&minPapers=1&searchMode=${searchMode}`
     : null;
 
-  const { data: results, error: swrError, isLoading: swrLoading } = useSWR<SearchResponse>(
-    searchKey,
-    fetcher,
-    { keepPreviousData: true, revalidateOnFocus: false }
-  );
+  const {
+    data: results,
+    error: swrError,
+    isLoading: swrLoading,
+  } = useSWR<SearchResponse>(searchKey, fetcher, {
+    keepPreviousData: true,
+    revalidateOnFocus: false,
+  });
 
   const error = swrError?.message || null;
   const isSearching = swrLoading;
 
-  const debouncedSearch = useDebouncedCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    setTopic(e.target.value);
-    if (e.target.value.trim().length > 0) {
-      setHasSearched(true);
-    } else {
-      setHasSearched(false);
-    }
-  }, 500);
+  const debouncedSearch = useDebouncedCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setTopic(e.target.value);
+      if (e.target.value.trim().length > 0) {
+        setHasSearched(true);
+      } else {
+        setHasSearched(false);
+      }
+    },
+    500,
+  );
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,7 +122,7 @@ export default function CariDosenPage() {
         <div className="container mx-auto px-4 py-12 md:py-16">
           <div className="max-w-3xl mx-auto text-center">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium mb-4">
-              <GraduationCap className="w-4 h-4" />
+              <GraduationCapIcon className="w-4 h-4" />
               <span>Tersedia Untuk Mahasiswa S1</span>
             </div>
 
@@ -166,7 +180,7 @@ export default function CariDosenPage() {
               className="relative max-w-2xl mx-auto"
             >
               <div className="relative">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <Input
                   type="text"
                   placeholder="Masukkan topik penelitianmu..."
@@ -181,7 +195,7 @@ export default function CariDosenPage() {
                 >
                   {isSearching ? (
                     <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      <CircleNotchIcon className="w-4 h-4 mr-2 animate-spin" />
                       {searchMode === "semantic"
                         ? "Menganalisis..."
                         : "Mencari..."}
@@ -189,9 +203,9 @@ export default function CariDosenPage() {
                   ) : (
                     <>
                       {searchMode === "semantic" ? (
-                        <Sparkles className="w-4 h-4 mr-2" />
+                        <LightbulbIcon className="w-4 h-4 mr-2" />
                       ) : (
-                        <Search className="w-4 h-4 mr-2" />
+                        <MagnifyingGlassIcon className="w-4 h-4 mr-2" />
                       )}
                       {searchMode === "semantic" ? "Analisis" : "Cari"}
                     </>
@@ -271,12 +285,12 @@ export default function CariDosenPage() {
               </div>
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
+                  <UsersIcon className="w-4 h-4" />
                   <span>Diurutkan berdasarkan relevansi</span>
                 </div>
                 {results.searchMethod === "vector" && (
                   <div className="flex items-center gap-1.5 text-xs text-primary bg-primary/10 px-2 py-1 rounded-full">
-                    <Sparkles className="w-3 h-3" />
+                    <LightbulbIcon className="w-3 h-3" />
                     <span>Semantik (AI)</span>
                   </div>
                 )}
@@ -296,7 +310,7 @@ export default function CariDosenPage() {
               </div>
             ) : (
               <Card className="p-12 text-center">
-                <BookOpen className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                <BookOpenIcon className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-semibold mb-2">
                   Tidak ada dosen ditemukan
                 </h3>
@@ -312,7 +326,7 @@ export default function CariDosenPage() {
         {!hasSearched && !isSearching && (
           <div className="max-w-2xl mx-auto text-center py-12">
             <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">
-              <GraduationCap className="w-8 h-8 text-primary" />
+              <GraduationCapIcon className="w-8 h-8 text-primary" />
             </div>
             <h3 className="text-lg font-semibold mb-2">
               Siap Mencari Dosen Pembimbing?

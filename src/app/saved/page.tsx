@@ -1,10 +1,14 @@
 "use client";
 
-import { FolderOpen, Plus, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CollectionList } from "@/components/collection-list";
 import { CreateCollectionDialog } from "@/components/create-collection-dialog";
+import {
+  FolderOpenIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+} from "@/components/icons";
 import { SavedPaperCard } from "@/components/saved-paper-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -134,7 +138,7 @@ export default function SavedPapersPage() {
               onClick={() => setIsCreateDialogOpen(true)}
               disabled={isCreating}
             >
-              <Plus className="h-4 w-4" />
+              <PlusIcon className="h-4 w-4" />
             </Button>
           </div>
 
@@ -169,7 +173,7 @@ export default function SavedPapersPage() {
 
             {/* Search */}
             <div className="relative w-full sm:w-64">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Search saved papers..."
                 value={searchQuery}
@@ -192,7 +196,7 @@ export default function SavedPapersPage() {
             </div>
           ) : filteredPapers.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <FolderOpen className="h-12 w-12 text-muted-foreground mb-4" />
+              <FolderOpenIcon className="h-12 w-12 text-muted-foreground mb-4" />
               <h3 className="text-lg font-semibold">No saved papers</h3>
               <p className="text-muted-foreground mt-1">
                 {searchQuery

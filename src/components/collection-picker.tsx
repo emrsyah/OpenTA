@@ -1,7 +1,12 @@
 "use client";
 
-import { Check, Folder, Loader2, Plus } from "lucide-react";
 import { useState } from "react";
+import {
+  CheckIcon,
+  CircleNotchIcon,
+  FolderIcon,
+  PlusIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -126,16 +131,18 @@ export function CollectionPicker({
                     )}
                     onClick={() => setSelectedCollection(null)}
                   >
-                    <Folder className="h-4 w-4 text-muted-foreground" />
+                    <FolderIcon className="h-4 w-4 text-muted-foreground" />
                     <span className="flex-1 text-left">Uncategorized</span>
                     {selectedCollection === null && (
-                      <Check className="h-4 w-4 text-primary" />
+                      <CheckIcon className="h-4 w-4 text-primary" />
                     )}
                   </button>
 
                   {/* User collections */}
                   {collections.map((collection) => {
-                    const isAlreadySaved = existingCollectionIds.includes(collection.id);
+                    const isAlreadySaved = existingCollectionIds.includes(
+                      collection.id,
+                    );
                     return (
                       <button
                         key={collection.id}
@@ -149,7 +156,9 @@ export function CollectionPicker({
                       >
                         <div
                           className="h-3 w-3 rounded-full shrink-0"
-                          style={{ backgroundColor: collection.color ?? "#888" }}
+                          style={{
+                            backgroundColor: collection.color ?? "#888",
+                          }}
                         />
                         <span className="flex-1 text-left truncate">
                           {collection.name}
@@ -163,9 +172,10 @@ export function CollectionPicker({
                             {collection.paperCount}
                           </span>
                         )}
-                        {selectedCollection === collection.id && !isAlreadySaved && (
-                          <Check className="h-4 w-4 text-primary" />
-                        )}
+                        {selectedCollection === collection.id &&
+                          !isAlreadySaved && (
+                            <CheckIcon className="h-4 w-4 text-primary" />
+                          )}
                       </button>
                     );
                   })}
@@ -178,7 +188,7 @@ export function CollectionPicker({
                 className="w-full"
                 onClick={() => setShowCreateForm(true)}
               >
-                <Plus className="h-4 w-4 mr-2" />
+                <PlusIcon className="h-4 w-4 mr-2" />
                 Create New Collection
               </Button>
 
@@ -242,7 +252,7 @@ export function CollectionPicker({
                   className="flex-1"
                 >
                   {isCreating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <CircleNotchIcon className="h-4 w-4 animate-spin" />
                   ) : (
                     "Create"
                   )}
@@ -258,7 +268,11 @@ export function CollectionPicker({
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
+              {isSaving ? (
+                <CircleNotchIcon className="h-4 w-4 animate-spin" />
+              ) : (
+                "Save"
+              )}
             </Button>
           </DialogFooter>
         )}

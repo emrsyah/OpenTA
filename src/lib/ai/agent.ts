@@ -12,13 +12,13 @@
  * - Post-stream: citation audit, title generation, DB persistence
  */
 
-import { type ModelMessage, generateText, stepCountIs, streamText } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { SYSTEM_PROMPT } from "./prompts/system";
-import { researchTools } from "./tools";
-import { formatSSE, formatFinish, formatKeepalive } from "./stream";
+import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
 import { auditCitations } from "./citation-audit";
+import { SYSTEM_PROMPT } from "./prompts/system";
 import { getSessionMemory } from "./session-memory";
+import { formatFinish, formatKeepalive, formatSSE } from "./stream";
+import { researchTools } from "./tools";
 import type { CitedPaper, StreamChatOptions } from "./types";
 
 // ── OpenRouter provider ──────────────────────────────────────────────
@@ -26,9 +26,7 @@ import type { CitedPaper, StreamChatOptions } from "./types";
 function getModel() {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
-    throw new Error(
-      "OPENROUTER_API_KEY is not set. Add it to your .env file.",
-    );
+    throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
   }
   const openrouter = createOpenRouter({ apiKey });
   const modelId = process.env.AGENT_MODEL || "google/gemini-2.5-flash";
@@ -90,7 +88,9 @@ function extractSources(toolResults: ToolResultLike[]): CitedPaper[] {
       seen.set(pid, {
         id: pid,
         title: String((paper as Record<string, unknown>).title ?? ""),
-        authors: Array.isArray(authors) ? authors.map(String) : [String(authors)],
+        authors: Array.isArray(authors)
+          ? authors.map(String)
+          : [String(authors)],
         abstract: String((paper as Record<string, unknown>).abstract ?? ""),
         year: Number((paper as Record<string, unknown>).year) || 0,
         citation_number: counter++,
@@ -103,7 +103,9 @@ function extractSources(toolResults: ToolResultLike[]): CitedPaper[] {
 
 // ── Main: streamAgentResponse ───────────────────────────────────────
 
-export async function streamAgentResponse(opts: StreamChatOptions): Promise<ReadableStream> {
+export async function streamAgentResponse(
+  opts: StreamChatOptions,
+): Promise<ReadableStream> {
   const {
     question,
     messages,
@@ -148,8 +150,14 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
   }
 
   // Replace the last user message with the enriched version
-  if (modelMessages.length > 0 && modelMessages[modelMessages.length - 1].role === "user") {
-    modelMessages[modelMessages.length - 1] = { role: "user", content: userText };
+  if (
+    modelMessages.length > 0 &&
+    modelMessages[modelMessages.length - 1].role === "user"
+  ) {
+    modelMessages[modelMessages.length - 1] = {
+      role: "user",
+      content: userText,
+    };
   } else {
     modelMessages.push({ role: "user", content: userText });
   }
@@ -185,7 +193,7 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
       );
 
       let finalAnswer = "";
-      let allToolResults: ToolResultLike[] = [];
+      const allToolResults: ToolResultLike[] = [];
       let searchQuery: string | null = null;
       let emittedAnswerStart = false;
       let stepCounter = 0;
@@ -262,11 +270,12 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
                   formatSSE({
                     type: "step_start",
                     step_id: stepId,
-                    title: {
-                      create_plan: "Planning",
-                      search_papers: "Searching Papers",
-                      get_paper_details: "Reading Paper Details",
-                    }[toolName] || toolName,
+                    title:
+                      {
+                        create_plan: "Planning",
+                        search_papers: "Searching Papers",
+                        get_paper_details: "Reading Paper Details",
+                      }[toolName] || toolName,
                     description: "",
                   }),
                 ),
@@ -338,7 +347,9 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
                       type: "search_result",
                       source: "main",
                       tool_call_id: toolCallId,
-                      query: String((part.input as Record<string, unknown>)?.query ?? ""),
+                      query: String(
+                        (part.input as Record<string, unknown>)?.query ?? "",
+                      ),
                       status: resultStatus,
                       paper_count: papersList.length,
                       papers: papersList.map((p, i) => ({
@@ -352,7 +363,8 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
                   ),
                 );
 
-                const inputQuery = (part.input as Record<string, unknown>)?.query;
+                const inputQuery = (part.input as Record<string, unknown>)
+                  ?.query;
                 if (inputQuery && !searchQuery) {
                   searchQuery = String(inputQuery);
                 }
@@ -480,7 +492,8 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
               formatSSE({
                 type: "citation_audit",
                 is_clean: audit.isClean,
-                hallucinated_citation_numbers: audit.hallucinatedCitationNumbers,
+                hallucinated_citation_numbers:
+                  audit.hallucinatedCitationNumbers,
               }),
             ),
           );
@@ -530,23 +543,26 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
           try {
             const title = await generateTitle(question, finalAnswer);
             controller.enqueue(
-              encoder.encode(
-                formatSSE({ type: "title", content: title }),
-              ),
+              encoder.encode(formatSSE({ type: "title", content: title })),
             );
 
             // Update conversation title in DB
             if (sessionMemory) {
               try {
                 const { db } = await import("@/db");
-                const { conversations: convTable } = await import("@/db/schema/conversations");
+                const { conversations: convTable } = await import(
+                  "@/db/schema/conversations"
+                );
                 const { eq } = await import("drizzle-orm");
                 await db
                   .update(convTable)
                   .set({ title, updatedAt: new Date() })
                   .where(eq(convTable.id, conversationId));
               } catch (error) {
-                console.warn("[AGENT] Failed to update conversation title:", error);
+                console.warn(
+                  "[AGENT] Failed to update conversation title:",
+                  error,
+                );
               }
             }
           } catch (error) {
@@ -578,7 +594,10 @@ export async function streamAgentResponse(opts: StreamChatOptions): Promise<Read
 
 // ── Title generation ─────────────────────────────────────────────────
 
-async function generateTitle(question: string, answer: string): Promise<string> {
+async function generateTitle(
+  question: string,
+  answer: string,
+): Promise<string> {
   try {
     const { text } = await generateText({
       model: getModel(),

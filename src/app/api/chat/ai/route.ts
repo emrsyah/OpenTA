@@ -1,12 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
+import { auth } from "@/lib/auth";
 
 // Allow long-running research agent streams.
 export const maxDuration = 300;
 
-function extractQuery(messages: Array<{ content?: string; parts?: Array<{ type: string; text?: string }> }>): string {
+function extractQuery(
+  messages: Array<{
+    content?: string;
+    parts?: Array<{ type: string; text?: string }>;
+  }>,
+): string {
   const lastMessage = messages?.[messages.length - 1];
   if (!lastMessage) return "";
 
@@ -36,7 +41,12 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { messages, conversationId, filters } = body as {
-      messages: Array<{ id: string; role: "user" | "assistant"; content: string; parts?: Array<{ type: string; text?: string }> }>;
+      messages: Array<{
+        id: string;
+        role: "user" | "assistant";
+        content: string;
+        parts?: Array<{ type: string; text?: string }>;
+      }>;
       conversationId?: string;
       filters?: ChatFilters;
     };
@@ -50,7 +60,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const language = req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
+    const language =
+      req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
     const effectiveIsFirstMessage = conversationId
       ? messages.filter((m) => m.role === "user").length <= 1
       : true;

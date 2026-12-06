@@ -4,7 +4,6 @@
 
 "use client";
 
-import { GlobeIcon } from "lucide-react";
 import {
   Conversation,
   ConversationContent,
@@ -29,6 +28,7 @@ import {
   PromptInputAttachmentsDisplay,
   SourceSelector,
 } from "@/components/chat";
+import { GlobeIcon } from "@/components/icons";
 import { ActiveFilterTags } from "./active-filter-tags";
 import { ChatProvider, useChatContext } from "./chat-provider";
 import { FilterPanel } from "./filter-panel";

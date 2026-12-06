@@ -1,7 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { useState } from "react";
+import { CircleNotchIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -169,7 +169,7 @@ export function CreateCollectionDialog({
             <Button type="submit" disabled={!name.trim() || isCreating}>
               {isCreating ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  <CircleNotchIcon className="h-4 w-4 animate-spin mr-2" />
                   Creating...
                 </>
               ) : (

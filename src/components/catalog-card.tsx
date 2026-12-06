@@ -1,18 +1,19 @@
 "use client";
 
-import {
-  Archive,
-  Bookmark,
-  Building2,
-  Calendar,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Hash,
-  Tag,
-  User,
-} from "lucide-react";
 import { memo, useState } from "react";
+import {
+  ArchiveIcon,
+  ArrowSquareOutIcon,
+  BookmarkSimpleIcon,
+  BuildingsIcon,
+  CalendarIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  HashIcon,
+  TagIcon,
+  UserIcon,
+} from "@/components/icons";
+import { SaveButton } from "@/components/save-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,6 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
-import { SaveButton } from "@/components/save-button";
 
 interface CatalogItem {
   id: number;
@@ -84,7 +84,11 @@ export const CatalogCard = memo(
             >
               {item.title}
             </CardTitle>
-            <SaveButton catalogId={item.id} variant="icon" paperTitle={item.title} />
+            <SaveButton
+              catalogId={item.id}
+              variant="icon"
+              paperTitle={item.title}
+            />
           </div>
           {item.catalogType ? (
             <Badge
@@ -102,19 +106,19 @@ export const CatalogCard = memo(
           {/* Always visible fields */}
           {item.author ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <User className="w-4 h-4 shrink-0" />
+              <UserIcon className="w-4 h-4 shrink-0" />
               <span className="line-clamp-1">{item.author}</span>
             </div>
           ) : null}
           {item.publicationYear ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Calendar className="w-4 h-4 shrink-0" />
+              <CalendarIcon className="w-4 h-4 shrink-0" />
               <span>{item.publicationYear}</span>
             </div>
           ) : null}
           {item.subject ? (
             <div className="flex items-start gap-2 text-sm text-muted-foreground">
-              <Tag className="w-4 h-4 shrink-0 mt-0.5" />
+              <TagIcon className="w-4 h-4 shrink-0 mt-0.5" />
               <span className="line-clamp-2">{item.subject}</span>
             </div>
           ) : null}
@@ -134,12 +138,12 @@ export const CatalogCard = memo(
               >
                 {isExpanded ? (
                   <>
-                    <ChevronUp className="w-4 h-4 mr-2" />
+                    <CaretUpIcon className="w-4 h-4 mr-2" />
                     Show Less
                   </>
                 ) : (
                   <>
-                    <ChevronDown className="w-4 h-4 mr-2" />
+                    <CaretDownIcon className="w-4 h-4 mr-2" />
                     Show Details
                   </>
                 )}
@@ -151,7 +155,7 @@ export const CatalogCard = memo(
                 {item.abstract ? (
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground mb-1 flex items-center gap-1">
-                      <Archive className="w-3 h-3" />
+                      <ArchiveIcon className="w-3 h-3" />
                       Abstract
                     </p>
                     <p className="text-sm leading-relaxed line-clamp-4">
@@ -161,35 +165,35 @@ export const CatalogCard = memo(
                 ) : null}
                 {item.catalogNumber ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Hash className="w-4 h-4 shrink-0" />
+                    <HashIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Catalog:</span>
                     <span className="font-mono">{item.catalogNumber}</span>
                   </div>
                 ) : null}
                 {item.classificationNumber ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Bookmark className="w-4 h-4 shrink-0" />
+                    <BookmarkSimpleIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Classification:</span>
                     <span>{item.classificationNumber}</span>
                   </div>
                 ) : null}
                 {item.editor ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <User className="w-4 h-4 shrink-0" />
+                    <UserIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Editor:</span>
                     <span>{item.editor}</span>
                   </div>
                 ) : null}
                 {item.publisher ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Building2 className="w-4 h-4 shrink-0" />
+                    <BuildingsIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Publisher:</span>
                     <span>{item.publisher}</span>
                   </div>
                 ) : null}
                 {item.shelfNumber ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Bookmark className="w-4 h-4 shrink-0" />
+                    <BookmarkSimpleIcon className="w-4 h-4 shrink-0" />
                     <span className="text-xs">Shelf:</span>
                     <span className="font-mono">{item.shelfNumber}</span>
                   </div>
@@ -207,7 +211,7 @@ export const CatalogCard = memo(
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink className="w-4 h-4 mr-2" />
+                <ArrowSquareOutIcon className="w-4 h-4 mr-2" />
                 Access
               </a>
             </Button>

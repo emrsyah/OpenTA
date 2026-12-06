@@ -1,7 +1,7 @@
 "use client";
 
-import { Folder, Inbox } from "lucide-react";
 import { memo, useMemo } from "react";
+import { FolderIcon, TrayIcon } from "@/components/icons";
 import type { Collection } from "@/hooks/use-collections";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,7 @@ function CollectionListBase({
         )}
         onClick={() => onSelect(null)}
       >
-        <Inbox className="h-4 w-4" />
+        <TrayIcon className="h-4 w-4" />
         <span className="flex-1 text-left">All Saved</span>
         <span className="text-xs text-muted-foreground">{totalCount}</span>
       </button>
@@ -55,7 +55,7 @@ function CollectionListBase({
         )}
         onClick={() => onSelect("uncategorized")}
       >
-        <Folder className="h-4 w-4 text-muted-foreground" />
+        <FolderIcon className="h-4 w-4 text-muted-foreground" />
         <span className="flex-1 text-left">Uncategorized</span>
         <span className="text-xs text-muted-foreground">
           {uncategorizedCount}

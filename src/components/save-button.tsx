@@ -1,7 +1,7 @@
 "use client";
 
-import { Bookmark, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { BookmarkSimpleIcon, CircleNotchIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -112,7 +112,7 @@ export function SaveButton({
           className={cn("text-muted-foreground", className)}
           disabled
         >
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <CircleNotchIcon className="h-4 w-4 animate-spin" />
         </Button>
       );
     }
@@ -132,7 +132,7 @@ export function SaveButton({
                 className={cn("text-primary hover:text-primary", className)}
                 disabled={isProcessing}
               >
-                <Bookmark className="h-4 w-4 fill-current" />
+                <BookmarkSimpleIcon className="h-4 w-4 fill-current" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -194,7 +194,7 @@ export function SaveButton({
           }}
           disabled={isProcessing}
         >
-          <Bookmark className="h-4 w-4" />
+          <BookmarkSimpleIcon className="h-4 w-4" />
         </Button>
 
         <CollectionPicker
@@ -237,9 +237,11 @@ export function SaveButton({
           disabled={isProcessing}
         >
           {isProcessing ? (
-            <Loader2 className="h-3 w-3 animate-spin" />
+            <CircleNotchIcon className="h-3 w-3 animate-spin" />
           ) : (
-            <Bookmark className={cn("h-3 w-3", isSaved && "fill-current")} />
+            <BookmarkSimpleIcon
+              className={cn("h-3 w-3", isSaved && "fill-current")}
+            />
           )}
           <span>{isSaved ? "Saved" : "Save"}</span>
         </button>
@@ -278,9 +280,11 @@ export function SaveButton({
         disabled={isProcessing}
       >
         {isProcessing ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
+          <CircleNotchIcon className="h-4 w-4 animate-spin" />
         ) : (
-          <Bookmark className={cn("h-4 w-4", isSaved && "fill-current")} />
+          <BookmarkSimpleIcon
+            className={cn("h-4 w-4", isSaved && "fill-current")}
+          />
         )}
         {isSaved ? "Saved" : "Save"}
       </Button>

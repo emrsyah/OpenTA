@@ -8,7 +8,7 @@ import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 // S1 Thesis type constant
 const S1_CATALOG_TYPE = "Karya Ilmiah - Skripsi (S1) - Reference";
 
-import { LecturerResult } from "@/types/lecturer";
+import type { LecturerResult } from "@/types/lecturer";
 
 // Vector similarity threshold (lower = more similar)
 const SIMILARITY_THRESHOLD = 0.5;
@@ -43,7 +43,7 @@ async function vectorSearch(
   ];
 
   if (lecturerName) {
-    const escapedName = lecturerName.replace(/[%_]/g, '\\$&');
+    const escapedName = lecturerName.replace(/[%_]/g, "\\$&");
     conditions.push(ilike(catalog.editor, `%${escapedName}%`));
   }
 
@@ -168,7 +168,8 @@ function groupPapersByLecturer(
       return {
         name,
         paperCount: data.papers.length,
-        relevanceScore: searchMethod === "vector" ? data.avgSimilarity : data.relevanceScore,
+        relevanceScore:
+          searchMethod === "vector" ? data.avgSimilarity : data.relevanceScore,
         searchMethod,
         stats,
         topPapers: data.papers.slice(0, 3).map((p) => ({
@@ -192,13 +193,16 @@ export async function GET(request: Request) {
     const lecturerName = searchParams.get("name") || "";
     const limit = parseInt(searchParams.get("limit") || "20");
     const minPapers = parseInt(searchParams.get("minPapers") || "1");
-    const searchMode = (searchParams.get("searchMode") || "keyword") as "semantic" | "keyword";
+    const searchMode = (searchParams.get("searchMode") || "keyword") as
+      | "semantic"
+      | "keyword";
 
     let papers: PaperResult[];
     let searchMethod: "vector" | "fulltext";
 
     // Determine which search method to use based on user selection
-    const shouldUseVector = searchMode === "semantic" && isVoyageConfigured() && topic;
+    const shouldUseVector =
+      searchMode === "semantic" && isVoyageConfigured() && topic;
 
     if (shouldUseVector) {
       try {

@@ -1,33 +1,35 @@
 "use client";
 
-import {
-  ArrowLeft,
-  BookMarked,
-  BookOpen,
-  Calendar,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Globe,
-  GraduationCap,
-  Loader2,
-  Tag,
-  User,
-  Users,
-} from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
+import {
+  ArrowLeftIcon,
+  ArrowSquareOutIcon,
+  BookmarkSimpleIcon,
+  BookOpenIcon,
+  CalendarIcon,
+  CaretDownIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CircleNotchIcon,
+  GlobeIcon,
+  GraduationCapIcon,
+  TagIcon,
+  UserIcon,
+  UsersIcon,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DetailResponse, WebSearchResponse, Paper } from "@/types/lecturer";
-
-
+import type {
+  DetailResponse,
+  Paper,
+  WebSearchResponse,
+} from "@/types/lecturer";
 
 export default function LecturerDetailPage() {
   const params = useParams();
@@ -52,7 +54,7 @@ export default function LecturerDetailPage() {
   const { data, error, isLoading } = useSWR<DetailResponse>(
     detailKey,
     fetcher,
-    { revalidateOnFocus: false }
+    { revalidateOnFocus: false },
   );
 
   // SWR for web search (conditionally enabled)
@@ -92,7 +94,7 @@ export default function LecturerDetailPage() {
             onClick={() => router.back()}
             className="mb-4"
           >
-            <ArrowLeft className="w-4 h-4 mr-2" />
+            <ArrowLeftIcon className="w-4 h-4 mr-2" />
             Kembali
           </Button>
           <Card className="p-12 text-center">
@@ -114,14 +116,14 @@ export default function LecturerDetailPage() {
         <div className="container mx-auto px-4 py-8">
           <Button variant="ghost" size="sm" asChild className="mb-4">
             <Link href="/cari-dosen">
-              <ArrowLeft className="w-4 h-4 mr-2" />
+              <ArrowLeftIcon className="w-4 h-4 mr-2" />
               Kembali ke Pencarian
             </Link>
           </Button>
 
           <div className="flex items-start gap-4">
             <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <User className="w-8 h-8 text-primary" />
+              <UserIcon className="w-8 h-8 text-primary" />
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-bold">
@@ -147,7 +149,7 @@ export default function LecturerDetailPage() {
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground flex items-center gap-2">
-                    <BookOpen className="w-4 h-4" />
+                    <BookOpenIcon className="w-4 h-4" />
                     Total Skripsi
                   </span>
                   <span className="font-semibold text-lg">
@@ -159,7 +161,7 @@ export default function LecturerDetailPage() {
                   lecturer.stats.yearRange.max && (
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
+                        <CalendarIcon className="w-4 h-4" />
                         Rentang Tahun
                       </span>
                       <span className="font-medium">
@@ -173,7 +175,7 @@ export default function LecturerDetailPage() {
 
                 <div>
                   <span className="text-muted-foreground flex items-center gap-2 mb-2">
-                    <Tag className="w-4 h-4" />
+                    <TagIcon className="w-4 h-4" />
                     Bidang Keahlian
                   </span>
                   <div className="flex flex-wrap gap-1.5 mt-2">
@@ -190,7 +192,7 @@ export default function LecturerDetailPage() {
                     <Separator />
                     <div>
                       <span className="text-muted-foreground flex items-center gap-2 mb-2">
-                        <Users className="w-4 h-4" />
+                        <UsersIcon className="w-4 h-4" />
                         Dosen Bersama
                       </span>
                       <div className="flex flex-wrap gap-1.5 mt-2">
@@ -246,7 +248,7 @@ export default function LecturerDetailPage() {
                       onClick={() => handlePageChange(currentPage - 1)}
                       disabled={currentPage === 1}
                     >
-                      <ChevronLeft className="w-4 h-4 mr-1" />
+                      <CaretLeftIcon className="w-4 h-4 mr-1" />
                       Sebelumnya
                     </Button>
 
@@ -289,14 +291,14 @@ export default function LecturerDetailPage() {
                       disabled={currentPage === pagination.totalPages}
                     >
                       Selanjutnya
-                      <ChevronRight className="w-4 h-4 ml-1" />
+                      <CaretRightIcon className="w-4 h-4 ml-1" />
                     </Button>
                   </div>
                 )}
               </>
             ) : (
               <Card className="p-12 text-center">
-                <BookOpen className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                <BookOpenIcon className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
                 <p className="text-muted-foreground">
                   Tidak ada skripsi ditemukan untuk dosen ini.
                 </p>
@@ -317,12 +319,12 @@ function PaperCard({ paper }: { paper: Paper }) {
 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mb-3">
           <span className="flex items-center gap-1">
-            <User className="w-3.5 h-3.5" />
+            <UserIcon className="w-3.5 h-3.5" />
             {paper.author || "Penulis tidak diketahui"}
           </span>
           {paper.publicationYear && (
             <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" />
+              <CalendarIcon className="w-3.5 h-3.5" />
               {paper.publicationYear}
             </span>
           )}
@@ -333,7 +335,7 @@ function PaperCard({ paper }: { paper: Paper }) {
 
         {paper.subject && (
           <div className="flex items-center gap-2 mb-3">
-            <Tag className="w-3.5 h-3.5 text-muted-foreground" />
+            <TagIcon className="w-3.5 h-3.5 text-muted-foreground" />
             <span className="text-sm">{paper.subject}</span>
           </div>
         )}
@@ -356,7 +358,7 @@ function PaperCard({ paper }: { paper: Paper }) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <ExternalLink className="w-3.5 h-3.5 mr-2" />
+              <ArrowSquareOutIcon className="w-3.5 h-3.5 mr-2" />
               Akses Skripsi
             </a>
           </Button>
@@ -392,10 +394,10 @@ function WebSearchCard({
         className="w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors text-left"
       >
         <div className="flex items-center gap-2">
-          <Globe className="w-5 h-5 text-primary" />
+          <GlobeIcon className="w-5 h-5 text-primary" />
           <span className="font-semibold">Cari di Internet</span>
         </div>
-        <ChevronDown
+        <CaretDownIcon
           className={`w-5 h-5 text-muted-foreground transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
         />
       </button>
@@ -406,12 +408,8 @@ function WebSearchCard({
           {/* Search Button */}
           {!results && !isLoading && (
             <div className="py-4">
-              <Button
-                onClick={onSearch}
-                className="w-full"
-                variant="secondary"
-              >
-                <Globe className="w-4 h-4 mr-2" />
+              <Button onClick={onSearch} className="w-full" variant="secondary">
+                <GlobeIcon className="w-4 h-4 mr-2" />
                 Cari "{name}" di Internet
               </Button>
               <p className="text-xs text-muted-foreground text-center mt-2">
@@ -423,7 +421,7 @@ function WebSearchCard({
           {/* Loading State */}
           {isLoading && (
             <div className="py-8 flex flex-col items-center gap-2">
-              <Loader2 className="w-6 h-6 animate-spin text-primary" />
+              <CircleNotchIcon className="w-6 h-6 animate-spin text-primary" />
               <p className="text-sm text-muted-foreground">
                 Mencari informasi dosen...
               </p>
@@ -434,7 +432,12 @@ function WebSearchCard({
           {error && (
             <div className="py-4 text-center">
               <p className="text-sm text-destructive">{error.message}</p>
-              <Button variant="outline" size="sm" onClick={onSearch} className="mt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onSearch}
+                className="mt-2"
+              >
                 Coba Lagi
               </Button>
             </div>
@@ -447,7 +450,7 @@ function WebSearchCard({
               {results.results.academic.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <GraduationCap className="w-4 h-4 text-primary" />
+                    <GraduationCapIcon className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">Profil Akademik</span>
                     <Badge variant="secondary" className="text-xs">
                       {results.results.academic.length}
@@ -462,7 +465,7 @@ function WebSearchCard({
                         rel="noopener noreferrer"
                         className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors group"
                       >
-                        <ExternalLink className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                        <ArrowSquareOutIcon className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-primary group-hover:underline line-clamp-2">
                             {result.title}
@@ -487,7 +490,7 @@ function WebSearchCard({
               {results.results.publications.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <BookMarked className="w-4 h-4 text-primary" />
+                    <BookmarkSimpleIcon className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">Publikasi</span>
                     <Badge variant="secondary" className="text-xs">
                       {results.results.publications.length}
@@ -502,7 +505,7 @@ function WebSearchCard({
                         rel="noopener noreferrer"
                         className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors group"
                       >
-                        <ExternalLink className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                        <ArrowSquareOutIcon className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-primary group-hover:underline line-clamp-2">
                             {result.title}
@@ -527,7 +530,7 @@ function WebSearchCard({
               {results.results.other.length > 0 && (
                 <div>
                   <div className="flex items-center gap-2 mb-2">
-                    <Globe className="w-4 h-4 text-primary" />
+                    <GlobeIcon className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium">Lainnya</span>
                     <Badge variant="secondary" className="text-xs">
                       {results.results.other.length}
@@ -542,7 +545,7 @@ function WebSearchCard({
                         rel="noopener noreferrer"
                         className="flex items-start gap-2 p-2 rounded-md hover:bg-muted/50 transition-colors group"
                       >
-                        <ExternalLink className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                        <ArrowSquareOutIcon className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-primary group-hover:underline line-clamp-2">
                             {result.title}
@@ -566,7 +569,7 @@ function WebSearchCard({
               {/* No Results */}
               {results.total === 0 && (
                 <div className="py-4 text-center">
-                  <Globe className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
+                  <GlobeIcon className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
                   <p className="text-sm text-muted-foreground">
                     Tidak ada hasil ditemukan
                   </p>

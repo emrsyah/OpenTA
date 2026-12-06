@@ -4,12 +4,95 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * OpenTA design tokens. Source of truth: DESIGN.md §2 and pen variables `ota/*`.
+ * Use the OpenTA names (ground, panel, raised, well, ink-*, brand, viz-*) in new code.
+ * The shadcn names below them are kept only as aliases so older components keep working.
+ */
 @theme inline {
+  /* Surfaces */
+  --color-ground: var(--ota-ground);
+  --color-panel: var(--ota-panel);
+  --color-raised: var(--ota-raised);
+  --color-control: var(--ota-control);
+  --color-control-raised: var(--ota-control-raised);
+  --color-control-selected: var(--ota-control-selected);
+  --color-well: var(--ota-well);
+  --color-well-deep: var(--ota-well-deep);
+  --color-nav-active: var(--ota-nav-active);
+  --color-line: var(--ota-line);
+  --color-edge: var(--ota-edge);
+  --color-edge-raised: var(--ota-edge-raised);
+  --color-edge-panel: var(--ota-edge-panel);
+  --color-backdrop: var(--ota-backdrop);
+
+  /* Ink */
+  --color-ink-12: var(--ota-ink-12);
+  --color-ink-11: var(--ota-ink-11);
+  --color-ink-10: var(--ota-ink-10);
+  --color-ink-9: var(--ota-ink-9);
+  --color-primary-bg: var(--ota-primary-bg);
+  --color-primary-fg: var(--ota-primary-fg);
+
+  /* Brand: accent only (logo, active nav, links). Never on buttons. */
+  --color-brand: var(--ota-brand);
+  --color-brand-ink: var(--ota-brand-ink);
+
+  /* Status: reserved for status, never decoration */
+  --color-success-tint: var(--ota-success-tint);
+  --color-success-ink: var(--ota-success-ink);
+  --color-success-solid: var(--ota-success-solid);
+  --color-warning-tint: var(--ota-warning-tint);
+  --color-warning-ink: var(--ota-warning-ink);
+  --color-danger-tint: var(--ota-danger-tint);
+  --color-danger-ink: var(--ota-danger-ink);
+  --color-danger-solid: var(--ota-danger-solid);
+
+  /* Data viz: blue/aqua only, never amber */
+  --color-viz-1: var(--ota-viz-1);
+  --color-viz-2: var(--ota-viz-2);
+  --color-viz-track: var(--ota-viz-track);
+  --color-viz-seq-1: var(--ota-viz-seq-1);
+  --color-viz-seq-2: var(--ota-viz-seq-2);
+  --color-viz-seq-3: var(--ota-viz-seq-3);
+  --color-viz-seq-4: var(--ota-viz-seq-4);
+  --color-viz-seq-ink-1: var(--ota-viz-seq-ink-1);
+  --color-viz-seq-ink-2: var(--ota-viz-seq-ink-2);
+  --color-viz-seq-ink-3: var(--ota-viz-seq-ink-3);
+  --color-viz-seq-ink-4: var(--ota-viz-seq-ink-4);
+
+  /* Edge thickness follows the theme: 1px light ring, 0.5px dark outline */
+  --edge-w: var(--ota-edge-w);
+
+  /* Typography: Inter only, weights 400 and 500 */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-display: 2rem;
+  --text-display--line-height: 2.5rem;
+  --text-display--letter-spacing: -0.6px;
+  --text-page: 1.5rem;
+  --text-page--line-height: 2rem;
+  --text-page--letter-spacing: -0.4px;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.75rem;
+  --text-card-title: 1rem;
+  --text-card-title--line-height: 1.5rem;
+  --text-row: 0.9375rem;
+  --text-row--line-height: 1.375rem;
+  --text-row--letter-spacing: -0.1px;
+  --text-read: 0.9375rem;
+  --text-read--line-height: 1.625rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.3125rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.1875rem;
+  --text-tag: 0.75rem;
+  --text-tag--line-height: 1rem;
+
+  /* shadcn aliases (legacy). Mapped onto OpenTA tokens in :root / .dark. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-pixel: var(--font-geist-pixel-square);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,13 +122,15 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  /* Radius: 4 checkbox, 6 controls, 8 surfaces, 12 composer + message bubbles only. */
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
 
   /* Motion: strong curves; built-in CSS easings are too weak. */
   --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
@@ -57,106 +142,186 @@
   --shadow-card: var(--elev-card);
   --shadow-menu: var(--elev-menu);
   --shadow-modal: var(--elev-modal);
+  --shadow-panel: var(--elev-panel);
   --shadow-primary: var(--elev-primary);
 }
 
+/* Raw OpenTA values, light. Hex values copied from DESIGN.md §2.1. */
 :root {
-  /* 6px base: controls 4px (md), cards & overlays 6px (lg). */
-  --radius: 0.375rem;
+  color-scheme: light;
 
-  --elev-raised: 0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px 0 oklch(0 0 0 / 0.12);
-  --elev-card: 0 0 0 1px oklch(0 0 0 / 0.07), 0 1px 2px 0 oklch(0 0 0 / 0.12),
-    0 3px 4px -2px oklch(0 0 0 / 0.06);
-  --elev-menu: 0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px 0 oklch(0 0 0 / 0.12),
-    0 4px 8px -4px oklch(0 0 0 / 0.1);
-  --elev-modal: 0 0 0 1px oklch(0 0 0 / 0.07), 0 1px 2px 0 oklch(0 0 0 / 0.12),
-    0 6px 8px -4px oklch(0 0 0 / 0.12);
-  --elev-primary: inset 0 0 0 1px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.16);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.67 0.16 58);
-  --primary-foreground: oklch(0.99 0.02 95);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.67 0.16 58);
-  --sidebar-primary-foreground: oklch(0.99 0.02 95);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --ota-ground: #f4f4f5;
+  --ota-panel: #ffffff;
+  --ota-raised: #ffffff;
+  --ota-control: #ffffff;
+  --ota-control-raised: #ffffff;
+  --ota-control-selected: #ffffff;
+  --ota-well: #f1f1f3;
+  --ota-well-deep: #e8e8eb;
+  --ota-nav-active: #e8e8eb;
+  --ota-line: #e4e4e7;
+  --ota-edge: #18181b14;
+  --ota-edge-raised: #18181b14;
+  --ota-edge-panel: #18181b12;
+  --ota-drop-panel: #18181b14;
+  --ota-logo-edge: transparent;
+  --ota-edge-w: 1px;
+  --ota-drop: #18181b1f;
+  --ota-backdrop: #0000004d;
+
+  --ota-ink-12: #18181b;
+  --ota-ink-11: #3f3f46;
+  --ota-ink-10: #68686f;
+  --ota-ink-9: #a1a1aa;
+  --ota-primary-bg: #18181b;
+  --ota-primary-fg: #fafafa;
+
+  --ota-brand: #f59e0b;
+  --ota-brand-ink: #b45309;
+
+  --ota-success-tint: #f0fdf4;
+  --ota-success-ink: #15803d;
+  --ota-success-solid: #22c55e;
+  --ota-warning-tint: #fffbeb;
+  --ota-warning-ink: #b45309;
+  --ota-danger-tint: #fef2f2;
+  --ota-danger-ink: #b91c1c;
+  --ota-danger-solid: #ef4444;
+
+  --ota-viz-1: #257de0;
+  --ota-viz-2: #00b894;
+  --ota-viz-track: #f1f1f3;
+  --ota-viz-seq-1: #84b9f3;
+  --ota-viz-seq-2: #519ced;
+  --ota-viz-seq-3: #2370cd;
+  --ota-viz-seq-4: #0f4a96;
+  --ota-viz-seq-ink-1: #18181b;
+  --ota-viz-seq-ink-2: #18181b;
+  --ota-viz-seq-ink-3: #ffffff;
+  --ota-viz-seq-ink-4: #ffffff;
+
+  /* Elevation (DESIGN.md §2.4): edge ring + one crisp drop, never a big blur. */
+  --elev-raised:
+    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop);
+  --elev-card:
+    0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop),
+    0 3px 4px -2px rgb(24 24 27 / 0.04);
+  --elev-menu:
+    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop), 0 4px
+    8px -4px var(--ota-drop-panel);
+  --elev-modal:
+    0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop),
+    0 6px 8px -4px rgb(24 24 27 / 0.12);
+  --elev-panel:
+    0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0
+    var(--ota-drop-panel);
+  --elev-primary: 0 1px 2px 0 var(--ota-drop);
+
+  --radius: 6px;
+
+  /* shadcn aliases */
+  --background: var(--ota-panel);
+  --foreground: var(--ota-ink-12);
+  --card: var(--ota-raised);
+  --card-foreground: var(--ota-ink-12);
+  --popover: var(--ota-raised);
+  --popover-foreground: var(--ota-ink-12);
+  --primary: var(--ota-primary-bg);
+  --primary-foreground: var(--ota-primary-fg);
+  --secondary: var(--ota-control);
+  --secondary-foreground: var(--ota-ink-12);
+  --muted: var(--ota-well);
+  --muted-foreground: var(--ota-ink-10);
+  --accent: var(--ota-well-deep);
+  --accent-foreground: var(--ota-ink-12);
+  --destructive: var(--ota-danger-ink);
+  --border: var(--ota-line);
+  --input: var(--ota-well);
+  --ring: var(--ota-ink-10);
+  --chart-1: var(--ota-viz-1);
+  --chart-2: var(--ota-viz-2);
+  --chart-3: var(--ota-viz-seq-3);
+  --chart-4: var(--ota-viz-seq-2);
+  --chart-5: var(--ota-viz-seq-1);
+  --sidebar: var(--ota-ground);
+  --sidebar-foreground: var(--ota-ink-11);
+  --sidebar-primary: var(--ota-brand);
+  --sidebar-primary-foreground: var(--ota-ink-12);
+  --sidebar-accent: var(--ota-nav-active);
+  --sidebar-accent-foreground: var(--ota-ink-12);
+  --sidebar-border: var(--ota-line);
+  --sidebar-ring: var(--ota-ink-10);
 }
 
+/* Raw OpenTA values, dark. Same sizes; only tokens change. No glow, outline ≤ 0.5px. */
 .dark {
-  /* Dark elevation: a 0.5px outline lighter than the fill + a tight black drop.
-     The outline is translucent white so it follows whatever surface it sits on. */
-  --elev-raised: 0 0 0 0.5px oklch(1 0 0 / 0.14), 0 1px 2px 0 oklch(0 0 0 / 0.5);
-  --elev-card: 0 0 0 0.5px oklch(1 0 0 / 0.1), 0 1px 2px 0 oklch(0 0 0 / 0.5),
-    0 3px 4px -2px oklch(0 0 0 / 0.4);
-  --elev-menu: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.5),
-    0 4px 8px -4px oklch(0 0 0 / 0.5);
-  --elev-modal: 0 0 0 0.5px oklch(1 0 0 / 0.12), 0 1px 2px 0 oklch(0 0 0 / 0.5),
-    0 6px 8px -4px oklch(0 0 0 / 0.6);
-  --elev-primary: inset 0 0 0 0.5px oklch(1 0 0 / 0.18), 0 1px 2px 0 oklch(0 0 0 / 0.5);
+  color-scheme: dark;
 
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.77 0.16 70);
-  --primary-foreground: oklch(0.28 0.07 46);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.77 0.16 70);
-  --sidebar-primary-foreground: oklch(0.28 0.07 46);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --ota-ground: #09090b;
+  --ota-panel: #121214;
+  --ota-raised: #19191c;
+  --ota-control: #222226;
+  --ota-control-raised: #2a2a2f;
+  --ota-control-selected: #323238;
+  --ota-well: #222226;
+  --ota-well-deep: #2c2c32;
+  --ota-nav-active: #1c1c1f;
+  --ota-line: #26262b;
+  --ota-edge: #3a3a40;
+  --ota-edge-raised: #48484f;
+  --ota-edge-panel: #2a2a2f;
+  --ota-drop-panel: transparent;
+  --ota-logo-edge: #2a2a2f;
+  --ota-edge-w: 0.5px;
+  --ota-drop: #00000080;
+  --ota-backdrop: #000000e6;
+
+  --ota-ink-12: #ededef;
+  --ota-ink-11: #c8c8ce;
+  --ota-ink-10: #9494a0;
+  --ota-ink-9: #6e6e78;
+  --ota-primary-bg: #ededef;
+  --ota-primary-fg: #121214;
+
+  --ota-brand: #f59e0b;
+  --ota-brand-ink: #fbbf24;
+
+  --ota-success-tint: #22c55e14;
+  --ota-success-ink: #4ade80;
+  --ota-success-solid: #22c55e;
+  --ota-warning-tint: #f59e0b14;
+  --ota-warning-ink: #fbbf24;
+  --ota-danger-tint: #ef444414;
+  --ota-danger-ink: #f87171;
+  --ota-danger-solid: #ef4444;
+
+  --ota-viz-1: #338ced;
+  --ota-viz-2: #00a888;
+  --ota-viz-track: #26262b;
+  --ota-viz-seq-1: #1757ac;
+  --ota-viz-seq-2: #2370cd;
+  --ota-viz-seq-3: #519ced;
+  --ota-viz-seq-4: #9dc8f7;
+  --ota-viz-seq-ink-1: #ffffff;
+  --ota-viz-seq-ink-2: #ffffff;
+  --ota-viz-seq-ink-3: #121214;
+  --ota-viz-seq-ink-4: #121214;
+
+  --elev-card:
+    0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop);
+  --elev-modal:
+    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop), 0 6px
+    8px -4px rgb(0 0 0 / 0.6);
+  --elev-panel: 0 0 0 var(--ota-edge-w) var(--ota-edge-panel);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-line outline-ink-10;
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-ground text-body text-ink-12;
   }
 
   h1,
@@ -166,8 +331,12 @@
     text-wrap: balance;
   }
 
+  p {
+    text-wrap: pretty;
+  }
+
   ::selection {
-    background: oklch(from var(--primary) l c h / 0.3);
+    background: oklch(from var(--ota-viz-1) l c h / 0.22);
   }
 }
 
@@ -186,24 +355,26 @@
 
 @layer components {
   .markdown-content {
+    @apply text-read text-ink-11;
+
     & h1 {
-      @apply text-2xl font-semibold tracking-tight mt-6 mb-3 leading-tight;
+      @apply text-page font-medium text-ink-12 mt-6 mb-3;
     }
 
     & h2 {
-      @apply text-xl font-semibold mt-5 mb-2 leading-tight;
+      @apply text-section font-medium text-ink-12 mt-5 mb-2;
     }
 
     & h3 {
-      @apply text-lg font-medium mt-4 mb-2 leading-snug;
+      @apply text-card-title font-medium text-ink-12 mt-4 mb-2;
     }
 
     & h4 {
-      @apply text-base font-medium mt-3 mb-1;
+      @apply text-row font-medium text-ink-12 mt-3 mb-1;
     }
 
     & p {
-      @apply leading-relaxed mb-3;
+      @apply mb-3;
     }
 
     & ul {
@@ -215,7 +386,7 @@
     }
 
     & li {
-      @apply leading-relaxed;
+      @apply pl-0.5;
     }
 
     & li > ul,
@@ -224,15 +395,15 @@
     }
 
     & blockquote {
-      @apply border-l-4 border-border pl-4 text-muted-foreground italic my-3;
+      @apply border-l-2 border-edge pl-3 text-ink-11 my-3;
     }
 
     & hr {
-      @apply border-border my-4;
+      @apply border-line my-4;
     }
 
     & strong {
-      @apply font-semibold;
+      @apply font-medium text-ink-12;
     }
 
     & em {
@@ -240,7 +411,7 @@
     }
 
     & a {
-      @apply text-primary underline underline-offset-2 hover:opacity-80;
+      @apply text-brand-ink underline decoration-1 underline-offset-2 transition-colors duration-150 hover:decoration-2;
     }
   }
 

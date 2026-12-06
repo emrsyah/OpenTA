@@ -1,6 +1,6 @@
-import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,8 @@ const buttonVariants = cva(
       },
       size: {
         // The side with a leading/trailing icon is 2px tighter.
-        default: "h-9 px-3.5 has-[>svg:first-child]:pl-3 has-[>svg:last-child]:pr-3",
+        default:
+          "h-9 px-3.5 has-[>svg:first-child]:pl-3 has-[>svg:last-child]:pr-3",
         xs: "h-6 gap-1 px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3 motion-safe:active:scale-[0.94]",
         sm: "h-8 gap-1.5 px-3 has-[>svg:first-child]:pl-2.5 has-[>svg:last-child]:pr-2.5",
         lg: "h-10 px-5 has-[>svg:first-child]:pl-4 has-[>svg:last-child]:pr-4",

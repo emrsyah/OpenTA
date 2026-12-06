@@ -1,22 +1,22 @@
 "use client";
 
-import {
-  Bookmark,
-  BookOpen,
-  Folder,
-  GraduationCap,
-  Loader2,
-  MessageSquare,
-  Plus,
-  Settings,
-  Trash2,
-} from "lucide-react";
 import { nanoid } from "nanoid";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import {
+  BookmarkSimpleIcon,
+  BookOpenIcon,
+  ChatIcon,
+  CircleNotchIcon,
+  FolderIcon,
+  GearIcon,
+  GraduationCapIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@/components/icons";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,31 +53,31 @@ const items = [
   {
     title: "Home",
     url: "/",
-    icon: MessageSquare,
+    icon: ChatIcon,
     description: "Ask questions about research papers",
   },
   {
     title: "Browse Papers",
     url: "/browse",
-    icon: BookOpen,
+    icon: BookOpenIcon,
     description: "Explore alumni research",
   },
   {
     title: "Cari Dosen",
     url: "/cari-dosen",
-    icon: GraduationCap,
+    icon: GraduationCapIcon,
     description: "Find research supervisors",
   },
   // {
   //   title: "Workspace",
   //   url: "/workspace",
-  //   icon: Folder,
+  //   icon: FolderIcon,
   //   description: "Manage your research",
   // },
   {
     title: "Saved Papers",
     url: "/saved",
-    icon: Bookmark,
+    icon: BookmarkSimpleIcon,
     description: "Your bookmarked research",
   },
 ];
@@ -219,7 +219,7 @@ export function AppSidebar() {
                 onClick={handleNewChat}
                 disabled={isPending}
               >
-                <Plus className="h-3 w-3 mr-1" />
+                <PlusIcon className="h-3 w-3 mr-1" />
                 New
               </Button>
             </SidebarGroupLabel>
@@ -235,7 +235,9 @@ export function AppSidebar() {
                 </div>
               ) : conversations.length === 0 ? (
                 <div className="text-center py-4">
-                  <p className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">No chats yet</p>
+                  <p className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+                    No chats yet
+                  </p>
                 </div>
               ) : (
                 <div
@@ -250,7 +252,7 @@ export function AppSidebar() {
                           isActive={isConversationActive(conversation.id)}
                         >
                           <Link href={`/${conversation.id}`}>
-                            <MessageSquare className="h-4 w-4" />
+                            <ChatIcon className="h-4 w-4" />
                             {conversation.title === null ? (
                               // Skeleton loading state
                               <div className="flex-1 h-4 bg-muted animate-pulse" />
@@ -270,7 +272,7 @@ export function AppSidebar() {
                               openDeleteDialog(conversation.id, e)
                             }
                           >
-                            <Trash2 className="h-3 w-3 text-destructive" />
+                            <TrashIcon className="h-3 w-3 text-destructive" />
                           </Button>
                         </SidebarMenuAction>
                       </SidebarMenuItem>
@@ -286,7 +288,7 @@ export function AppSidebar() {
                     >
                       {isLoadingMore ? (
                         <>
-                          <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                          <CircleNotchIcon className="h-3 w-3 mr-1 animate-spin" />
                           Loading...
                         </>
                       ) : (
@@ -348,7 +350,7 @@ export function AppSidebar() {
             >
               {isDeleting ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <CircleNotchIcon className="mr-2 h-4 w-4 animate-spin" />
                   Deleting...
                 </>
               ) : (

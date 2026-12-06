@@ -20,18 +20,12 @@ export async function POST(req: Request) {
 
     // Validate path
     if (!path || typeof path !== "string") {
-      return NextResponse.json(
-        { error: "Path is required" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Path is required" }, { status: 400 });
     }
 
     // Validate path length
     if (path.length > 512) {
-      return NextResponse.json(
-        { error: "Invalid path" },
-        { status: 400 },
-      );
+      return NextResponse.json({ error: "Invalid path" }, { status: 400 });
     }
 
     // Validate message

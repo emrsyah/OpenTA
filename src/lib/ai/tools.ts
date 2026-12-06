@@ -11,7 +11,7 @@
 
 import { tool } from "ai";
 import { z } from "zod";
-import { searchPapers, getPapersByIds } from "./retriever";
+import { getPapersByIds, searchPapers } from "./retriever";
 
 // ── Tool 1: create_plan ──────────────────────────────────────────────
 
@@ -52,8 +52,17 @@ concise semantic summary of what the user is looking for — never pass
 the raw user message.`,
   inputSchema: z.object({
     query: z.string().describe("Concise English keywords for semantic search"),
-    limit: z.number().min(1).max(10).optional().default(5).describe("Maximum papers to return (1-10)"),
-    catalog_type: z.string().optional().describe("Optional catalog type filter"),
+    limit: z
+      .number()
+      .min(1)
+      .max(10)
+      .optional()
+      .default(5)
+      .describe("Maximum papers to return (1-10)"),
+    catalog_type: z
+      .string()
+      .optional()
+      .describe("Optional catalog type filter"),
     year_from: z.number().optional().describe("Minimum publication year"),
     year_to: z.number().optional().describe("Maximum publication year"),
   }),
@@ -79,7 +88,8 @@ the raw user message.`,
         title: p.title,
         authors: p.authors,
         year: p.year,
-        abstract: p.abstract.length > 500 ? `${p.abstract.slice(0, 500)}…` : p.abstract,
+        abstract:
+          p.abstract.length > 500 ? `${p.abstract.slice(0, 500)}…` : p.abstract,
         keywords: p.keywords,
         relevance_score: Number(p.relevanceScore.toFixed(4)),
       }));
@@ -115,7 +125,9 @@ search results — do NOT use \`paper_number\`.`,
   inputSchema: z.object({
     paper_ids: z
       .array(z.string())
-      .describe('List of paper IDs from previous search results (e.g. ["catalog_123", "catalog_456"])'),
+      .describe(
+        'List of paper IDs from previous search results (e.g. ["catalog_123", "catalog_456"])',
+      ),
   }),
   execute: async ({ paper_ids }) => {
     try {

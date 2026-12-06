@@ -1,6 +1,5 @@
 "use client";
 
-import { BookOpen, Grid3x3, List } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { ActiveFiltersBadges } from "@/components/browse/active-filters-badges";
@@ -14,6 +13,7 @@ import {
   PaginationControls,
   ResultsCount,
 } from "@/components/browse/results-pagination";
+import { BookOpenIcon, ListIcon, SquaresFourIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -82,7 +82,7 @@ const extractSubjects = (items: CatalogItem[]): string[] => {
       .flatMap((item) =>
         item.subject
           ? item.subject
-              .split(new RegExp("[,;•/]"))
+              .split(/[,;•/]/)
               .map((s) => s.trim())
               .filter(Boolean)
           : [],
@@ -238,7 +238,7 @@ function BrowseContent() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
             <div className="flex items-center gap-2">
               <div className="p-1.5 bg-primary/10 rounded-lg">
-                <BookOpen className="w-4 h-4 text-primary" />
+                <BookOpenIcon className="w-4 h-4 text-primary" />
               </div>
               <div>
                 <h1 className="text-base font-bold tracking-tight">
@@ -281,7 +281,7 @@ function BrowseContent() {
                   className="h-7 w-7 rounded-md"
                   title="Grid View"
                 >
-                  <Grid3x3 className="w-3.5 h-3.5" />
+                  <SquaresFourIcon className="w-3.5 h-3.5" />
                 </Button>
                 <Button
                   variant={state.viewMode === "list" ? "secondary" : "ghost"}
@@ -290,7 +290,7 @@ function BrowseContent() {
                   className="h-7 w-7 rounded-md"
                   title="List View"
                 >
-                  <List className="w-3.5 h-3.5" />
+                  <ListIcon className="w-3.5 h-3.5" />
                 </Button>
               </div>
             </div>
@@ -341,7 +341,7 @@ function BrowseContent() {
           </div>
         ) : items.length === 0 ? (
           <div className="text-center py-16">
-            <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
+            <BookOpenIcon className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold mb-2">No results found</h3>
             <p className="text-muted-foreground">
               Try adjusting your search or filters

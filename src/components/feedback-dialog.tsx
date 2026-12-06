@@ -1,9 +1,9 @@
 "use client";
 
-import { Loader2, MessageSquarePlus } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ChatCenteredTextIcon, CircleNotchIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +38,8 @@ export function FeedbackDialog() {
   const isMessageValid =
     message.trim().length >= MIN_MESSAGE_LENGTH &&
     message.trim().length <= MAX_MESSAGE_LENGTH;
-  const isEmailValid = isAuthenticated || !email.trim() || EMAIL_REGEX.test(email.trim());
+  const isEmailValid =
+    isAuthenticated || !email.trim() || EMAIL_REGEX.test(email.trim());
   const handleSubmit = async () => {
     if (!isMessageValid) {
       toast.error(
@@ -100,8 +101,10 @@ export function FeedbackDialog() {
           size="sm"
           className="w-full justify-start group-data-[collapsible=icon]:justify-center gap-2 px-2"
         >
-          <MessageSquarePlus className="h-4 w-4" />
-          <span className="group-data-[collapsible=icon]:hidden">Send Feedback</span>
+          <ChatCenteredTextIcon className="h-4 w-4" />
+          <span className="group-data-[collapsible=icon]:hidden">
+            Send Feedback
+          </span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-[525px]">
@@ -159,7 +162,7 @@ export function FeedbackDialog() {
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <CircleNotchIcon className="mr-2 h-4 w-4 animate-spin" />
                 Sending...
               </>
             ) : (

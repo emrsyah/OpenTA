@@ -4,9 +4,9 @@
 
 "use client";
 
-import { FilterIcon, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { PromptInputButton } from "@/components/ai-elements/prompt-input";
+import { FunnelIcon, SlidersHorizontalIcon, XIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -88,7 +88,7 @@ export function FilterPanel({
           )}
           type="button"
         >
-          <FilterIcon size={16} />
+          <FunnelIcon size={16} />
           <span>Filters</span>
           {hasActiveFilters && (
             <span className="ml-1 text-xs bg-primary-foreground/20 px-1.5 py-0.5 rounded-full">
@@ -107,7 +107,7 @@ export function FilterPanel({
       <DialogContent className="sm:max-w-[500px] max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <SlidersHorizontal size={18} />
+            <SlidersHorizontalIcon size={18} />
             Filter Papers
           </DialogTitle>
           <DialogDescription>
@@ -253,7 +253,7 @@ export function FilterPanel({
             onClick={handleClear}
             className="text-muted-foreground"
           >
-            <X size={16} className="mr-1" />
+            <XIcon size={16} className="mr-1" />
             Clear All
           </Button>
           <div className="flex gap-2">

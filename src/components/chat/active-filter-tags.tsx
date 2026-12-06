@@ -4,7 +4,7 @@
 
 "use client";
 
-import { X } from "lucide-react";
+import { XIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { ChatFilters } from "./chat-filter-types";
@@ -110,7 +110,7 @@ export function ActiveFilterTags({
             className="ml-1 p-0.5 rounded-full hover:bg-background/80 transition-colors"
             aria-label={`Remove ${tag.label} filter`}
           >
-            <X
+            <XIcon
               size={12}
               className="text-muted-foreground group-hover:text-foreground"
             />

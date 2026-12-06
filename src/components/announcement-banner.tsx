@@ -1,9 +1,9 @@
 "use client";
 
-import { GraduationCap, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { GraduationCapIcon, XIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -45,7 +45,7 @@ export function AnnouncementBanner() {
                 NEW
               </Badge>
               <div className="flex items-center gap-2 text-sm">
-                <GraduationCap className="size-4 text-primary shrink-0" />
+                <GraduationCapIcon className="size-4 text-primary shrink-0" />
                 <span className="text-foreground/90">
                   Introducing{" "}
                   <strong className="font-semibold">Cari Dosen</strong> — Find
@@ -68,7 +68,7 @@ export function AnnouncementBanner() {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               aria-label="Dismiss announcement"
             >
-              <X className="size-3.5" />
+              <XIcon className="size-3.5" />
             </Button>
           </div>
         </motion.div>

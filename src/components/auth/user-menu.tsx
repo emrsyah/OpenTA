@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Settings, User } from "lucide-react";
+import { GearIcon, SignOutIcon, UserIcon } from "@/components/icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -20,11 +20,11 @@ export function UserMenu() {
   const user = session.user;
   const initials = user.name
     ? user.name
-      .split(" ")
-      .map((n: string) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+        .split(" ")
+        .map((n: string) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2)
     : user.email?.[0].toUpperCase() || "?";
 
   const handleSignOut = async () => {
@@ -35,7 +35,10 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="flex items-center justify-start group-data-[collapsible=icon]:justify-center gap-2 p-2 hover:bg-accent transition-colors w-full">
+        <button
+          type="button"
+          className="flex items-center justify-start group-data-[collapsible=icon]:justify-center gap-2 p-2 hover:bg-accent transition-colors w-full"
+        >
           <Avatar className="h-8 w-8">
             <AvatarImage
               src={user.image || undefined}
@@ -72,16 +75,16 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
-          <User className="mr-2 h-4 w-4" />
+          <UserIcon className="mr-2 h-4 w-4" />
           <span>Profile</span>
         </DropdownMenuItem>
         <DropdownMenuItem>
-          <Settings className="mr-2 h-4 w-4" />
+          <GearIcon className="mr-2 h-4 w-4" />
           <span>Settings</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={handleSignOut}>
-          <LogOut className="mr-2 h-4 w-4" />
+          <SignOutIcon className="mr-2 h-4 w-4" />
           <span>Log out</span>
         </DropdownMenuItem>
       </DropdownMenuContent>

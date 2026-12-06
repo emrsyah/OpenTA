@@ -1,6 +1,6 @@
 "use client";
 
-import { Filter, Tag, User, X } from "lucide-react";
+import { FunnelIcon, TagIcon, UserIcon, XIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useFilters } from "./filter-context";
@@ -21,7 +21,7 @@ export function ActiveFiltersBadges() {
             variant="secondary"
             className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-primary/5 text-primary border-primary/20"
           >
-            <Filter className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
+            <FunnelIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[120px]">
               {state.catalogType.replace("Karya Ilmiah - ", "").slice(0, 15)}
             </span>
@@ -29,7 +29,7 @@ export function ActiveFiltersBadges() {
               onClick={() => actions.setCatalogType("all")}
               className="ml-1 hover:bg-primary/10 rounded-full p-0.5 shrink-0"
             >
-              <X className="w-2.5 h-2.5" />
+              <XIcon className="w-2.5 h-2.5" />
             </button>
           </Badge>
         )}
@@ -43,7 +43,7 @@ export function ActiveFiltersBadges() {
               onClick={() => actions.setYearFrom("any")}
               className="ml-1 hover:bg-muted/20 rounded-full p-0.5 shrink-0"
             >
-              <X className="w-2.5 h-2.5" />
+              <XIcon className="w-2.5 h-2.5" />
             </button>
           </Badge>
         )}
@@ -57,7 +57,7 @@ export function ActiveFiltersBadges() {
               onClick={() => actions.setYearTo("any")}
               className="ml-1 hover:bg-muted/20 rounded-full p-0.5 shrink-0"
             >
-              <X className="w-2.5 h-2.5" />
+              <XIcon className="w-2.5 h-2.5" />
             </button>
           </Badge>
         )}
@@ -66,7 +66,7 @@ export function ActiveFiltersBadges() {
             variant="secondary"
             className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-orange-500/5 text-orange-600 border-orange-500/20 dark:text-orange-400"
           >
-            <Tag className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
+            <TagIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[100px]">
               {state.subject.slice(0, 12)}
             </span>
@@ -74,7 +74,7 @@ export function ActiveFiltersBadges() {
               onClick={() => actions.setSubject("all")}
               className="ml-1 hover:bg-orange-500/10 rounded-full p-0.5 shrink-0"
             >
-              <X className="w-2.5 h-2.5" />
+              <XIcon className="w-2.5 h-2.5" />
             </button>
           </Badge>
         )}
@@ -83,7 +83,7 @@ export function ActiveFiltersBadges() {
             variant="secondary"
             className="h-7 px-2 text-[10px] font-bold uppercase tracking-wider bg-blue-500/5 text-blue-600 border-blue-500/20 dark:text-blue-400"
           >
-            <User className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
+            <UserIcon className="w-2.5 h-2.5 mr-1 opacity-70 shrink-0" />
             <span className="truncate max-w-[100px]">
               {state.editor.slice(0, 12)}
             </span>
@@ -91,7 +91,7 @@ export function ActiveFiltersBadges() {
               onClick={() => actions.setEditor("all")}
               className="ml-1 hover:bg-blue-500/10 rounded-full p-0.5 shrink-0"
             >
-              <X className="w-2.5 h-2.5" />
+              <XIcon className="w-2.5 h-2.5" />
             </button>
           </Badge>
         )}
@@ -107,7 +107,7 @@ export function ActiveFiltersBadges() {
         onClick={actions.clearFilters}
         className="h-7 px-2 text-[10px] font-semibold text-primary hover:text-primary/80 hover:bg-primary/5"
       >
-        <X className="w-3 h-3 mr-1" />
+        <XIcon className="w-3 h-3 mr-1" />
         Clear
       </Button>
     </div>

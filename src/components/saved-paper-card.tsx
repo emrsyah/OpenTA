@@ -1,21 +1,21 @@
 "use client";
 
-import {
-  Calendar,
-  Check,
-  Edit2,
-  ExternalLink,
-  FileText,
-  FolderOpen,
-  FolderSync,
-  Loader2,
-  MoreVertical,
-  Trash2,
-  User,
-  X,
-} from "lucide-react";
 import { memo, useMemo, useState } from "react";
 import type { GroupedPaper } from "@/app/saved/page";
+import {
+  ArrowSquareOutIcon,
+  ArrowsClockwiseIcon,
+  CalendarIcon,
+  CheckIcon,
+  CircleNotchIcon,
+  DotsThreeVerticalIcon,
+  FileTextIcon,
+  FolderOpenIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+  UserIcon,
+  XIcon,
+} from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,16 +121,16 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                 className="opacity-0 group-hover:opacity-100 transition-opacity"
                 disabled={isProcessing}
               >
-                <MoreVertical className="h-4 w-4" />
+                <DotsThreeVerticalIcon className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setIsEditingNote(true)}>
-                <Edit2 className="h-4 w-4 mr-2" />
+                <PencilSimpleIcon className="h-4 w-4 mr-2" />
                 Edit note
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setIsMoveDialogOpen(true)}>
-                <FolderSync className="h-4 w-4 mr-2" />
+                <ArrowsClockwiseIcon className="h-4 w-4 mr-2" />
                 Move to collection
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -138,7 +138,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                 onClick={handleUnsave}
                 className="text-destructive focus:text-destructive"
               >
-                <Trash2 className="h-4 w-4 mr-2" />
+                <TrashIcon className="h-4 w-4 mr-2" />
                 Remove
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -155,7 +155,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
             {/* Show all collections as badges */}
             {collectionNames.map((name) => (
               <Badge key={name} variant="secondary" className="text-xs">
-                <FolderOpen className="h-3 w-3 mr-1" />
+                <FolderOpenIcon className="h-3 w-3 mr-1" />
                 {name}
               </Badge>
             ))}
@@ -172,7 +172,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             {groupedPaper.author && (
               <div className="flex items-center gap-1">
-                <User className="h-3.5 w-3.5" />
+                <UserIcon className="h-3.5 w-3.5" />
                 <span className="truncate max-w-[150px]">
                   {groupedPaper.author}
                 </span>
@@ -180,7 +180,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
             )}
             {groupedPaper.publicationYear && (
               <div className="flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5" />
+                <CalendarIcon className="h-3.5 w-3.5" />
                 <span>{groupedPaper.publicationYear}</span>
               </div>
             )}
@@ -212,7 +212,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                     onClick={handleCancelEdit}
                     disabled={isSaving}
                   >
-                    <X className="h-4 w-4 mr-1" />
+                    <XIcon className="h-4 w-4 mr-1" />
                     Cancel
                   </Button>
                   <Button
@@ -221,9 +221,9 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                     disabled={isSaving}
                   >
                     {isSaving ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                      <CircleNotchIcon className="h-4 w-4 animate-spin mr-1" />
                     ) : (
-                      <Check className="h-4 w-4 mr-1" />
+                      <CheckIcon className="h-4 w-4 mr-1" />
                     )}
                     Save
                   </Button>
@@ -236,7 +236,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                 onClick={() => setIsEditingNote(true)}
               >
                 <div className="flex items-start gap-1.5">
-                  <FileText className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                  <FileTextIcon className="h-3.5 w-3.5 mt-0.5 shrink-0" />
                   <p className="line-clamp-3">{firstNote}</p>
                 </div>
               </button>
@@ -246,7 +246,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                 className="text-sm text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
                 onClick={() => setIsEditingNote(true)}
               >
-                <Edit2 className="h-3.5 w-3.5" />
+                <PencilSimpleIcon className="h-3.5 w-3.5" />
                 Add note
               </button>
             )}
@@ -261,7 +261,7 @@ function SavedPaperCardBase({ groupedPaper }: SavedPaperCardProps) {
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <ExternalLink className="h-4 w-4 mr-2" />
+                <ArrowSquareOutIcon className="h-4 w-4 mr-2" />
                 Access Paper
               </a>
             </Button>

@@ -241,9 +241,7 @@ export function MessageEntry({ message, isStreaming }: MessageEntryProps) {
 
         {message.role === "assistant" &&
           !!message.sources?.length &&
-          !isStreaming && (
-            <MessageSources sources={message.sources} />
-          )}
+          !isStreaming && <MessageSources sources={message.sources} />}
       </MessageContent>
       {/* Copy button - only show when not streaming */}
       {!isStreaming && textContent && (

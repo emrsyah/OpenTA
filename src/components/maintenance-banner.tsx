@@ -1,8 +1,13 @@
 "use client";
 
-import { AlertTriangle, Clock, Mail, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
+import {
+  ClockIcon,
+  EnvelopeIcon,
+  WarningIcon,
+  XIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 const MAINTENANCE_KEY = "openta-maintenance-dismissed";
@@ -98,7 +103,7 @@ export function MaintenanceBanner() {
           <div className="relative flex items-center justify-center gap-4 px-4 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-amber-500/15 border-b border-amber-500/30">
             <div className="flex items-center gap-4 flex-wrap justify-center">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="size-5 text-amber-500 shrink-0 animate-pulse" />
+                <WarningIcon className="size-5 text-amber-500 shrink-0 animate-pulse" />
                 <span className="text-sm font-semibold text-amber-200">
                   Project Currently Unavailable
                 </span>
@@ -107,7 +112,7 @@ export function MaintenanceBanner() {
               <div className="hidden sm:block w-px h-6 bg-amber-500/30" />
 
               <div className="flex items-center gap-2 text-sm">
-                <Clock className="size-4 text-amber-500/80 shrink-0" />
+                <ClockIcon className="size-4 text-amber-500/80 shrink-0" />
                 <span className="text-foreground/80">
                   Resumes in{" "}
                   <span className="font-mono font-bold text-amber-400">
@@ -130,7 +135,7 @@ export function MaintenanceBanner() {
                   href="mailto:muhammademir48@gmail.com"
                   className="flex items-center gap-1 text-amber-400 hover:text-amber-300 hover:underline transition-colors"
                 >
-                  <Mail className="size-3.5" />
+                  <EnvelopeIcon className="size-3.5" />
                   <span className="text-xs">muhammademir48@gmail.com</span>
                 </a>
               </div>
@@ -147,7 +152,7 @@ export function MaintenanceBanner() {
               className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               aria-label="Dismiss maintenance notice"
             >
-              <X className="size-3.5" />
+              <XIcon className="size-3.5" />
             </Button>
           </div>
         </motion.div>

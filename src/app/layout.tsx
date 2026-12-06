@@ -1,27 +1,23 @@
-import { MaintenanceBanner } from "@/components/maintenance-banner";
-import { GeistPixelSquare } from "geist/font/pixel";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
+import { Analytics } from "@vercel/analytics/next";
 import { AppSidebar } from "@/components/app-sidebar";
+import { ThemeProvider } from "@/components/theme-provider";
+import { Separator } from "@/components/ui/separator";
 import {
   SidebarInset,
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { Separator } from "@/components/ui/separator";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Analytics } from "@vercel/analytics/next";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -99,28 +95,28 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} ${GeistPixelSquare.variable} antialiased font-sans`}
-      >
-        <TooltipProvider>
-          <SidebarProvider className="h-svh overflow-hidden">
-            <AppSidebar />
-            <SidebarInset className="overflow-hidden">
-              {/* <MaintenanceBanner /> */}
-              <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="h-6" />
-                <span className="text-sm font-medium">OpenTA</span>
-              </header>
-              <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
-                {children}
-              </div>
-            </SidebarInset>
-          </SidebarProvider>
-        </TooltipProvider>
+    <html lang="id" suppressHydrationWarning>
+      <body className={`${inter.variable} antialiased font-sans`}>
+        <ThemeProvider>
+          <TooltipProvider>
+            <SidebarProvider className="h-svh overflow-hidden">
+              <AppSidebar />
+              <SidebarInset className="overflow-hidden">
+                {/* <MaintenanceBanner /> */}
+                <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
+                  <SidebarTrigger className="-ml-1" />
+                  <Separator orientation="vertical" className="h-6" />
+                  <span className="text-sm font-medium">OpenTA</span>
+                </header>
+                <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+                  {children}
+                </div>
+              </SidebarInset>
+            </SidebarProvider>
+          </TooltipProvider>
+          <Toaster />
+        </ThemeProvider>
         <Analytics />
-        <Toaster />
       </body>
     </html>
   );

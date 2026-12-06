@@ -10,11 +10,11 @@
  *   conversation:meta:{id}   → JSON object with metadata
  */
 
-import Redis from "ioredis";
-import { env } from "@/lib/env";
 import { eq } from "drizzle-orm";
+import Redis from "ioredis";
 import { db } from "@/db";
 import { conversations, messages } from "@/db/schema/conversations";
+import { env } from "@/lib/env";
 import type { CitedPaper, ConversationTurn } from "./types";
 
 export interface SessionMemoryOptions {
@@ -55,7 +55,10 @@ export class SessionMemory {
       console.log("[SESSION] Connected to Redis");
       return true;
     } catch (error) {
-      console.warn("[SESSION] Redis unavailable, running in DB-only mode:", error);
+      console.warn(
+        "[SESSION] Redis unavailable, running in DB-only mode:",
+        error,
+      );
       this.redis = null;
       this.redisAvailable = false;
       return false;
@@ -139,7 +142,11 @@ export class SessionMemory {
 
       if (!data) {
         // Redis miss — load from DB and cache
-        const dbMessages = await this.loadFromDatabase(conversationId, limit, opts?.userId);
+        const dbMessages = await this.loadFromDatabase(
+          conversationId,
+          limit,
+          opts?.userId,
+        );
         if (dbMessages.length > 0) {
           await this.redis!.setex(
             this.sessionKey(conversationId),
@@ -197,7 +204,10 @@ export class SessionMemory {
     await this.connect();
     if (this.redis) {
       try {
-        await this.redis.del(this.sessionKey(conversationId), this.metaKey(conversationId));
+        await this.redis.del(
+          this.sessionKey(conversationId),
+          this.metaKey(conversationId),
+        );
       } catch {
         // Ignore
       }
@@ -287,7 +297,10 @@ export class SessionMemory {
 
     if (!ok) {
       // Extract from DB messages
-      const turns = await this.loadFromDatabase(conversationId, this.options.maxMessagesPerSession);
+      const turns = await this.loadFromDatabase(
+        conversationId,
+        this.options.maxMessagesPerSession,
+      );
       return this.extractPapersFromTurns(turns);
     }
 
@@ -300,10 +313,17 @@ export class SessionMemory {
       }
 
       // Fallback: extract from message history
-      const turns = await this.loadFromDatabase(conversationId, this.options.maxMessagesPerSession);
+      const turns = await this.loadFromDatabase(
+        conversationId,
+        this.options.maxMessagesPerSession,
+      );
       const papers = this.extractPapersFromTurns(turns);
       if (papers.length > 0) {
-        await this.redis!.setex(key, this.options.defaultTtl, JSON.stringify(papers));
+        await this.redis!.setex(
+          key,
+          this.options.defaultTtl,
+          JSON.stringify(papers),
+        );
       }
       return papers;
     } catch (error) {
@@ -312,7 +332,10 @@ export class SessionMemory {
     }
   }
 
-  async addSessionPapers(conversationId: string, papers: CitedPaper[]): Promise<void> {
+  async addSessionPapers(
+    conversationId: string,
+    papers: CitedPaper[],
+  ): Promise<void> {
     if (papers.length === 0) return;
 
     const ok = await this.connect();
@@ -321,7 +344,9 @@ export class SessionMemory {
     try {
       const key = `session_papers:${conversationId}`;
       const existingData = await this.redis!.get(key);
-      const existing: CitedPaper[] = existingData ? JSON.parse(existingData) : [];
+      const existing: CitedPaper[] = existingData
+        ? JSON.parse(existingData)
+        : [];
 
       const existingIds = new Set(existing.map((p) => p.id));
       for (const paper of papers) {
@@ -336,7 +361,11 @@ export class SessionMemory {
         existing[i].citation_number = i + 1;
       }
 
-      await this.redis!.setex(key, this.options.defaultTtl, JSON.stringify(existing));
+      await this.redis!.setex(
+        key,
+        this.options.defaultTtl,
+        JSON.stringify(existing),
+      );
     } catch (error) {
       console.warn("[SESSION] Failed to add session papers:", error);
     }

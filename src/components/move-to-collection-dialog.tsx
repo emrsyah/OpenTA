@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Folder, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { GroupedPaper } from "@/app/saved/page";
+import { CheckIcon, CircleNotchIcon, FolderIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -104,13 +104,13 @@ export function MoveToCollectionDialog({
               onClick={() => setSelectedCollectionId(null)}
               disabled={isUpdating}
             >
-              <Folder className="h-4 w-4 text-muted-foreground" />
+              <FolderIcon className="h-4 w-4 text-muted-foreground" />
               <span className="flex-1 text-left">Uncategorized</span>
               {existingCollectionIds.includes(-1) && (
                 <span className="text-xs text-primary">Saved</span>
               )}
               {selectedCollectionId === null && (
-                <Check className="h-4 w-4 text-primary" />
+                <CheckIcon className="h-4 w-4 text-primary" />
               )}
             </button>
 
@@ -148,7 +148,7 @@ export function MoveToCollectionDialog({
                   )}
                   {selectedCollectionId === collection.id &&
                     !isAlreadySaved && (
-                      <Check className="h-4 w-4 text-primary" />
+                      <CheckIcon className="h-4 w-4 text-primary" />
                     )}
                 </button>
               );
@@ -169,7 +169,7 @@ export function MoveToCollectionDialog({
           <Button onClick={handleMove} disabled={isUpdating}>
             {isUpdating ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                <CircleNotchIcon className="h-4 w-4 animate-spin mr-2" />
                 Saving...
               </>
             ) : (
