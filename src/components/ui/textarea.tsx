@@ -2,17 +2,13 @@ import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/** Board 05a: well, radius 6, padding 10/12, 14/22 text. Starts at 96px and grows with its content. */
 function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       data-slot="textarea"
       className={cn(
-        "flex field-sizing-content min-h-16 w-full rounded-md border border-transparent bg-input/50 px-3 py-2 text-base leading-normal outline-none placeholder:text-muted-foreground md:text-sm dark:bg-input/30",
-        "transition-[background-color,border-color,box-shadow] duration-150 ease-snappy",
-        "hover:bg-input/70 dark:hover:bg-input/40",
-        "focus:bg-input/80 dark:focus:bg-input/45 focus-visible:ring-2 focus-visible:ring-ring",
-        "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive",
-        "disabled:cursor-not-allowed disabled:opacity-60",
+        "field focus-ring flex field-sizing-content min-h-24 w-full px-3 py-2.5 text-base leading-[22px] outline-none pointer-fine:text-body pointer-fine:leading-[22px]",
         className,
       )}
       {...props}

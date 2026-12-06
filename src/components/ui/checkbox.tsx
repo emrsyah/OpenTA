@@ -2,10 +2,14 @@
 
 import { Checkbox as CheckboxPrimitive } from "radix-ui";
 import type * as React from "react";
-import { CheckIcon } from "@/components/icons";
+import { CheckIcon, MinusIcon } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * Board 05c: 16px, radius 4. Off = control recipe (control-raised, edge, drop).
+ * On / indeterminate = primary-bg with an 11px primary-fg glyph. 32px invisible hit area.
+ */
 function Checkbox({
   className,
   ...props
@@ -14,23 +18,21 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer relative size-4 shrink-0 rounded-sm border border-input bg-background shadow-raised outline-none dark:bg-input/30",
-        // Invisible 32px hit area around the 16px box.
+        "group/checkbox focus-ring peer relative grid size-4 shrink-0 place-content-center rounded-sm bg-control-raised text-primary-fg shadow-raised",
         "after:absolute after:-inset-2 after:content-['']",
-        "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground dark:data-[state=checked]:bg-primary",
-        "transition-[background-color,border-color,box-shadow,scale] duration-150 ease-snappy motion-safe:active:scale-[0.9]",
-        "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "aria-invalid:border-destructive disabled:cursor-not-allowed disabled:opacity-60",
+        "data-[state=checked]:bg-primary-bg data-[state=checked]:shadow-none data-[state=indeterminate]:bg-primary-bg data-[state=indeterminate]:shadow-none",
+        "transition-[background-color,box-shadow,scale] duration-150 ease-snappy motion-safe:active:scale-[0.9]",
+        "aria-invalid:shadow-[0_0_0_1px_var(--ota-danger-ink)] disabled:cursor-not-allowed disabled:opacity-60",
         className,
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
-        forceMount
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-[opacity,scale,filter] duration-150 ease-[cubic-bezier(0.2,0,0,1)] data-[state=unchecked]:scale-25 data-[state=unchecked]:opacity-0 data-[state=unchecked]:blur-[4px] motion-reduce:data-[state=unchecked]:scale-100 motion-reduce:data-[state=unchecked]:blur-none"
+        className="grid place-content-center"
       >
-        <CheckIcon className="size-3.5" />
+        <CheckIcon className="size-[11px] group-data-[state=indeterminate]/checkbox:hidden" />
+        <MinusIcon className="hidden size-[11px] group-data-[state=indeterminate]/checkbox:block" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

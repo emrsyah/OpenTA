@@ -12,6 +12,14 @@
 import type { IconProps } from "@phosphor-icons/react";
 import {
   ArchiveIcon as PArchiveIcon,
+  AtIcon as PAtIcon,
+  BooksIcon as PBooksIcon,
+  DotsThreeIcon as PDotsThreeIcon,
+  ExportIcon as PExportIcon,
+  FolderSimpleIcon as PFolderSimpleIcon,
+  KeyIcon as PKeyIcon,
+  MinusIcon as PMinusIcon,
+  TableIcon as PTableIcon,
   ArrowBendDownLeftIcon as PArrowBendDownLeftIcon,
   ArrowBendDownRightIcon as PArrowBendDownRightIcon,
   ArrowDownIcon as PArrowDownIcon,
@@ -107,6 +115,14 @@ function bold(Base: ComponentType<IconProps>, name: string): IconComponent {
 }
 
 export const ArchiveIcon = bold(PArchiveIcon, "ArchiveIcon");
+export const AtIcon = bold(PAtIcon, "AtIcon");
+export const BooksIcon = bold(PBooksIcon, "BooksIcon");
+export const DotsThreeIcon = bold(PDotsThreeIcon, "DotsThreeIcon");
+export const ExportIcon = bold(PExportIcon, "ExportIcon");
+export const FolderSimpleIcon = bold(PFolderSimpleIcon, "FolderSimpleIcon");
+export const KeyIcon = bold(PKeyIcon, "KeyIcon");
+export const MinusIcon = bold(PMinusIcon, "MinusIcon");
+export const TableIcon = bold(PTableIcon, "TableIcon");
 export const ArrowBendDownLeftIcon = bold(
   PArrowBendDownLeftIcon,
   "ArrowBendDownLeftIcon",

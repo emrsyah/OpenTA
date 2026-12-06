@@ -2,18 +2,31 @@
 
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 import type * as React from "react";
-
+import { menuMotion } from "@/components/ui/menu-styles";
 import { cn } from "@/lib/utils";
 
+/**
+ * Board 05d (usulan) lecturer hover card: opens after 400ms on hover, 340px, padding 16.
+ * Content must also be reachable without hover (link to the profile); on touch it never opens.
+ */
 function HoverCard({
+  openDelay = 400,
+  closeDelay = 150,
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Root>) {
-  return <HoverCardPrimitive.Root data-slot="hover-card" {...props} />;
+  return (
+    <HoverCardPrimitive.Root
+      data-slot="hover-card"
+      openDelay={openDelay}
+      closeDelay={closeDelay}
+      {...props}
+    />
+  );
 }
 
-function HoverCardTrigger({
-  ...props
-}: React.ComponentProps<typeof HoverCardPrimitive.Trigger>) {
+function HoverCardTrigger(
+  props: React.ComponentProps<typeof HoverCardPrimitive.Trigger>,
+) {
   return (
     <HoverCardPrimitive.Trigger data-slot="hover-card-trigger" {...props} />
   );
@@ -21,7 +34,7 @@ function HoverCardTrigger({
 
 function HoverCardContent({
   className,
-  align = "center",
+  align = "start",
   sideOffset = 4,
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
@@ -32,7 +45,8 @@ function HoverCardContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          "bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1 duration-150 data-[state=closed]:duration-100 ease-snappy z-50 w-64 origin-(--radix-hover-card-content-transform-origin) rounded-lg p-4 shadow-menu outline-hidden",
+          "z-50 flex w-85 origin-(--radix-hover-card-content-transform-origin) flex-col gap-3 rounded-lg bg-raised p-4 text-ink-12 shadow-menu outline-none",
+          menuMotion,
           className,
         )}
         {...props}

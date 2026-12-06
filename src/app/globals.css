@@ -17,6 +17,8 @@
   --color-control: var(--ota-control);
   --color-control-raised: var(--ota-control-raised);
   --color-control-selected: var(--ota-control-selected);
+  --color-control-hover: var(--ota-control-hover);
+  --color-primary-hover: var(--ota-primary-hover);
   --color-well: var(--ota-well);
   --color-well-deep: var(--ota-well-deep);
   --color-nav-active: var(--ota-nav-active);
@@ -156,6 +158,8 @@
   --ota-control: #ffffff;
   --ota-control-raised: #ffffff;
   --ota-control-selected: #ffffff;
+  --ota-control-hover: #f1f1f3;
+  --ota-primary-hover: #2a2a2f;
   --ota-well: #f1f1f3;
   --ota-well-deep: #e8e8eb;
   --ota-nav-active: #e8e8eb;
@@ -201,8 +205,9 @@
   --ota-viz-seq-ink-4: #ffffff;
 
   /* Elevation (DESIGN.md §2.4): edge ring + one crisp drop, never a big blur. */
+  /* Controls take `edge-raised` (board 05a, both themes). */
   --elev-raised:
-    0 0 0 var(--ota-edge-w) var(--ota-edge), 0 1px 2px 0 var(--ota-drop);
+    0 0 0 var(--ota-edge-w) var(--ota-edge-raised), 0 1px 2px 0 var(--ota-drop);
   --elev-card:
     0 0 0 var(--ota-edge-w) var(--ota-edge-panel), 0 1px 2px 0 var(--ota-drop),
     0 3px 4px -2px rgb(24 24 27 / 0.04);
@@ -263,6 +268,8 @@
   --ota-control: #222226;
   --ota-control-raised: #2a2a2f;
   --ota-control-selected: #323238;
+  --ota-control-hover: #2a2a2f;
+  --ota-primary-hover: #d9d9dd;
   --ota-well: #222226;
   --ota-well-deep: #2c2c32;
   --ota-nav-active: #1c1c1f;
@@ -340,6 +347,53 @@
   }
 }
 
+/* One keyboard focus treatment for every control: 2px ink-10, 2px away. */
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 2px solid var(--ota-ink-10);
+    outline-offset: 2px;
+  }
+}
+
+/* Fields are wells: no border, focus deepens to well-deep. Error = 1px danger ring. */
+@utility field {
+  background-color: var(--ota-well);
+  color: var(--ota-ink-12);
+  border-radius: 6px;
+  transition-property: background-color, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-snappy);
+  &::placeholder {
+    color: var(--ota-ink-10);
+  }
+  &:focus,
+  &:focus-within {
+    background-color: var(--ota-well-deep);
+  }
+  &[aria-invalid="true"] {
+    box-shadow: 0 0 0 1px var(--ota-danger-ink);
+  }
+  &:disabled,
+  &[data-disabled] {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+/* Status badge/toast edge from its own text colour: light 1px ring at 14% + drop at 16%;
+   dark a solid 0.5px outline (text colour mixed 34% into black) + a black drop. Never a glow. */
+@utility status-edge {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, currentColor 14%, transparent),
+    0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent);
+  @variant dark {
+    box-shadow:
+      0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000),
+      0 1px 2px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
 /* Reduced motion: keep fades, drop travel and scale. */
 @media (prefers-reduced-motion: reduce) {
   [data-slot$="-content"],
@@ -350,6 +404,8 @@
     --tw-enter-translate-y: 0;
     --tw-exit-translate-x: 0;
     --tw-exit-translate-y: 0;
+    --tw-enter-blur: 0;
+    --tw-exit-blur: 0;
   }
 }
 
