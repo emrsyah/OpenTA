@@ -5,9 +5,12 @@
  *   bun scripts/enrich-batch.ts export <theses=1000> <perFile=50>
  *       writes .enrich-work/in-<first id>.json for theses with no attributes and no
  *       pending file yet
- *   bun scripts/enrich-batch.ts import [method=haiku-agent] [model=claude-haiku-5-5]
+ *   bun scripts/enrich-batch.ts import [--only 196321,196381] [--done]
  *       for each out-*.json beside an in-*.json: zod schema + quote check per record,
  *       upsert valid ones, log rejects, move both files to .enrich-work/done/
+ *       --only: just these suffixes (import an agent's files only once it has finished:
+ *       agents sometimes fix a file after first writing it)
+ *       --done: re-import from done/ (upsert, so safe to repeat)
  *   bun scripts/enrich-batch.ts status
  *
  * The extractor writes out-<same suffix>.json: an array of EnrichOutput & { id }.
@@ -95,14 +98,29 @@ if (cmd === "export") {
     `exported ${rows.length} theses in ${Math.ceil(rows.length / perFile)} files`,
   );
 } else if (cmd === "import") {
-  const method = a1 ?? "haiku-agent";
-  const model = a2 ?? "claude-haiku-5-5";
+  const args = process.argv.slice(3);
+  const flag = (name: string) => {
+    const i = args.indexOf(name);
+    return i > -1 ? (args[i + 1] ?? "") : null;
+  };
+  const method = "haiku-agent";
+  const model = "claude-haiku-5-5";
+  const fromDone = args.includes("--done");
+  const only = flag("--only")
+    ?.split(",")
+    .map((s) => `${s.trim()}.json`);
+  const dir = fromDone ? DONE : WORK;
+  const read = <T>(f: string) =>
+    readFile(`${dir}/${f}`, "utf8").then((t) => JSON.parse(t) as T);
   let ok = 0;
   let rejected = 0;
   let figuresDropped = 0;
-  for (const f of (await files()).filter((f) => f.startsWith("out-"))) {
+  const outs = (await readdir(dir)).filter(
+    (f) => f.startsWith("out-") && (!only || only.includes(f.slice(4))),
+  );
+  for (const f of outs) {
     const suffix = f.slice(4);
-    const inputs = await readJson<InRow[]>(`in-${suffix}`).catch(() => null);
+    const inputs = await read<InRow[]>(`in-${suffix}`).catch(() => null);
     if (!inputs) {
       console.warn(`skip ${f}: no in-${suffix}`);
       continue;
@@ -110,7 +128,7 @@ if (cmd === "export") {
     const abstracts = new Map(inputs.map((r) => [r.id, r.abstract]));
     let records: unknown[];
     try {
-      records = await readJson<unknown[]>(f);
+      records = await read<unknown[]>(f);
     } catch (e) {
       console.warn(`skip ${f}: not JSON (${String(e).slice(0, 80)})`);
       continue;
@@ -159,8 +177,10 @@ if (cmd === "export") {
           created_at = now()`;
     ok += rows.length;
     // Theses missing from the output stay unenriched and are exported again later.
-    await rename(`${WORK}/${f}`, `${DONE}/${f}`);
-    await rename(`${WORK}/in-${suffix}`, `${DONE}/in-${suffix}`);
+    if (!fromDone) {
+      await rename(`${WORK}/${f}`, `${DONE}/${f}`);
+      await rename(`${WORK}/in-${suffix}`, `${DONE}/in-${suffix}`);
+    }
   }
   console.log({ imported: ok, rejected, figuresDropped });
 }
