@@ -82,6 +82,68 @@ function normaliseAliases(rec: unknown) {
       : undefined;
   return alias ? { ...r, research_type: alias } : rec;
 }
+
+const contentWords = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 5);
+
+/** Share of the record's content words found in this thesis's title + abstract. */
+function overlapWith(words: string[], r: InRow) {
+  if (!words.length) return 1;
+  const pool = new Set(contentWords(`${r.title} ${r.abstract}`));
+  return words.filter((w) => pool.has(w)).length / words.length;
+}
+
+/** Word-set similarity of two abstracts; ≥ 0.4 counts as the same text. */
+function sameText(a: InRow, b: InRow) {
+  // Same opening = same thesis even when one copy is truncated.
+  if (a.abstract.slice(0, 150) === b.abstract.slice(0, 150)) return true;
+  const x = new Set(contentWords(a.abstract));
+  const y = new Set(contentWords(b.abstract));
+  if (!x.size || !y.size) return false;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / (x.size + y.size - both) >= 0.4;
+}
+
+/**
+ * Id of another thesis in the same file that the record's text fits clearly better
+ * than its own (agents sometimes shift rows), or null. Skipped for English abstracts:
+ * the summary is Indonesian, so own overlap is near zero and any Indonesian neighbour
+ * on a similar topic would win. Near-duplicate abstracts are not "another thesis".
+ */
+function betterMatch(
+  id: number,
+  out: {
+    problem: string;
+    findings: string | null;
+    data_source: string | null;
+    methods: string[];
+    language: "id" | "en";
+  },
+  inputs: InRow[],
+) {
+  if (out.language === "en") return null;
+  const words = contentWords(
+    [out.problem, out.findings, out.data_source, ...out.methods]
+      .filter(Boolean)
+      .join(" "),
+  );
+  if (words.length < 4) return null;
+  const own = inputs.find((r) => r.id === id);
+  if (!own) return null;
+  const ownScore = overlapWith(words, own);
+  let best: { id: number; s: number } | null = null;
+  for (const r of inputs) {
+    if (r.id === id || sameText(r, own)) continue;
+    const s = overlapWith(words, r);
+    if (!best || s > best.s) best = { id: r.id, s };
+  }
+  return best && best.s >= 0.5 && best.s - ownScore >= 0.25 ? best.id : null;
+}
 const files = async () => readdir(WORK);
 const readJson = async <T>(f: string) =>
   JSON.parse(await readFile(`${WORK}/${f}`, "utf8")) as T;
@@ -130,6 +192,7 @@ if (cmd === "export") {
   let ok = 0;
   let rejected = 0;
   let figuresDropped = 0;
+  const misattributed: number[] = [];
   const outs = (await readdir(dir)).filter(
     (f) => f.startsWith("out-") && (!only || only.includes(f.slice(4))),
   );
@@ -161,6 +224,14 @@ if (cmd === "export") {
         continue;
       }
       const out = parsed.data;
+      const other = betterMatch(id as number, out, inputs);
+      if (other !== null) {
+        // The text describes another thesis in the same file: an agent mixed up rows.
+        rejected++;
+        misattributed.push(id as number);
+        console.warn(`  reject ${id}: text matches thesis ${other}`);
+        continue;
+      }
       const { kept, dropped } = checkFigures(abstract, out);
       figuresDropped += dropped.length;
       rows.push({
@@ -179,9 +250,11 @@ if (cmd === "export") {
         prompt_version: ENRICH_PROMPT_VERSION,
       });
     }
-    if (rows.length)
+    // An agent that reorders a file can leave a record twice; keep the last copy.
+    const unique = [...new Map(rows.map((r) => [r.catalog_id, r])).values()];
+    if (unique.length)
       await sql`
-        insert into paper_attributes ${sql(rows)}
+        insert into paper_attributes ${sql(unique)}
         on conflict (catalog_id) do update set
           research_type = excluded.research_type, problem = excluded.problem,
           methods = excluded.methods, data_source = excluded.data_source,
@@ -190,14 +263,22 @@ if (cmd === "export") {
           dropped = excluded.dropped, method = excluded.method,
           model = excluded.model, prompt_version = excluded.prompt_version,
           created_at = now()`;
-    ok += rows.length;
+    ok += unique.length;
     // Theses missing from the output stay unenriched and are exported again later.
     if (!fromDone) {
       await rename(`${WORK}/${f}`, `${DONE}/${f}`);
       await rename(`${WORK}/in-${suffix}`, `${DONE}/in-${suffix}`);
     }
   }
-  console.log({ imported: ok, rejected, figuresDropped });
+  // A misattributed row from an earlier import must go too, so the thesis is redone.
+  if (misattributed.length)
+    await sql`delete from paper_attributes where catalog_id = any(${misattributed}::int[])`;
+  console.log({
+    imported: ok,
+    rejected,
+    misattributed: misattributed.length,
+    figuresDropped,
+  });
 }
 
 const [s] = await sql`

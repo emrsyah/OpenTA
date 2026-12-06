@@ -45,6 +45,8 @@ Rules:
   the abstract and the display string must appear inside the quote. If unsure, leave the
   figure out.
 - Respect the max counts (methods ≤ 6, key_figures ≤ 5, keywords ≤ 8). Valid JSON only.
+- Each record must describe the thesis with that same id: check the id before writing
+  each record, and never move or copy records between positions.
 - Include every input thesis. Write each output file as soon as that input is done, before
   reading the next input.
 
