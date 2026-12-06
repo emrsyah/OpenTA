@@ -36,7 +36,7 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 
 ## 3. Rancangan data dan AI (usulkan dulu, tunggu OK user)
 
-- [ ] 3.1 Dokumen usulan: skema proyek/kriteria/keputusan saring/sel ekstraksi/koleksi/statistik dosen, ekstraksi angka kunci dari abstrak, retrieval (Voyage + pgvector vs sekarang), langkah agent mode Mendalam, tool + kunci server MCP, profil onboarding
+- [x] 3.1 Dokumen usulan → `docs/plans/2026-12-06-data-ai-architecture.md` (6 keputusan di §9 menunggu user). Isi: skema proyek/kriteria/keputusan saring/sel ekstraksi/koleksi/statistik dosen, ekstraksi angka kunci dari abstrak, retrieval (Voyage + pgvector vs sekarang), langkah agent mode Mendalam, tool + kunci server MCP, profil onboarding
 - [ ] 3.2 Review bersama user
 
 ## 4. Fitur (UI + backend), berurutan
