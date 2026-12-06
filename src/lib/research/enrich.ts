@@ -35,7 +35,7 @@ export const METRICS = [
   "lainnya",
 ] as const;
 
-const schema = z.object({
+export const enrichSchema = z.object({
   research_type: z.enum(RESEARCH_TYPES),
   problem: z
     .string()
@@ -92,7 +92,7 @@ const schema = z.object({
   language: z.enum(["id", "en"]),
 });
 
-export type EnrichOutput = z.infer<typeof schema>;
+export type EnrichOutput = z.infer<typeof enrichSchema>;
 
 export interface EnrichResult {
   output: EnrichOutput;
@@ -151,7 +151,7 @@ export async function enrichAbstract(input: {
     model: openrouter(input.model, { usage: { include: true } }),
     system: SYSTEM,
     prompt: `Title: ${input.title}\n\nAbstract:\n${input.abstract}`,
-    output: Output.object({ schema }),
+    output: Output.object({ schema: enrichSchema }),
     temperature: 0,
     providerOptions: {
       openrouter: {

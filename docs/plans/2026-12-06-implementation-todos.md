@@ -47,6 +47,13 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 - [x] 3.8 Pembimbing (langkah D): tabel `lecturers` (1.496 dosen, centroid embedding) + `paper_supervisors` (36.124 tautan), `scripts/build-lecturers.ts`. Bug lama di `lecturer-utils` ikut diperbaiki: regex gelar memotong nama ("Muhammad" → "Muhad", "Meta Kallista" → "A Kallista"); halaman Dosen yang live juga terkena. DB 444 MB.
   - Ukuran dari laptop dev: ±2,5–3 dtk per pencarian (Voyage ±1,5 dtk + DB ±1 dtk). Di produksi tergantung region server: sebaiknya dekat Sydney.
   - `total` dengan query = jumlah kandidat gabungan (maks ±200), bukan "semua yang menyebut kata".
+- [x] 3.9 Topik (langkah C): `canon_topics` dari taksonomi OpenAlex (4.516 topik, snapshot CC0 di `data/openalex/`) + `paper_topics` (3 topik terdekat per skripsi, `scripts/classify-topics.ts`). 22.840 skripsi tertag, 2.338 topik terpakai, rata-rata skor top-1 0,504. Skripsi dengan abstrak sampah (<200 karakter) ditag dari judul + subjek. DB 471 MB.
+- [ ] 3.10 Atribut skripsi (pengayaan): tabel `paper_attributes` (jenis riset, masalah, metode, data, temuan, angka kunci terverifikasi). Pilot 6 model: Haiku paling akurat (0 angka dibuang, jenis riset benar), solar-mini termurah ($0,54/21k) tapi temuan bertele-tele dan salah jenis.
+  - Backfill lewat sub-agent Haiku di Claude Code (langganan user, bukan API): `bun scripts/enrich-batch.ts export|import|status`. Impor menolak record yang tak lolos skema zod; angka yang kutipannya tak ada di abstrak dibuang.
+  - Gelombang 1: 1.000/21.087 selesai, 0 ditolak, 3 angka dibuang. ±1,1 jt token per 1.000 skripsi.
+  - 47% abstrak tidak menyebut hasil (gaya proposal), jadi `findings` null. UI harus menampilkannya sebagai "abstrak tidak menyebut hasil", bukan data hilang.
+  - Skripsi baru nanti: jalur API (solar-mini via OpenRouter, ±$0,03/bulan) dengan validasi yang sama.
+  - Catatan data: sebagian judul dan abstrak tidak cocok (mis. id 193161), dan ada abstrak kembar di id berbeda.
 
 ## 4. Fitur (UI + backend), berurutan
 
