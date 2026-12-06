@@ -8,6 +8,8 @@
 import { and, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { catalog } from "@/db/schema/catalog";
+import { kindOf } from "@/lib/research/catalog-meta";
+import { search as hybridSearch } from "@/lib/research/search";
 import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 import type { PaperResult, SearchOptions } from "./types";
 
@@ -49,6 +51,45 @@ export async function searchPapers(
   opts?: SearchOptions,
 ): Promise<PaperResult[]> {
   const limit = Math.max(1, Math.min(opts?.limit || 5, 10));
+  try {
+    const { items } = await hybridSearch({
+      query,
+      limit,
+      filters: {
+        kinds: opts?.catalogType ? [kindOf(opts.catalogType)] : undefined,
+        yearFrom: opts?.yearFrom,
+        yearTo: opts?.yearTo,
+      },
+    });
+    return items.map((c) =>
+      catalogToPaper(
+        {
+          id: c.id,
+          title: c.title,
+          author: c.authors.join(", ") || null,
+          abstract: c.abstract,
+          subject: c.subject,
+          publicationYear: c.year,
+          catalogType: c.catalogType,
+        },
+        c.score,
+      ),
+    );
+  } catch (error) {
+    console.error(
+      "[RETRIEVER] hybrid search failed, using legacy path:",
+      error,
+    );
+  }
+  return legacySearchPapers(query, limit, opts);
+}
+
+/** Pre-hybrid path (vector or ILIKE). Kept as a fallback until hybrid search has run in production. */
+async function legacySearchPapers(
+  query: string,
+  limit: number,
+  opts?: SearchOptions,
+): Promise<PaperResult[]> {
   const conditions = [];
 
   // Apply filters

@@ -1,0 +1,301 @@
+/**
+ * Hybrid catalog search: semantic (Voyage embedding, halfvec HNSW) + keyword
+ * (weighted Indonesian full-text), fused with reciprocal rank fusion (RRF),
+ * with structured filters applied inside both arms.
+ *
+ * Indexes: catalog_embedding_halfvec_idx, catalog_search_tsv_idx
+ * (scripts/apply-search-indexes.ts). The expressions below must match them.
+ */
+import {
+  and,
+  desc,
+  gte,
+  ilike,
+  inArray,
+  isNotNull,
+  lte,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { db } from "@/db";
+import { catalog, catalogType } from "@/db/schema/catalog";
+import {
+  CATALOG_HALFVEC_SQL,
+  CATALOG_RANK_TSV_SQL,
+  CATALOG_TSV_SQL,
+} from "@/db/schema/catalog-search";
+import { parseEditorField } from "@/lib/lecturer-utils";
+import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
+import {
+  catalogTypesFor,
+  KIND_LABEL,
+  kindOf,
+  programLabel,
+  programOf,
+} from "./catalog-meta";
+import { keywordTerms } from "./stopwords";
+import type {
+  FacetBucket,
+  PaperCard,
+  SearchFacets,
+  SearchFilters,
+  SearchInput,
+  SearchResult,
+  WorkKind,
+} from "./types";
+
+/** Rows taken from each arm before fusion. */
+const CANDIDATES = 100;
+/** RRF constant: the usual 60 keeps one arm's top hit from dominating. */
+const RRF_K = 60;
+
+const TSV = sql.raw(`(${CATALOG_TSV_SQL})`);
+const RANK_TSV = sql.raw(`(${CATALOG_RANK_TSV_SQL})`);
+const HALFVEC = sql.raw(CATALOG_HALFVEC_SQL);
+
+interface Row {
+  id: number;
+  title: string;
+  author: string | null;
+  editor: string | null;
+  publisher: string | null;
+  subject: string | null;
+  abstract: string | null;
+  access_link: string | null;
+  publication_year: number | null;
+  catalog_type: string | null;
+  score: number;
+  in_vec: boolean;
+  in_fts: boolean;
+}
+
+function escapeLike(value: string) {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+/**
+ * OR-ed tsquery over the query's meaningful words (stopwords removed first):
+ * rows sharing any word match, and the rank sorts by how many and where.
+ */
+function anyWordQuery(text: string) {
+  return sql`to_tsquery('indonesian', replace(plainto_tsquery('indonesian', ${text})::text, ' & ', ' | '))`;
+}
+
+function filterConditions(f: SearchFilters = {}): SQL[] {
+  const where: SQL[] = [];
+  if (f.kinds?.length) {
+    where.push(
+      inArray(
+        sql`${catalog.catalogType}::text`,
+        catalogTypesFor(f.kinds, catalogType.enumValues),
+      ),
+    );
+  }
+  if (f.yearFrom) where.push(gte(catalog.publicationYear, f.yearFrom));
+  if (f.yearTo) where.push(lte(catalog.publicationYear, f.yearTo));
+  if (f.publishers?.length)
+    where.push(inArray(catalog.publisher, f.publishers));
+  if (f.supervisor?.trim())
+    where.push(ilike(catalog.editor, `%${escapeLike(f.supervisor.trim())}%`));
+  if (f.ids) where.push(f.ids.length ? inArray(catalog.id, f.ids) : sql`false`);
+  if (f.hasLink) where.push(isNotNull(catalog.accessLink));
+  for (const term of f.mustMention ?? []) {
+    if (term.trim())
+      where.push(sql`${TSV} @@ plainto_tsquery('indonesian', ${term.trim()})`);
+  }
+  return where;
+}
+
+function toCard(r: Row): PaperCard {
+  const matchedBy: PaperCard["matchedBy"] = [];
+  if (r.in_vec) matchedBy.push("semantic");
+  if (r.in_fts) matchedBy.push("keyword");
+  return {
+    id: r.id,
+    title: r.title,
+    authors: r.author ? r.author.split(", ").filter(Boolean) : [],
+    year: r.publication_year,
+    catalogType: r.catalog_type,
+    kind: kindOf(r.catalog_type),
+    program: programOf(r.publisher),
+    supervisors: parseEditorField(r.editor),
+    subject: r.subject,
+    abstract: r.abstract,
+    accessLink: r.access_link,
+    score: Number(r.score),
+    matchedBy,
+  };
+}
+
+function bucketize(
+  values: Array<[string, string]>,
+  limit?: number,
+): FacetBucket[] {
+  const map = new Map<string, FacetBucket>();
+  for (const [value, label] of values) {
+    const b = map.get(value);
+    if (b) b.count++;
+    else map.set(value, { value, label, count: 1 });
+  }
+  const out = [...map.values()].sort(
+    (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+  );
+  return limit ? out.slice(0, limit) : out;
+}
+
+/** Facets over the candidate set (what the user is looking at, not the whole catalog). */
+function facetsOf(cards: PaperCard[]): SearchFacets {
+  return {
+    kinds: bucketize(
+      cards.map((c) => [c.kind, KIND_LABEL[c.kind as WorkKind]]),
+    ),
+    years: bucketize(
+      cards.filter((c) => c.year).map((c) => [String(c.year), String(c.year)]),
+    ).sort((a, b) => Number(a.value) - Number(b.value)),
+    programs: bucketize(
+      cards.flatMap((c) =>
+        c.program
+          ? [[c.program.raw, programLabel(c.program)] as [string, string]]
+          : [],
+      ),
+      30,
+    ),
+    supervisors: bucketize(
+      cards.flatMap((c) =>
+        c.supervisors.map((s) => [s, s] as [string, string]),
+      ),
+      30,
+    ),
+  };
+}
+
+async function hybridRows(
+  query: string,
+  where: SQL[],
+  embedding: number[] | null,
+): Promise<Row[]> {
+  const filter = where.length ? and(...where) : sql`true`;
+  const terms = keywordTerms(query);
+  const fts = sql`
+    select id, row_number() over (order by ts_rank_cd(${RANK_TSV}, q, 32) desc, publication_year desc nulls last) as r
+    from ${catalog}, ${anyWordQuery(terms.join(" "))} q
+    where ${terms.length ? sql`true` : sql`false`} and ${TSV} @@ q and ${filter}
+    order by ts_rank_cd(${RANK_TSV}, q, 32) desc, publication_year desc nulls last
+    limit ${CANDIDATES}`;
+
+  return db.transaction(async (tx) => {
+    let fused: SQL;
+    if (embedding) {
+      const vec = `[${embedding.join(",")}]`;
+      // ef_search must be >= the rows we want; iterative scan keeps filtered searches from coming back short.
+      await tx.execute(
+        sql`set local hnsw.ef_search = ${sql.raw(String(CANDIDATES))}`,
+      );
+      await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
+      fused = sql`
+        with vec as (
+          select id, row_number() over (order by d) as r from (
+            select id, ${HALFVEC} <=> ${vec}::halfvec(1024) as d
+            from ${catalog}
+            where embedding is not null and ${filter}
+            order by ${HALFVEC} <=> ${vec}::halfvec(1024)
+            limit ${CANDIDATES}
+          ) v
+        ),
+        fts as (${fts}),
+        fused as (
+          select id,
+                 sum(1.0 / (${RRF_K} + r)) as score,
+                 bool_or(src = 'v') as in_vec,
+                 bool_or(src = 'f') as in_fts
+          from (select id, r, 'v' as src from vec union all select id, r, 'f' from fts) u
+          group by id
+        )`;
+    } else {
+      fused = sql`
+        with fts as (${fts}),
+        fused as (select id, 1.0 / (${RRF_K} + r) as score, false as in_vec, true as in_fts from fts)`;
+    }
+    const rows = await tx.execute(sql`
+      ${fused}
+      select c.id, c.title, c.author, c.editor, c.publisher, c.subject, c.abstract,
+             c.access_link, c.publication_year, c.catalog_type::text as catalog_type,
+             f.score, f.in_vec, f.in_fts
+      from fused f join ${catalog} c on c.id = f.id
+      order by f.score desc, c.publication_year desc nulls last`);
+    return rows as unknown as Row[];
+  });
+}
+
+async function filterOnly(where: SQL[], limit: number, offset: number) {
+  const filter = where.length ? and(...where) : undefined;
+  const [rows, [{ n }]] = await Promise.all([
+    db
+      .select({
+        id: catalog.id,
+        title: catalog.title,
+        author: catalog.author,
+        editor: catalog.editor,
+        publisher: catalog.publisher,
+        subject: catalog.subject,
+        abstract: catalog.abstract,
+        access_link: catalog.accessLink,
+        publication_year: catalog.publicationYear,
+        catalog_type: sql<string | null>`${catalog.catalogType}::text`,
+      })
+      .from(catalog)
+      .where(filter)
+      .orderBy(desc(catalog.publicationYear), desc(catalog.id))
+      .limit(limit)
+      .offset(offset),
+    db.select({ n: sql<number>`count(*)::int` }).from(catalog).where(filter),
+  ]);
+  return {
+    items: rows.map((r) =>
+      toCard({ ...r, score: 0, in_vec: false, in_fts: false }),
+    ),
+    total: n,
+  };
+}
+
+export async function search(input: SearchInput): Promise<SearchResult> {
+  const limit = Math.max(1, Math.min(input.limit ?? 10, 100));
+  const offset = Math.max(0, input.offset ?? 0);
+  const where = filterConditions(input.filters);
+  const query = input.query?.trim() ?? "";
+
+  if (!query) {
+    const { items, total } = await filterOnly(where, limit, offset);
+    return { items, total, mode: "filter" };
+  }
+
+  let embedding: number[] | null = null;
+  if (isVoyageConfigured()) {
+    try {
+      embedding = await embedQuery(query);
+    } catch (error) {
+      console.error("[research/search] embedding failed, keyword only:", error);
+    }
+  }
+
+  const cards = (await hybridRows(query, where, embedding)).map(toCard);
+  return {
+    items: cards.slice(offset, offset + limit),
+    total: cards.length,
+    facets: input.withFacets ? facetsOf(cards) : undefined,
+    mode: embedding ? "hybrid" : "keyword",
+  };
+}
+
+/** Full rows for known ids, in the order given. */
+export async function getPapers(ids: number[]): Promise<PaperCard[]> {
+  if (ids.length === 0) return [];
+  const { items } = await filterOnly([inArray(catalog.id, ids)], ids.length, 0);
+  const byId = new Map(items.map((c) => [c.id, c]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
+
+export async function getPaper(id: number): Promise<PaperCard | null> {
+  const [card] = await getPapers([id]);
+  return card ?? null;
+}

@@ -8,14 +8,7 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": [
-      "**",
-      "!node_modules",
-      "!.next",
-      "!dist",
-      "!build",
-      "!**/*.md"
-    ]
+    "includes": ["**", "!node_modules", "!.next", "!dist", "!build", "!**/*.md"]
   },
   "css": {
     "parser": {
