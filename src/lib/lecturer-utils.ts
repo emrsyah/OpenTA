@@ -7,42 +7,71 @@
  * Academic titles commonly found in Indonesian academic settings
  */
 const ACADEMIC_TITLES = [
-  // Indonesian degrees
-  "S.T\\.?",
-  "S.Kom\\.?",
-  "S.Si\\.?",
-  "S.E\\.?",
-  "S.Pd\\.?",
-  "S.Sos\\.?",
-  "S.Hut\\.?",
-  "S.P\\.?",
-  "S.Agr\\.?",
+  // Bachelor's
   "S.T.P",
-  // Master's degrees
-  "M.Sc\\.?",
-  "M.Kom\\.?",
-  "M.T\\.?",
-  "M.Si\\.?",
-  "M.Eng\\.?",
-  "M.BA\\.?",
-  "M.M\\.?",
-  "M.Pd\\.?",
-  "M.A\\.?",
-  "M.Sos\\.?",
+  "S.T",
+  "S.Tr.T",
+  "S.Kom",
+  "S.I.Kom",
+  "S.Si",
+  "S.E",
+  "S.Ak",
+  "S.Pd",
+  "S.Sos",
+  "S.Hut",
+  "S.P",
+  "S.Agr",
+  "S.Ds",
+  "S.Sn",
+  "S.H",
+  "S.Psi",
+  "S.AB",
+  // Master's
+  "M.Sc",
+  "M.Kom",
+  "M.I.Kom",
+  "M.T",
+  "M.Si",
+  "M.Eng",
+  "M.B.A",
+  "M.BA",
   "MBA",
-  // Doctoral degrees
-  "Ph.D\\.?",
-  "Dr\\.?",
-  "Drs\\.?",
-  "Dra\\.?",
-  // Professional titles
-  "Prof\\.?",
-  "Ir\\.?",
-  "Apt\\.?",
+  "M.M",
+  "M.Pd",
+  "M.A",
+  "M.Ak",
+  "M.Sos",
+  "M.Ds",
+  "M.Sn",
+  "M.H",
+  "M.Psi",
+  "M.AB",
+  // Doctoral and professional
+  "Ph.D",
+  "Dr",
+  "Drs",
+  "Dra",
+  "Prof",
+  "Ir",
+  "Apt",
+  // Dotless spellings seen in the catalog
+  "ST",
+  "MT",
+  "SE",
+  "MM",
+  "MSc",
 ];
 
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * A title only counts as a whole token: preceded by start/space/comma/semicolon and
+ * followed by an optional dot, then end/space/comma/semicolon. The old pattern used
+ * unescaped dots without boundaries, so "M.A" matched "mma" in "Muhammad"
+ * ("Muhad") and "Meta Kallista" became "A Kallista".
+ */
 const TITLE_REGEX = new RegExp(
-  `[,\\s]*(${ACADEMIC_TITLES.join("|")})[.,]?`,
+  `(?<=^|[\\s,;])(?:${ACADEMIC_TITLES.map(escapeRegex).join("|")})\\.?(?=$|[\\s,;])`,
   "gi",
 );
 

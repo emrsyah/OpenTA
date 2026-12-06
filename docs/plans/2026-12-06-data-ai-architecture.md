@@ -36,6 +36,12 @@ Hasilnya menentukan cakupan enrichment, biaya, dan apakah filter prodi bisa dibu
 - Tabel peninggalan backend Python: `alembic_version`, `checkpoint*` (LangGraph). Dibiarkan, tidak disentuh.
 - **Perkiraan enrichment**: ±21.000 TA × (±400 token abstrak + ±400 prompt + ±250 output) ≈ 17 juta token input + 5 juta output. Dengan model kelas "flash-lite" kira-kira $3–5 sekali jalan (harga dicek saat itu), jadi dicicil 2–3 bulan dalam budget $2.
 
+### Cara mengubah skema (berlaku sejak 6 Des)
+
+- Perubahan skema = skrip idempoten di `scripts/*.ts` (`IF NOT EXISTS`, index `CONCURRENTLY`), dicerminkan di `src/db/schema/*` supaya tipe Drizzle cocok. Jangan jalankan `drizzle-kit push`/`generate`: snapshot migrasinya lebih tua dari perubahan ini.
+- Skrip yang sudah ada: `apply-search-indexes.ts`, `add-search-tsv.ts`, `add-semantic-search-fn.ts`, `build-lecturers.ts`.
+- Pantau ukuran DB (`pg_database_size`) setelah perubahan besar; mungkin ada batas 500 MB.
+
 ## 2. Retrieval: hybrid search
 
 **Sekarang:** cosine pgvector (Voyage `voyage-4-lite`, 1024 dim) atas judul + abstrak, lalu fallback `ILIKE` dengan seluruh query sebagai satu string. Fallback ini hampir selalu kosong untuk kalimat panjang.

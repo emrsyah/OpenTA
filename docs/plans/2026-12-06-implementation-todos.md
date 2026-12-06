@@ -44,6 +44,7 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - Kunci Voyage diganti user; mode hybrid jalan.
 - [x] 3.6 Kolom `catalog.search_tsv` tersimpan + trigger + GIN (`scripts/add-search-tsv.ts`), index ekspresi lama dihapus. Peringkat kata kunci kembali memakai abstrak. DB 428 MB.
 - [x] 3.7 Fungsi `catalog_semantic_search()` (PL/pgSQL, `scripts/add-semantic-search-fn.ts`): pencarian jadi satu statement tanpa transaksi (DB di ap-southeast-2, tiap round trip mahal). Filter selektif (<5.000 baris) memakai scan eksak, sisanya HNSW + iterative scan.
+- [x] 3.8 Pembimbing (langkah D): tabel `lecturers` (1.496 dosen, centroid embedding) + `paper_supervisors` (36.124 tautan), `scripts/build-lecturers.ts`. Bug lama di `lecturer-utils` ikut diperbaiki: regex gelar memotong nama ("Muhammad" → "Muhad", "Meta Kallista" → "A Kallista"); halaman Dosen yang live juga terkena. DB 444 MB.
   - Ukuran dari laptop dev: ±2,5–3 dtk per pencarian (Voyage ±1,5 dtk + DB ±1 dtk). Di produksi tergantung region server: sebaiknya dekat Sydney.
   - `total` dengan query = jumlah kandidat gabungan (maks ±200), bukan "semua yang menyebut kata".
 
