@@ -2,14 +2,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
-import { AppSidebar } from "@/components/app-sidebar";
+import { AppShell } from "@/components/shell/app-shell";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Separator } from "@/components/ui/separator";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@/components/ui/sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
@@ -99,20 +93,7 @@ export default function RootLayout({
       <body className={`${inter.variable} antialiased font-sans`}>
         <ThemeProvider>
           <TooltipProvider>
-            <SidebarProvider className="h-svh overflow-hidden">
-              <AppSidebar />
-              <SidebarInset className="overflow-hidden">
-                {/* <MaintenanceBanner /> */}
-                <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
-                  <SidebarTrigger className="-ml-1" />
-                  <Separator orientation="vertical" className="h-6" />
-                  <span className="text-sm font-medium">OpenTA</span>
-                </header>
-                <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
-                  {children}
-                </div>
-              </SidebarInset>
-            </SidebarProvider>
+            <AppShell>{children}</AppShell>
           </TooltipProvider>
           <Toaster />
         </ThemeProvider>

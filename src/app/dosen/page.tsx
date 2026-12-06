@@ -110,7 +110,7 @@ export default function CariDosenPage() {
   };
 
   const handleViewLecturer = (name: string) => {
-    router.push(`/cari-dosen/${encodeURIComponent(name)}`);
+    router.push(`/dosen/${encodeURIComponent(name)}`);
   };
 
   const currentModeConfig = SEARCH_MODE_CONFIG[searchMode];

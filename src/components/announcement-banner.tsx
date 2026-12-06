@@ -58,7 +58,7 @@ export function AnnouncementBanner() {
                 asChild
                 className="h-auto p-0 text-primary font-medium text-sm hover:underline"
               >
-                <Link href="/cari-dosen">Try it now →</Link>
+                <Link href="/dosen">Try it now →</Link>
               </Button>
             </div>
             <Button

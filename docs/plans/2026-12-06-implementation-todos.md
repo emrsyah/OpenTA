@@ -12,9 +12,18 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 - [x] 1.5 Font Inter 400/500 via `next/font`, paket `geist` dihapus; skala tipe: `text-display/page/section/card-title/row/read/body/meta/tag`
 - [x] 1.6 Ikon: `@phosphor-icons/react` terpasang, `lucide-react` dihapus. Semua ikon lewat `src/components/icons.tsx` (default **bold** sesuai board 05; `weight="fill"` untuk sidebar, `weight="regular"` untuk ikon konten di layar). Sparkles/Brain/Bot diganti ikon netral. Belum dicek visual di browser
   - Catatan: `biome check --write` sempat memformat ±40 file di luar tugas ini (api, db, lib/ai, ui). tsc lolos; revert otomatis diblokir, menunggu keputusan user
-- [ ] 1.7 Komponen dasar `src/components/ui/*` sesuai board 05a–05e (tombol, input, select, menu, command, chip/badge, checkbox, switch 34×20, segmented, tab, tooltip, popover, dialog, sheet, toast, alert, skeleton, spinner, avatar)
-- [ ] 1.8 Shell: sidebar 256 di `ground`, panel mengambang inset 8px, nav baru (Beranda · Literatur review · Jelajah katalog · Dosen pembimbing · Koleksi; Integrasi MCP di bawah), peta rute lama ke IA baru
-- [ ] 1.9 Logo burung hantu (provisional PNG sampai ada SVG)
+- [x] 1.7 Komponen dasar `src/components/ui/*` sesuai board 05a–05e (tombol, input, select, menu, command, chip/badge, checkbox, switch 34×20, segmented, tab, tooltip, popover, dialog, sheet, toast, alert, skeleton, spinner, avatar). Direktori visual di `/dev/ui` (dev saja), dicek di dua tema.
+  - Catatan: `cn()` sekarang kenal skala teks kustom (sebelumnya `text-body` menghapus warna teks). Sisa lint a11y bawaan shadcn (`role="group"`, label tanpa kontrol di showcase) diputuskan di 2.2.
+- [x] 1.8 Shell: sidebar 256 di `ground`, panel mengambang inset 8px, nav baru (Beranda · Literatur review · Jelajah katalog · Dosen pembimbing · Koleksi; Integrasi MCP di bawah), peta rute lama ke IA baru
+  - `src/components/shell/*` (AppShell, AppSidebar, TopBar, ShellProvider), nav di `src/lib/nav.ts`.
+  - Rute: `/browse`→`/jelajah`, `/cari-dosen`→`/dosen`, `/saved`→`/koleksi` (redirect permanen di `next.config.ts`).
+  - Literatur review dan Integrasi MCP `ready: false` (tersembunyi) sampai fiturnya ada; nyalakan di `nav.ts`.
+  - Sidebar disembunyikan di desktop (tersimpan di localStorage); di bawah 768px jadi drawer kiri. Baris nav 44px di layar sentuh.
+  - Halaman lama memakai `LegacyTopBar` (lewat `layout.tsx` per segmen / langsung di halaman); ganti dengan top bar asli saat fiturnya dibangun.
+  - Avatar user di sidebar memakai `well` (board 05e), bukan amber seperti di layar Beranda: amber hanya aksen.
+  - Pilihan tema ada di menu user; user yang belum masuk mengikuti tema sistem.
+  - Belum dicek: tampilan saat sudah masuk (lokal tidak ada `DATABASE_URL`).
+- [x] 1.9 Logo burung hantu (provisional PNG sampai ada SVG): dipakai di sidebar. Favicon masih set lama.
 
 ## 2. Guardrail desain untuk agent (AX)
 

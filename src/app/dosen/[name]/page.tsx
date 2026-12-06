@@ -115,7 +115,7 @@ export default function LecturerDetailPage() {
       <div className="bg-gradient-to-b from-primary/5 to-background border-b">
         <div className="container mx-auto px-4 py-8">
           <Button variant="ghost" size="sm" asChild className="mb-4">
-            <Link href="/cari-dosen">
+            <Link href="/dosen">
               <ArrowLeftIcon className="w-4 h-4 mr-2" />
               Kembali ke Pencarian
             </Link>

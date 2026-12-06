@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LegacyTopBar } from "@/components/shell/legacy-top-bar";
 import { HomePage } from "./home-client";
 
 export const metadata: Metadata = {
@@ -10,8 +11,11 @@ export const metadata: Metadata = {
 
 export default function Home() {
   return (
-    <Suspense>
-      <HomePage chatMode="ai" />
-    </Suspense>
+    <>
+      <LegacyTopBar />
+      <Suspense>
+        <HomePage chatMode="ai" />
+      </Suspense>
+    </>
   );
 }

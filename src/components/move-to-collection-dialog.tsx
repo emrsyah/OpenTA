@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { GroupedPaper } from "@/app/saved/page";
+import type { GroupedPaper } from "@/app/koleksi/page";
 import { CheckIcon, CircleNotchIcon, FolderIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {

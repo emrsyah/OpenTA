@@ -12,6 +12,7 @@ import {
   ChatProvider,
   type SourceType,
 } from "@/components/chat";
+import { LegacyTopBar } from "@/components/shell/legacy-top-bar";
 import { getConversationById } from "@/lib/db/conversations";
 
 export async function generateMetadata({
@@ -79,20 +80,23 @@ export default async function ChatPage({
   const chatApi = mode === "ai" ? "/api/chat/ai" : "/api/chat";
 
   return (
-    <div className="px-4 h-full">
-      <ChatProvider
-        api={chatApi}
-        conversationId={id}
-        initialWebSearch={false}
-        initialQuery={q}
-        initialSourceTypes={initialSourceTypes}
-        initialFilters={initialFilters}
-      >
-        <ChatFrame>
-          <ChatConversationArea />
-          <ChatInputArea />
-        </ChatFrame>
-      </ChatProvider>
-    </div>
+    <>
+      <LegacyTopBar />
+      <div className="min-h-0 flex-1 px-4">
+        <ChatProvider
+          api={chatApi}
+          conversationId={id}
+          initialWebSearch={false}
+          initialQuery={q}
+          initialSourceTypes={initialSourceTypes}
+          initialFilters={initialFilters}
+        >
+          <ChatFrame>
+            <ChatConversationArea />
+            <ChatInputArea />
+          </ChatFrame>
+        </ChatProvider>
+      </div>
+    </>
   );
 }

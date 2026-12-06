@@ -3,6 +3,21 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactCompiler: true,
 
+  // Old routes → new IA (DESIGN.md: Beranda · Literatur review · Jelajah katalog ·
+  // Dosen pembimbing · Koleksi). Permanent so old links and bookmarks keep working.
+  async redirects() {
+    return [
+      { source: "/browse", destination: "/jelajah", permanent: true },
+      { source: "/cari-dosen", destination: "/dosen", permanent: true },
+      {
+        source: "/cari-dosen/:name",
+        destination: "/dosen/:name",
+        permanent: true,
+      },
+      { source: "/saved", destination: "/koleksi", permanent: true },
+    ];
+  },
+
   async headers() {
     return [
       {

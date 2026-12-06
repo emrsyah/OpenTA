@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState } from "react";
-import type { GroupedPaper } from "@/app/saved/page";
+import type { GroupedPaper } from "@/app/koleksi/page";
 import {
   ArrowSquareOutIcon,
   ArrowsClockwiseIcon,
