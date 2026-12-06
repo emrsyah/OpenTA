@@ -38,7 +38,8 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 
 - [x] 3.1 Dokumen usulan → `docs/plans/2026-12-06-data-ai-architecture.md` (6 keputusan di §9 menunggu user). Isi: skema proyek/kriteria/keputusan saring/sel ekstraksi/koleksi/statistik dosen, ekstraksi angka kunci dari abstrak, retrieval (Voyage + pgvector vs sekarang), langkah agent mode Mendalam, tool + kunci server MCP, profil onboarding
 - [x] 3.2 Review bersama user: 6 keputusan dicatat di §9 dokumen usulan
-- [ ] 3.3 Audit data (`scripts/audit-catalog.ts`), menunggu `.env` dari user
+- [x] 3.3 Audit data (`scripts/audit-catalog.ts`, read-only di DB produksi): hasil di §1 dokumen usulan
+- [ ] 3.4 Index pencarian di produksi (HNSW + full-text), menunggu OK user
 
 ## 4. Fitur (UI + backend), berurutan
 
