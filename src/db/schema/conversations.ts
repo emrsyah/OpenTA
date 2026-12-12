@@ -57,6 +57,11 @@ export const messages = pgTable(
         }>
       >(),
     searchQuery: text("search_query"),
+    /**
+     * The research report (src/lib/research/report/schema.ts) when the answer came from the
+     * report pipeline. Validated with parseReport() on read; older shapes are dropped.
+     */
+    report: jsonb("report"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

@@ -10,12 +10,14 @@ import {
 import {
   ArrowUpIcon,
   CaretDownIcon,
+  ChartBarIcon,
   FileTextIcon,
   LayoutIcon,
   LightningIcon,
   ListChecksIcon,
   QuotesIcon,
   SlidersHorizontalIcon,
+  StopIcon,
   TableIcon,
 } from "@/components/icons";
 import {
@@ -42,6 +44,7 @@ import { FilterPopover } from "./filter-popover";
 const FORMAT_ICON: Record<AnswerFormat, typeof LayoutIcon> = {
   otomatis: LayoutIcon,
   singkat: ListChecksIcon,
+  laporan: ChartBarIcon,
   tabel: TableIcon,
   bab2: FileTextIcon,
   sitasi: QuotesIcon,
@@ -50,7 +53,7 @@ const FORMAT_ICON: Record<AnswerFormat, typeof LayoutIcon> = {
 const ESTIMATE: Record<AnswerDepth, string> = {
   cepat: "Membaca ±10 abstrak teratas · sekitar 10 detik",
   mendalam:
-    "Membaca sampai 50 abstrak dari beberapa pencarian · sekitar 1 menit",
+    "Menyaring sampai 120 paper dari beberapa pencarian, lalu menghitung · sekitar 20 detik",
 };
 
 /**
@@ -67,11 +70,28 @@ export const Composer = forwardRef<
     onOptionsChange: (options: AskOptions) => void;
     onSubmit: () => void;
     busy?: boolean;
+    /** While an answer streams, the send button becomes a stop button. */
+    onStop?: () => void;
+    /** "dock": the thread's follow-up composer (tighter padding, one row). */
+    variant?: "page" | "dock";
+    placeholder?: string;
   }
 >(function Composer(
-  { text, onTextChange, options, onOptionsChange, onSubmit, busy },
+  {
+    text,
+    onTextChange,
+    options,
+    onOptionsChange,
+    onSubmit,
+    busy,
+    onStop,
+    variant = "page",
+    placeholder = "Contoh: metode apa yang paling sering dipakai untuk deteksi hoaks bahasa Indonesia, dan seberapa bagus hasilnya?",
+  },
   ref,
 ) {
+  const dock = variant === "dock";
+  const stoppable = busy && !!onStop;
   const ready = text.trim().length > 0 && !busy;
   const filterCount = activeFilterCount(options.filters);
   const depth = DEPTHS.find((d) => d.value === options.depth) ?? DEPTHS[0];
@@ -93,7 +113,10 @@ export const Composer = forwardRef<
     <div className="flex flex-col gap-2">
       <form
         onSubmit={submit}
-        className="flex flex-col gap-3 rounded-xl bg-raised px-4 pt-4 pb-3 shadow-card transition-shadow duration-150 ease-snappy focus-within:shadow-[0_0_0_1px_var(--color-ink-9),var(--elev-card)]"
+        className={cn(
+          "flex flex-col rounded-xl bg-raised shadow-card transition-shadow duration-150 ease-snappy focus-within:shadow-[0_0_0_1px_var(--color-ink-9),var(--elev-card)]",
+          dock ? "gap-2 pt-3 pr-3 pb-3 pl-3.5" : "gap-3 px-4 pt-4 pb-3",
+        )}
       >
         <label htmlFor="beranda-composer" className="sr-only">
           Pertanyaan
@@ -104,9 +127,12 @@ export const Composer = forwardRef<
           value={text}
           onChange={(e) => onTextChange(e.target.value)}
           onKeyDown={onKeyDown}
-          rows={2}
-          placeholder="Contoh: metode apa yang paling sering dipakai untuk deteksi hoaks bahasa Indonesia, dan seberapa bagus hasilnya?"
-          className="field-sizing-content max-h-60 min-h-16 w-full resize-none bg-transparent text-base text-ink-12 outline-none placeholder:text-ink-10 md:text-read"
+          rows={dock ? 1 : 2}
+          placeholder={placeholder}
+          className={cn(
+            "field-sizing-content w-full resize-none bg-transparent text-base text-ink-12 outline-none placeholder:text-ink-10 md:text-read",
+            dock ? "max-h-40 min-h-7" : "max-h-60 min-h-16",
+          )}
         />
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
@@ -216,17 +242,22 @@ export const Composer = forwardRef<
               Enter untuk kirim
             </span>
             <button
-              type="submit"
-              disabled={!ready}
-              aria-label="Kirim"
+              type={stoppable ? "button" : "submit"}
+              disabled={!ready && !stoppable}
+              onClick={stoppable ? onStop : undefined}
+              aria-label={stoppable ? "Hentikan jawaban" : "Kirim"}
               className={cn(
                 "focus-ring relative grid size-8 place-content-center rounded-md transition-[background-color,color,scale] duration-150 ease-snappy after:absolute after:-inset-1.5 motion-safe:active:scale-[0.94]",
-                ready
+                ready || stoppable
                   ? "bg-primary-bg text-primary-fg shadow-primary hover:bg-primary-hover"
                   : "bg-well text-ink-9",
               )}
             >
-              <ArrowUpIcon className="size-4" />
+              {stoppable ? (
+                <StopIcon weight="fill" className="size-3.5" />
+              ) : (
+                <ArrowUpIcon className="size-4" />
+              )}
             </button>
           </div>
         </div>

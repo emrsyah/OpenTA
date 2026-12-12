@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
 import { auth } from "@/lib/auth";
@@ -61,6 +64,30 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The id comes from the client: never append to someone else's conversation.
+    if (conversationId) {
+      const [owner] = await db
+        .select({ userId: conversations.userId })
+        .from(conversations)
+        .where(eq(conversations.id, conversationId))
+        .limit(1);
+      if (owner && owner.userId !== session.user.id) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      // Create it now, not after the answer: a reload mid-answer then finds the conversation
+      // instead of re-sending the question from the URL. The title is replaced when generated.
+      if (!owner) {
+        await db
+          .insert(conversations)
+          .values({
+            id: conversationId,
+            userId: session.user.id,
+            title: query.length > 60 ? `${query.slice(0, 59)}…` : query,
+          })
+          .onConflictDoNothing();
+      }
+    }
+
     const language =
       req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
     const effectiveIsFirstMessage = conversationId
@@ -85,6 +112,7 @@ export async function POST(req: NextRequest) {
       scope: filters?.scope ? cleanFilters(filters.scope) : undefined,
       depth: isDepth(filters?.depth) ? filters.depth : undefined,
       format: isFormat(filters?.format) ? filters.format : undefined,
+      signal: req.signal,
     });
 
     return new Response(stream, {

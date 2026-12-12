@@ -40,10 +40,26 @@ Do NOT call it for simple single-topic lookups or casual questions.`,
 
 // ── Tool 2: search_papers ────────────────────────────────────────────
 
-/** search_papers bound to one request: the user's filters and the depth's page size. */
+/**
+ * Citation numbers for one request: a paper keeps the number it first got, across every
+ * search call, so [N] in the answer always means the same paper as sources[N].
+ */
+export type PaperNumbering = Map<string, number>;
+
+export function numberPaper(numbering: PaperNumbering, id: string): number {
+  let n = numbering.get(id);
+  if (n === undefined) {
+    n = numbering.size + 1;
+    numbering.set(id, n);
+  }
+  return n;
+}
+
+/** search_papers bound to one request: the user's filters, the depth's page size, numbering. */
 export function createSearchPapersTool(
   scope: SearchFilters = {},
   perSearch = 10,
+  numbering: PaperNumbering = new Map(),
 ) {
   return tool({
     description: `\
@@ -97,8 +113,8 @@ the raw user message.`,
           });
         }
 
-        const results = papers.map((p, i) => ({
-          paper_number: i + 1,
+        const results = papers.map((p) => ({
+          paper_number: numberPaper(numbering, p.id),
           id: p.id,
           title: p.title,
           authors: p.authors,
@@ -175,10 +191,14 @@ search results — do NOT use \`paper_number\`.`,
 
 // ── Tool map for streamText ───────────────────────────────────────────
 
-export function createResearchTools(scope?: SearchFilters, perSearch = 10) {
+export function createResearchTools(
+  scope?: SearchFilters,
+  perSearch = 10,
+  numbering?: PaperNumbering,
+) {
   return {
     create_plan: createPlanTool,
-    search_papers: createSearchPapersTool(scope, perSearch),
+    search_papers: createSearchPapersTool(scope, perSearch, numbering),
     get_paper_details: getPaperDetailsTool,
   };
 }

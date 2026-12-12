@@ -1,0 +1,603 @@
+"use client";
+
+import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Streamdown } from "streamdown";
+import {
+  ArrowBendDownRightIcon,
+  CaretDownIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  PencilSimpleLineIcon,
+  XCircleIcon,
+} from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
+import type { Turn } from "@/hooks/use-research-thread";
+import { reportBlocksFor } from "@/lib/research/answer-options";
+import type { Report, ResearchStep } from "@/lib/research/report/schema";
+import { cn } from "@/lib/utils";
+import {
+  ComparisonTable,
+  KeyFigures,
+  MethodBars,
+  MetricDotPlot,
+  ResearchGaps,
+  ResearchTypesCard,
+  SupervisorsCard,
+  TrendColumns,
+} from "./blocks";
+import { type CitedRef, citeLabel, withCitations } from "./citations";
+
+const ID = "id-ID";
+
+export function formatDuration(ms: number): string {
+  const s = Math.max(1, Math.round(ms / 1000));
+  if (s < 60) return `${s} dtk`;
+  const m = Math.floor(s / 60);
+  return s % 60 ? `${m} mnt ${s % 60} dtk` : `${m} mnt`;
+}
+
+/** The five fixed steps of the report pipeline (src/lib/research/report/pipeline.ts). */
+const REPORT_STEPS: Array<Pick<ResearchStep, "id" | "label">> = [
+  { id: "plan", label: "Memahami pertanyaan" },
+  { id: "search", label: "Mencari di katalog" },
+  { id: "screen", label: "Menyaring yang relevan" },
+  { id: "build", label: "Membaca atribut dan menghitung" },
+  { id: "write", label: "Menulis jawaban" },
+];
+
+/** Steps to show: the pipeline's fixed list (waiting ones included) or the searches as they come. */
+function visibleSteps(steps: ResearchStep[]) {
+  if (!steps.some((s) => s.id === "plan")) return steps;
+  return REPORT_STEPS.map(
+    (r) =>
+      steps.find((s) => s.id === r.id) ?? {
+        ...r,
+        status: "waiting" as const,
+        detail: null,
+      },
+  );
+}
+
+function StepIcon({ status }: { status: string }) {
+  if (status === "done")
+    return (
+      <CheckCircleIcon weight="fill" className="size-4 text-success-ink" />
+    );
+  if (status === "failed")
+    return <XCircleIcon weight="fill" className="size-4 text-danger-ink" />;
+  if (status === "active") return <Spinner className="size-4 text-ink-12" />;
+  return (
+    <span className="mx-0.5 size-3 rounded-full border-[1.5px] border-ink-9" />
+  );
+}
+
+function StepList({ steps }: { steps: ResearchStep[] }) {
+  return (
+    <ol className="flex flex-col gap-2.5">
+      {visibleSteps(steps).map((s) => (
+        <li key={s.id} className="flex items-start gap-2.5">
+          <span className="grid h-5 place-content-center">
+            <StepIcon status={s.status} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            <span
+              className={cn(
+                "text-body",
+                s.status === "waiting" ? "text-ink-9" : "text-ink-12",
+                s.status === "active" && "font-medium",
+              )}
+            >
+              {s.label}
+            </span>
+            {s.detail && (
+              <span className="truncate text-meta text-ink-10">{s.detail}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** DESIGN.md "Langkah riset": shown while the answer is being prepared. */
+function ProgressCard({
+  steps,
+  startedAt,
+}: {
+  steps: ResearchStep[];
+  startedAt: number;
+}) {
+  const [now, setNow] = useState(startedAt);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const shown = visibleSteps(steps);
+  const done = shown.filter((s) => s.status === "done").length;
+  const isReport =
+    shown.length === REPORT_STEPS.length && steps.some((s) => s.id === "plan");
+  return (
+    <Card className="gap-3 p-4" aria-live="polite">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-body font-medium text-ink-12">Sedang menjawab</p>
+        <p className="text-meta text-ink-10 tabular-nums">
+          {formatDuration(Math.max(1000, now - startedAt))}
+        </p>
+      </div>
+      <div className="h-1 overflow-hidden rounded-full bg-viz-track">
+        <div
+          className={cn(
+            "h-full rounded-full bg-ink-12 transition-[width] duration-300 ease-snappy",
+            !isReport && "w-1/4 motion-safe:animate-pulse",
+          )}
+          style={
+            isReport
+              ? { width: `${Math.max(6, (done / REPORT_STEPS.length) * 100)}%` }
+              : undefined
+          }
+        />
+      </div>
+      {shown.length > 0 && <StepList steps={steps} />}
+    </Card>
+  );
+}
+
+/** DESIGN.md "Ringkasan proses": one line above a finished answer, steps behind a toggle. */
+function RunSummary({ turn }: { turn: Turn }) {
+  const [open, setOpen] = useState(false);
+  const r = turn.report?.run;
+  const parts =
+    turn.status === "stopped"
+      ? ["Dihentikan"]
+      : [
+          r?.depth === "mendalam" ? "Riset mendalam selesai" : "Selesai",
+          r
+            ? `${r.relevant.toLocaleString(ID)} paper relevan dari ${r.found.toLocaleString(ID)} ditemukan`
+            : turn.sources.length
+              ? `${turn.sources.length} paper dibaca`
+              : null,
+          turn.durationMs ? formatDuration(turn.durationMs) : null,
+        ].filter(Boolean);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        {turn.status === "stopped" ? (
+          <XCircleIcon weight="fill" className="size-4 shrink-0 text-ink-9" />
+        ) : (
+          <CheckCircleIcon
+            weight="fill"
+            className="size-4 shrink-0 text-success-ink"
+          />
+        )}
+        <p className="min-w-0 flex-1 text-meta text-ink-10">
+          <span className="font-medium text-ink-12">{parts[0]}</span>
+          {parts.slice(1).map((p) => ` · ${p}`)}
+        </p>
+        {turn.steps.length > 0 && (
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
+            Lihat langkah
+            <CaretDownIcon
+              className={cn(
+                "transition-transform duration-150 ease-snappy",
+                open && "rotate-180",
+              )}
+            />
+          </Button>
+        )}
+      </div>
+      {open && (
+        <div className="rounded-lg bg-well p-4">
+          <StepList steps={turn.steps} />
+          {r?.queries.length ? (
+            <p className="mt-3 text-meta text-ink-10">
+              Kueri: {r.queries.map((q) => `“${q}”`).join(", ")}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** DESIGN.md "Jawaban gagal": a danger-tint block in place of the answer, never a toast. */
+function FailedAnswer({
+  message,
+  onRetry,
+}: {
+  message: string | null;
+  onRetry: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-col items-start gap-1.5 rounded-lg bg-danger-tint p-4"
+    >
+      <p className="text-body font-medium text-danger-ink">
+        Jawaban berhenti di tengah jalan
+      </p>
+      <p className="text-meta text-ink-11">
+        {message ?? "Koneksi ke katalog atau model terputus."} Pertanyaanmu
+        tetap tersimpan.
+      </p>
+      <Button
+        variant="secondary"
+        size="xs"
+        className="mt-1.5"
+        onClick={onRetry}
+      >
+        Coba lagi
+      </Button>
+    </div>
+  );
+}
+
+// ── Prose ────────────────────────────────────────────────────────────
+
+type MdProps = { children?: ReactNode };
+
+function proseComponents(papers: Map<number, CitedRef>) {
+  const cite = (c: ReactNode) => withCitations(c, papers);
+  return {
+    h1: ({ children }: MdProps) => (
+      <h2 className="mt-6 text-section font-medium text-ink-12">{children}</h2>
+    ),
+    h2: ({ children }: MdProps) => (
+      <h3 className="mt-6 mb-2 text-card-title font-medium text-ink-12 first:mt-0">
+        {children}
+      </h3>
+    ),
+    h3: ({ children }: MdProps) => (
+      <h4 className="mt-4 mb-1 text-row font-medium text-ink-12">{children}</h4>
+    ),
+    p: ({ children }: MdProps) => (
+      <p className="my-3 text-read text-ink-11 first:mt-0 last:mb-0">
+        {cite(children)}
+      </p>
+    ),
+    li: ({ children }: MdProps) => (
+      <li className="text-read text-ink-11">{cite(children)}</li>
+    ),
+    ul: ({ children }: MdProps) => (
+      <ul className="my-3 flex list-disc flex-col gap-1 pl-5 marker:text-ink-9">
+        {children}
+      </ul>
+    ),
+    ol: ({ children }: MdProps) => (
+      <ol className="my-3 flex list-decimal flex-col gap-1 pl-5 marker:text-ink-10">
+        {children}
+      </ol>
+    ),
+    strong: ({ children }: MdProps) => (
+      <span className="font-medium text-ink-12">{children}</span>
+    ),
+    td: ({ children }: MdProps) => (
+      <td className="border-b-[0.5px] border-line px-3 py-2 align-top text-meta text-ink-11">
+        {cite(children)}
+      </td>
+    ),
+    th: ({ children }: MdProps) => (
+      <th className="border-b-[0.5px] border-line px-3 py-2 text-left text-meta font-medium text-ink-12">
+        {children}
+      </th>
+    ),
+  };
+}
+
+const Prose = memo(function Prose({
+  text,
+  papers,
+  streaming,
+}: {
+  text: string;
+  papers: Map<number, CitedRef>;
+  streaming: boolean;
+}) {
+  const components = useMemo(() => proseComponents(papers), [papers]);
+  return (
+    <Streamdown
+      className="min-w-0 [&>*:first-child]:mt-0"
+      components={components}
+      isAnimating={streaming}
+      controls={false}
+    >
+      {text}
+    </Streamdown>
+  );
+});
+
+/** "# headline", the summary before the first "##", and the sections after it. */
+export function splitAnswer(text: string) {
+  const trimmed = text.replace(/^\s+/, "");
+  const head = /^#\s+([^\n]*)\n?/.exec(trimmed);
+  const rest = head ? trimmed.slice(head[0].length) : trimmed;
+  const cut = rest.search(/^##\s/m);
+  return {
+    headline: head?.[1].trim() || null,
+    // The card is titled "Ringkasan"; drop the label if the model wrote one anyway.
+    summary: (cut === -1 ? rest : rest.slice(0, cut))
+      .trim()
+      .replace(/^(?:\*\*)?ringkasan:?(?:\*\*)?:?\s*/i, ""),
+    body: cut === -1 ? "" : rest.slice(cut),
+  };
+}
+
+function plainText(text: string, papers: Map<number, CitedRef>) {
+  return text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (m, nums: string) => {
+    const labels = nums
+      .split(",")
+      .map((n) => papers.get(Number(n.trim())))
+      .filter((p): p is CitedRef => !!p)
+      .map(citeLabel);
+    return labels.length ? `(${labels.join("; ")})` : m;
+  });
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  useEffect(() => {
+    if (state === "idle") return;
+    const t = setTimeout(() => setState("idle"), 1600);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={() => {
+        setState("done");
+        navigator.clipboard.writeText(text).catch(() => setState("failed"));
+      }}
+    >
+      {state === "done" ? <CheckIcon /> : <CopyIcon />}
+      {state === "failed"
+        ? "Gagal menyalin"
+        : state === "done"
+          ? "Tersalin"
+          : "Salin"}
+    </Button>
+  );
+}
+
+// ── Answer ───────────────────────────────────────────────────────────
+
+function papersOf(turn: Turn): Map<number, CitedRef> {
+  if (turn.report) return new Map(turn.report.papers.map((p) => [p.n, p]));
+  return new Map(
+    turn.sources.map((s) => [
+      s.citation_number,
+      {
+        n: s.citation_number,
+        title: s.title,
+        authors: s.authors,
+        year: s.year || null,
+        abstract: s.abstract || null,
+      },
+    ]),
+  );
+}
+
+export const Answer = memo(function Answer({
+  turn,
+  isLast,
+  onRetry,
+  onAsk,
+  onFill,
+}: {
+  turn: Turn;
+  isLast: boolean;
+  onRetry: (turnId: string) => void;
+  onAsk: (question: string, format?: "bab2") => void;
+  onFill: (text: string) => void;
+}) {
+  const report = turn.report;
+  const startedAt = turn.startedAt;
+  // Papers only change when the report or sources do, not per token.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the two inputs papersOf reads
+  const papers = useMemo(() => papersOf(turn), [turn.report, turn.sources]);
+  const streaming = turn.status === "streaming";
+  const blocks: "all" | "table" | "none" = report
+    ? reportBlocksFor(report.run.format)
+    : "none";
+  const reportLayout = !!report && blocks !== "none";
+
+  if (turn.status === "failed" && !turn.text) {
+    return (
+      <div className="flex flex-col gap-4">
+        {turn.steps.length > 0 && (
+          <div className="rounded-lg bg-well p-4">
+            <StepList steps={turn.steps} />
+          </div>
+        )}
+        <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+      </div>
+    );
+  }
+
+  if (streaming && !turn.text && !report) {
+    return <ProgressCard steps={turn.steps} startedAt={startedAt} />;
+  }
+
+  const { headline, summary, body } = reportLayout
+    ? splitAnswer(turn.text)
+    : { headline: null, summary: "", body: turn.text };
+
+  return (
+    <div className="flex flex-col gap-6">
+      {streaming ? (
+        <ProgressCard steps={turn.steps} startedAt={startedAt} />
+      ) : (
+        <RunSummary turn={turn} />
+      )}
+
+      {reportLayout && report && (
+        <>
+          {headline && (
+            <h2 className="text-page font-medium text-ink-12 text-balance">
+              {headline}
+            </h2>
+          )}
+          {blocks === "all" && (
+            <Card className="gap-3">
+              <p className="text-row font-medium text-ink-12">Ringkasan</p>
+              {summary ? (
+                <Prose text={summary} papers={papers} streaming={streaming} />
+              ) : (
+                <div className="flex flex-col gap-2" aria-hidden>
+                  {["w-full", "w-11/12", "w-2/3"].map((w) => (
+                    <span
+                      key={w}
+                      className={cn(
+                        "h-3.5 rounded-sm bg-well motion-safe:animate-pulse",
+                        w,
+                      )}
+                    />
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+          {blocks === "all" && <ReportCharts report={report} />}
+          {blocks === "table" && summary && (
+            <Prose text={summary} papers={papers} streaming={streaming} />
+          )}
+        </>
+      )}
+
+      {body && (
+        <div className="flex flex-col">
+          <Prose text={body} papers={papers} streaming={streaming} />
+        </div>
+      )}
+
+      {reportLayout && report && (
+        <ReportDetails report={report} blocks={blocks} onFill={onFill} />
+      )}
+
+      {turn.status === "failed" && (
+        <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+      )}
+
+      {turn.status === "done" && turn.text && (
+        <div className="-ml-2.5 flex flex-wrap items-center gap-1">
+          <CopyButton text={plainText(turn.text, papers)} />
+          {isLast && report?.run.format !== "bab2" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onAsk("Tulis draf BAB 2 dari jawaban ini", "bab2")}
+            >
+              <PencilSimpleLineIcon />
+              Draf BAB 2 dari jawaban ini
+            </Button>
+          )}
+        </div>
+      )}
+
+      {isLast && turn.status === "done" && report?.followUps?.length ? (
+        <FollowUps items={report.followUps} onAsk={(q) => onAsk(q)} />
+      ) : null}
+    </div>
+  );
+});
+
+const ReportCharts = memo(function ReportCharts({
+  report,
+}: {
+  report: Report;
+}) {
+  const pair = [report.methods, report.trend].filter(Boolean).length;
+  return (
+    <>
+      <KeyFigures figures={report.figures} />
+      {pair > 0 && (
+        <div className={cn("grid gap-4", pair === 2 && "md:grid-cols-2")}>
+          {report.methods && <MethodBars methods={report.methods} />}
+          {report.trend && <TrendColumns trend={report.trend} />}
+        </div>
+      )}
+      {report.metric && <MetricDotPlot metric={report.metric} />}
+    </>
+  );
+});
+
+const ReportDetails = memo(function ReportDetails({
+  report,
+  blocks,
+  onFill,
+}: {
+  report: Report;
+  blocks: "all" | "table";
+  onFill: (text: string) => void;
+}) {
+  const relevant = report.run.relevant;
+  const people = [report.supervisors, report.researchTypes].filter(
+    Boolean,
+  ).length;
+  return (
+    <>
+      {report.table && (
+        <ComparisonTable
+          table={report.table}
+          papers={report.papers}
+          relevant={relevant}
+        />
+      )}
+      {blocks === "all" && people > 0 && (
+        <div className={cn("grid gap-4", people === 2 && "md:grid-cols-2")}>
+          {report.supervisors && (
+            <SupervisorsCard
+              supervisors={report.supervisors}
+              relevant={relevant}
+            />
+          )}
+          {report.researchTypes && (
+            <ResearchTypesCard types={report.researchTypes} />
+          )}
+        </div>
+      )}
+      {blocks === "all" && report.gaps && (
+        <ResearchGaps
+          gaps={report.gaps}
+          relevant={relevant}
+          onExplore={onFill}
+        />
+      )}
+    </>
+  );
+});
+
+function FollowUps({
+  items,
+  onAsk,
+}: {
+  items: string[];
+  onAsk: (q: string) => void;
+}) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h2 className="text-meta font-medium text-ink-10">Tanya lanjutan</h2>
+      <ul className="flex flex-col">
+        {items.map((q) => (
+          <li key={q} className="border-b-[0.5px] border-line last:border-0">
+            <button
+              type="button"
+              onClick={() => onAsk(q)}
+              className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-md px-1 py-2 text-left text-row text-ink-11 transition-colors duration-150 ease-snappy hover:text-ink-12"
+            >
+              <ArrowBendDownRightIcon className="size-4 shrink-0 text-ink-9" />
+              {q}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -10,7 +10,7 @@
  *   conversation:meta:{id}   → JSON object with metadata
  */
 
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import Redis from "ioredis";
 import { db } from "@/db";
 import { conversations, messages } from "@/db/schema/conversations";
@@ -40,8 +40,18 @@ export class SessionMemory {
 
   // ── Redis connection management ─────────────────────────────────────
 
+  /** When the last connection attempt failed: retry at most once a minute, not per call. */
+  private failedAt = 0;
+
+  /** The connected client; only valid after connect() returned true. */
+  private get r(): Redis {
+    if (!this.redis) throw new Error("Redis is not connected");
+    return this.redis;
+  }
+
   private async connect(): Promise<boolean> {
     if (this.redis !== null) return this.redisAvailable;
+    if (Date.now() - this.failedAt < 60_000) return false;
 
     try {
       this.redis = new Redis(this.options.redisUrl, {
@@ -59,8 +69,10 @@ export class SessionMemory {
         "[SESSION] Redis unavailable, running in DB-only mode:",
         error,
       );
+      this.redis?.disconnect();
       this.redis = null;
       this.redisAvailable = false;
+      this.failedAt = Date.now();
       return false;
     }
   }
@@ -106,12 +118,12 @@ export class SessionMemory {
           message_count: 0,
           ...metadata,
         };
-        await this.redis!.setex(
+        await this.r.setex(
           this.metaKey(conversationId),
           this.options.defaultTtl,
           JSON.stringify(meta),
         );
-        await this.redis!.setex(
+        await this.r.setex(
           this.sessionKey(conversationId),
           this.options.defaultTtl,
           JSON.stringify([]),
@@ -134,21 +146,17 @@ export class SessionMemory {
     const ok = await this.connect();
 
     if (!ok) {
-      return this.loadFromDatabase(conversationId, limit, opts?.userId);
+      return this.loadFromDatabase(conversationId, limit);
     }
 
     try {
-      const data = await this.redis!.get(this.sessionKey(conversationId));
+      const data = await this.r.get(this.sessionKey(conversationId));
 
       if (!data) {
         // Redis miss — load from DB and cache
-        const dbMessages = await this.loadFromDatabase(
-          conversationId,
-          limit,
-          opts?.userId,
-        );
+        const dbMessages = await this.loadFromDatabase(conversationId, limit);
         if (dbMessages.length > 0) {
-          await this.redis!.setex(
+          await this.r.setex(
             this.sessionKey(conversationId),
             this.options.defaultTtl,
             JSON.stringify(dbMessages),
@@ -163,7 +171,7 @@ export class SessionMemory {
       console.warn("[SESSION] Redis get failed, falling back to DB:", error);
       this.redis = null;
       this.redisAvailable = false;
-      return this.loadFromDatabase(conversationId, limit, opts?.userId);
+      return this.loadFromDatabase(conversationId, limit);
     }
   }
 
@@ -176,15 +184,17 @@ export class SessionMemory {
 
     if (ok) {
       try {
-        const data = await this.redis!.get(this.sessionKey(conversationId));
+        const data = await this.r.get(this.sessionKey(conversationId));
         const turns: ConversationTurn[] = data ? JSON.parse(data) : [];
-        turns.push(turn);
+        // The cache holds history for the model; the report lives only in the DB.
+        const { report: _report, ...cached } = turn;
+        turns.push(cached);
 
         if (turns.length > this.options.maxMessagesPerSession) {
           turns.splice(0, turns.length - this.options.maxMessagesPerSession);
         }
 
-        await this.redis!.setex(
+        await this.r.setex(
           this.sessionKey(conversationId),
           this.options.defaultTtl,
           JSON.stringify(turns),
@@ -248,6 +258,7 @@ export class SessionMemory {
           answer,
           sources: turn.sources || undefined,
           searchQuery: turn.searchQuery || undefined,
+          report: turn.report ?? null,
         });
       }
     } catch (error) {
@@ -258,7 +269,6 @@ export class SessionMemory {
   private async loadFromDatabase(
     conversationId: string,
     limit: number,
-    userId?: string,
   ): Promise<ConversationTurn[]> {
     try {
       // Verify conversation exists
@@ -270,13 +280,21 @@ export class SessionMemory {
 
       if (conv.length === 0) return [];
 
+      // The latest `limit` turns, oldest first. Reports stay out: history only needs the text.
       const dbMessages = await db
-        .select()
+        .select({
+          question: messages.question,
+          answer: messages.answer,
+          sources: messages.sources,
+          searchQuery: messages.searchQuery,
+          createdAt: messages.createdAt,
+        })
         .from(messages)
         .where(eq(messages.conversationId, conversationId))
+        .orderBy(desc(messages.id))
         .limit(limit);
 
-      return dbMessages.map((m) => ({
+      return dbMessages.reverse().map((m) => ({
         role: "assistant" as const,
         question: m.question,
         answer: m.answer,
@@ -306,7 +324,7 @@ export class SessionMemory {
 
     try {
       const key = `session_papers:${conversationId}`;
-      const data = await this.redis!.get(key);
+      const data = await this.r.get(key);
 
       if (data) {
         return JSON.parse(data);
@@ -319,7 +337,7 @@ export class SessionMemory {
       );
       const papers = this.extractPapersFromTurns(turns);
       if (papers.length > 0) {
-        await this.redis!.setex(
+        await this.r.setex(
           key,
           this.options.defaultTtl,
           JSON.stringify(papers),
@@ -343,7 +361,7 @@ export class SessionMemory {
 
     try {
       const key = `session_papers:${conversationId}`;
-      const existingData = await this.redis!.get(key);
+      const existingData = await this.r.get(key);
       const existing: CitedPaper[] = existingData
         ? JSON.parse(existingData)
         : [];
@@ -361,7 +379,7 @@ export class SessionMemory {
         existing[i].citation_number = i + 1;
       }
 
-      await this.redis!.setex(
+      await this.r.setex(
         key,
         this.options.defaultTtl,
         JSON.stringify(existing),
@@ -378,7 +396,7 @@ export class SessionMemory {
     for (const turn of turns) {
       const sources = turn.sources || [];
       for (const paper of sources) {
-        if (paper && paper.id && !seenIds.has(paper.id)) {
+        if (paper?.id && !seenIds.has(paper.id)) {
           allPapers.push(paper);
           seenIds.add(paper.id);
         }

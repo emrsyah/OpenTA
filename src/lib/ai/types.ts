@@ -48,6 +48,8 @@ export interface ConversationTurn {
   content?: string;
   sources?: CitedPaper[];
   searchQuery?: string;
+  /** Research report (report/schema.ts), stored as is in messages.report. */
+  report?: unknown;
   timestamp?: string;
 }
 
@@ -69,6 +71,8 @@ export interface StreamChatOptions {
   scope?: SearchFilters;
   depth?: AnswerDepth;
   format?: AnswerFormat;
+  /** The request's signal: a closed tab stops the model calls and searches. */
+  signal?: AbortSignal;
 }
 
 // ── Chat filters (from frontend) ─────────────────────────────────────

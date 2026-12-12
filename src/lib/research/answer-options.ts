@@ -21,8 +21,8 @@ export const DEPTHS: Array<{
   {
     value: "mendalam",
     label: "Mendalam",
-    description: "Sampai 50 abstrak dari beberapa pencarian",
-    estimate: "±1 mnt",
+    description: "Laporan dari beberapa pencarian, dengan chart",
+    estimate: "±20 dtk",
   },
 ];
 
@@ -35,7 +35,13 @@ export const DEPTH_BUDGET: Record<
   mendalam: { steps: 10, perSearch: 10 },
 };
 
-export type AnswerFormat = "otomatis" | "singkat" | "tabel" | "bab2" | "sitasi";
+export type AnswerFormat =
+  | "otomatis"
+  | "singkat"
+  | "laporan"
+  | "tabel"
+  | "bab2"
+  | "sitasi";
 
 export const FORMATS: Array<{
   value: AnswerFormat;
@@ -45,6 +51,11 @@ export const FORMATS: Array<{
 }> = [
   { value: "otomatis", label: "Otomatis" },
   { value: "singkat", label: "Jawaban singkat" },
+  {
+    value: "laporan",
+    label: "Laporan + chart",
+    description: "Ringkasan, angka kunci, chart, celah riset",
+  },
   { value: "tabel", label: "Tabel perbandingan" },
   {
     value: "bab2",
@@ -57,6 +68,7 @@ export const FORMATS: Array<{
 /** Instruction appended to the system prompt. "otomatis" adds nothing. */
 export const FORMAT_INSTRUCTION: Record<AnswerFormat, string | null> = {
   otomatis: null,
+  laporan: null,
   singkat:
     "Answer format: a short answer. At most two short paragraphs, every claim cited. No tables, no headings.",
   tabel:
@@ -65,6 +77,21 @@ export const FORMAT_INSTRUCTION: Record<AnswerFormat, string | null> = {
   sitasi:
     "Answer format: a reference list. Give each paper you found in APA 7 style, then the same list in IEEE style, under the headings APA and IEEE. Use only the metadata the tools returned; do not invent DOIs, pages or publishers.",
 };
+
+/**
+ * Mendalam, or an explicit "Laporan + chart", runs the report pipeline
+ * (src/lib/research/report/pipeline.ts); Cepat otherwise stays with the quick tool agent.
+ */
+export function usesReportPipeline(depth: AnswerDepth, format: AnswerFormat) {
+  return depth === "mendalam" || format === "laporan";
+}
+
+/** Report blocks each format shows next to the prose. */
+export function reportBlocksFor(format: string): "all" | "table" | "none" {
+  if (format === "otomatis" || format === "laporan") return "all";
+  if (format === "tabel") return "table";
+  return "none";
+}
 
 /** Work kinds offered in the Beranda filter (thesis kinds only: the catalog's core). */
 export const FILTER_KINDS: Array<{ value: WorkKind; label: string }> = [

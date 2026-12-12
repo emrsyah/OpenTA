@@ -1,49 +1,45 @@
 /**
- * ResearchAgent — Vercel AI SDK powered research assistant.
+ * The chat answer stream. Two paths share one event protocol (consumed by
+ * src/hooks/use-streaming-chat.ts):
  *
- * Replaces the Python LangChain ResearchAgent (backend/app/services/agents.py).
- * Uses streamText() with 3 tools and emits the exact SSE event format
- * that use-streaming-chat.ts already consumes — zero frontend changes needed.
+ * - Report (Mendalam, or Format "Laporan + chart"): a fixed pipeline whose numbers come
+ *   from SQL and whose prose is written from them (src/lib/research/report/pipeline.ts).
+ * - Quick (Cepat, or a follow-up the planner routes to chat): a tool-calling agent that
+ *   searches and answers in one loop.
  *
- * Key design decisions:
- * - OpenRouter via @ai-sdk/openai (OpenAI-compatible API)
- * - streamText() with stopWhen: isStepCount() for multi-step tool calling
- * - Custom stream transformation to emit Manus-like activity feed events
- * - Post-stream: citation audit, title generation, DB persistence
+ * After either: citation audit, `done`, persistence, and a title for a new conversation.
+ * Events are newline-delimited JSON; see ./stream.ts.
  */
 
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
 import {
   DEPTH_BUDGET,
   FORMAT_INSTRUCTION,
+  usesReportPipeline,
 } from "@/lib/research/answer-options";
+import { runReportPipeline } from "@/lib/research/report/pipeline";
+import type { Report } from "@/lib/research/report/schema";
 import { auditCitations } from "./citation-audit";
+import { getModel } from "./model";
 import { SYSTEM_PROMPT } from "./prompts/system";
 import { getSessionMemory } from "./session-memory";
-import { formatFinish, formatKeepalive, formatSSE } from "./stream";
-import { createResearchTools } from "./tools";
+import { formatFinish, formatSSE } from "./stream";
+import { createResearchTools, type PaperNumbering } from "./tools";
 import type { CitedPaper, StreamChatOptions } from "./types";
 
-// ── OpenRouter provider ──────────────────────────────────────────────
+type Send = (event: Record<string, unknown>) => void;
 
-function getModel() {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
-  }
-  const openrouter = createOpenRouter({ apiKey });
-  const modelId = process.env.AGENT_MODEL || "google/gemini-2.5-flash";
-  return openrouter(modelId);
+interface Answer {
+  text: string;
+  sources: CitedPaper[];
+  searchQuery: string | null;
+  toolCalls: number;
+  report: Report | null;
 }
 
-// ── Helper: truncate string ──────────────────────────────────────────
-
-function truncate(s: string, maxLen: number = 200): string {
+function truncate(s: string, maxLen = 200): string {
   return s.length <= maxLen ? s : `${s.slice(0, maxLen)}…`;
 }
-
-// ── Helper: safe JSON parse ──────────────────────────────────────────
 
 function safeJsonParse(raw: unknown): Record<string, unknown> | null {
   if (typeof raw === "string") {
@@ -59,110 +55,90 @@ function safeJsonParse(raw: unknown): Record<string, unknown> | null {
   return null;
 }
 
-// ── Local type for collected tool results ────────────────────────────
+// ── Report path ──────────────────────────────────────────────────────
 
-interface ToolResultLike {
-  type: "tool-result";
-  toolName: string;
-  toolCallId: string;
-  input: unknown;
-  output: unknown;
+function sourcesFromReport(report: Report): CitedPaper[] {
+  return report.papers.map((p) => ({
+    id: `catalog_${p.id}`,
+    title: p.title,
+    authors: p.authors,
+    abstract: p.abstract ?? "",
+    year: p.year ?? 0,
+    citation_number: p.n,
+  }));
 }
 
-// ── Helper: extract sources from tool results ────────────────────────
-
-function extractSources(toolResults: ToolResultLike[]): CitedPaper[] {
-  const seen = new Map<string, CitedPaper>();
-  let counter = 1;
-
-  for (const result of toolResults) {
-    if (result.type !== "tool-result") continue;
-
-    // Only extract from search_papers tool results
-    if (result.toolName !== "search_papers") continue;
-
-    const parsed = safeJsonParse(result.output);
-    if (!parsed || !Array.isArray(parsed.papers)) continue;
-
-    for (const paper of parsed.papers) {
-      const pid = String((paper as Record<string, unknown>).id ?? "");
-      if (!pid || seen.has(pid)) continue;
-
-      const authors = (paper as Record<string, unknown>).authors;
-      seen.set(pid, {
-        id: pid,
-        title: String((paper as Record<string, unknown>).title ?? ""),
-        authors: Array.isArray(authors)
-          ? authors.map(String)
-          : [String(authors)],
-        abstract: String((paper as Record<string, unknown>).abstract ?? ""),
-        year: Number((paper as Record<string, unknown>).year) || 0,
-        citation_number: counter++,
-      });
-    }
-  }
-
-  return [...seen.values()];
-}
-
-// ── Main: streamAgentResponse ───────────────────────────────────────
-
-export async function streamAgentResponse(
+async function answerWithReport(
   opts: StreamChatOptions,
-): Promise<ReadableStream> {
-  const {
-    question,
-    messages,
-    conversationId,
-    userId,
-    language,
-    catalogType,
-    yearFrom,
-    yearTo,
-    author,
-    isIncognito = false,
-    isFirstMessage = false,
-    scope,
-    depth = "mendalam",
-    format = "otomatis",
-  } = opts;
+  send: Send,
+): Promise<Answer | null> {
+  const depth = opts.depth ?? "mendalam";
+  const format = opts.format ?? "otomatis";
+  const history = opts.messages.slice(0, -1).filter((m) => m.content);
+  const result = await runReportPipeline({
+    question: opts.question,
+    history,
+    scope: opts.scope ?? {},
+    depth,
+    format,
+    signal: opts.signal,
+    emit: (event) =>
+      send(
+        event.type === "answer_token" ? { ...event, source: "main" } : event,
+      ),
+  });
+  if (result.kind === "chat") return null;
+  return {
+    text: result.answer,
+    sources: sourcesFromReport(result.report),
+    searchQuery: result.report.run.queries[0] ?? null,
+    toolCalls: 0,
+    report: result.report,
+  };
+}
+
+// ── Quick path: tool-calling agent ───────────────────────────────────
+
+const TOOL_TITLE: Record<string, string> = {
+  create_plan: "Planning",
+  search_papers: "Searching Papers",
+  get_paper_details: "Reading Paper Details",
+};
+
+const TOOL_STATUS: Record<string, { step: string; message: string }> = {
+  create_plan: { step: "planning", message: "Planning research steps…" },
+  search_papers: {
+    step: "searching",
+    message: "Searching the academic catalog…",
+  },
+  get_paper_details: { step: "reading", message: "Reading paper details…" },
+};
+
+async function answerWithTools(
+  opts: StreamChatOptions,
+  send: Send,
+): Promise<Answer> {
+  const depth = opts.depth ?? "cepat";
   const budget = DEPTH_BUDGET[depth];
-  const formatInstruction = FORMAT_INSTRUCTION[format];
+  const formatInstruction = FORMAT_INSTRUCTION[opts.format ?? "otomatis"];
 
-  const startTime = Date.now();
-  const sessionMemory = isIncognito ? null : getSessionMemory();
+  const modelMessages: ModelMessage[] = opts.messages
+    .filter((m) => m.content)
+    .map((m) => ({ role: m.role, content: m.content }));
 
-  // ── Build messages for the model ───────────────────────────────────
-  const modelMessages: ModelMessage[] = [];
-
-  // Add conversation history
-  for (const msg of messages) {
-    if (msg.role === "user") {
-      modelMessages.push({ role: "user", content: msg.content });
-    } else if (msg.role === "assistant") {
-      modelMessages.push({ role: "assistant", content: msg.content });
-    }
+  const hints: string[] = [];
+  if (opts.language && !opts.language.startsWith("en")) {
+    hints.push(`[respond in language: ${opts.language}]`);
   }
-
-  // Append filter hints to the current user message
-  let userText = question;
-  const filterParts: string[] = [];
-  if (language && !language.startsWith("en")) {
-    filterParts.push(`[respond in language: ${language}]`);
-  }
-  if (catalogType) filterParts.push(`[filter catalog_type: ${catalogType}]`);
-  if (yearFrom) filterParts.push(`[filter year_from: ${yearFrom}]`);
-  if (yearTo) filterParts.push(`[filter year_to: ${yearTo}]`);
-  if (author) filterParts.push(`[filter author: ${author}]`);
-  if (filterParts.length > 0) {
-    userText = `${userText}\n\n${filterParts.join(" ")}`;
-  }
-
-  // Replace the last user message with the enriched version
-  if (
-    modelMessages.length > 0 &&
-    modelMessages[modelMessages.length - 1].role === "user"
-  ) {
+  if (opts.catalogType)
+    hints.push(`[filter catalog_type: ${opts.catalogType}]`);
+  if (opts.yearFrom) hints.push(`[filter year_from: ${opts.yearFrom}]`);
+  if (opts.yearTo) hints.push(`[filter year_to: ${opts.yearTo}]`);
+  if (opts.author) hints.push(`[filter author: ${opts.author}]`);
+  const userText = hints.length
+    ? `${opts.question}\n\n${hints.join(" ")}`
+    : opts.question;
+  if (modelMessages.at(-1)?.role === "user") {
     modelMessages[modelMessages.length - 1] = {
       role: "user",
       content: userText,
@@ -171,15 +147,16 @@ export async function streamAgentResponse(
     modelMessages.push({ role: "user", content: userText });
   }
 
-  // ── Create the stream ──────────────────────────────────────────────
+  const numbering: PaperNumbering = new Map();
   const result = streamText({
     model: getModel(),
+    abortSignal: opts.signal,
     system: [
       SYSTEM_PROMPT,
       depth === "cepat"
         ? "Depth: quick. Run one search (two at most) and answer from those papers."
         : null,
-      scope && Object.keys(scope).length
+      opts.scope && Object.keys(opts.scope).length
         ? "The user set search filters; they are applied automatically to every search_papers call."
         : null,
       formatInstruction,
@@ -187,457 +164,300 @@ export async function streamAgentResponse(
       .filter(Boolean)
       .join("\n\n"),
     messages: modelMessages,
-    tools: createResearchTools(scope, budget.perSearch),
+    tools: createResearchTools(opts.scope, budget.perSearch, numbering),
     stopWhen: stepCountIs(budget.steps),
-    onStepFinish: async ({ toolResults }) => {
-      // This callback fires after each tool execution step
-      // We don't use it for SSE events since we process the stream directly
-    },
   });
 
-  // ── Transform the AI SDK stream into our SSE format ────────────────
+  let text = "";
+  let searchQuery: string | null = null;
+  let answerStarted = false;
+  let stepCounter = 0;
+  const papers = new Map<string, CitedPaper>();
+
+  for await (const part of result.fullStream) {
+    if (part.type === "tool-call") {
+      stepCounter++;
+      const stepId = `step_${stepCounter}`;
+      const status = TOOL_STATUS[part.toolName];
+      if (status) send({ type: "status", ...status });
+      send({
+        type: "tool_call_start",
+        source: "main",
+        tool: part.toolName,
+        tool_call_id: part.toolCallId,
+        step_id: stepId,
+        is_subagent: false,
+      });
+      send({
+        type: "step_start",
+        step_id: stepId,
+        title: TOOL_TITLE[part.toolName] ?? part.toolName,
+        description: "",
+      });
+      send({
+        type: "tool_call_args",
+        source: "main",
+        tool_call_id: part.toolCallId,
+        tool: part.toolName,
+        args_chunk: JSON.stringify(part.input),
+      });
+    } else if (part.type === "tool-result") {
+      stepCounter++;
+      const stepId = `step_${stepCounter}`;
+      const parsed = safeJsonParse(part.output);
+      const base = {
+        type: "tool_call_done",
+        source: "main",
+        tool_call_id: part.toolCallId,
+        tool: part.toolName,
+      };
+
+      if (part.toolName === "create_plan") {
+        const steps = Array.isArray(parsed?.steps)
+          ? parsed.steps.map(String)
+          : [];
+        if (steps.length) send({ type: "plan", steps });
+        send({
+          ...base,
+          success: true,
+          summary: `Created ${steps.length} steps`,
+        });
+      } else if (part.toolName === "search_papers") {
+        const list: Array<Record<string, unknown>> = Array.isArray(
+          parsed?.papers,
+        )
+          ? parsed.papers
+          : [];
+        const status = String(parsed?.status ?? "unknown");
+        const query = String(
+          (part.input as Record<string, unknown>)?.query ?? "",
+        );
+        searchQuery ??= query || null;
+        for (const p of list) {
+          const id = String(p.id ?? "");
+          if (!id || papers.has(id)) continue;
+          papers.set(id, {
+            id,
+            title: String(p.title ?? ""),
+            authors: Array.isArray(p.authors) ? p.authors.map(String) : [],
+            abstract: String(p.abstract ?? ""),
+            year: Number(p.year) || 0,
+            citation_number: Number(p.paper_number),
+          });
+        }
+        send({
+          type: "search_result",
+          source: "main",
+          tool_call_id: part.toolCallId,
+          query,
+          status,
+          paper_count: list.length,
+          papers: list.map((p) => ({
+            number: Number(p.paper_number),
+            title: String(p.title ?? ""),
+            authors: Array.isArray(p.authors) ? p.authors : [],
+            year: Number(p.year) || 0,
+            relevance: Number(p.relevance_score) || 0,
+          })),
+        });
+        send({
+          ...base,
+          success: status === "success",
+          summary:
+            status === "success"
+              ? `Found ${list.length} papers`
+              : String(parsed?.message ?? "No results"),
+        });
+      } else if (part.toolName === "get_paper_details") {
+        send({
+          ...base,
+          success: true,
+          summary: `Retrieved details for ${Number(parsed?.count) || 0} paper(s)`,
+        });
+      } else {
+        send({
+          ...base,
+          success: true,
+          summary: truncate(String(part.output)),
+        });
+      }
+      send({ type: "step_done", step_id: stepId });
+    } else if (part.type === "text-delta") {
+      if (!answerStarted) {
+        answerStarted = true;
+        send({
+          type: "status",
+          step: "synthesizing",
+          message: "Writing answer…",
+        });
+        send({ type: "answer_start" });
+      }
+      text += part.text;
+      send({ type: "answer_token", content: part.text, source: "main" });
+    } else if (part.type === "error") {
+      throw part.error;
+    }
+  }
+
+  return {
+    text,
+    sources: [...papers.values()].sort(
+      (a, b) => a.citation_number - b.citation_number,
+    ),
+    searchQuery,
+    toolCalls: stepCounter,
+    report: null,
+  };
+}
+
+// ── Stream ───────────────────────────────────────────────────────────
+
+export async function streamAgentResponse(
+  opts: StreamChatOptions,
+): Promise<ReadableStream> {
+  const { question, conversationId, userId, isIncognito = false } = opts;
+  const startTime = Date.now();
+  const sessionMemory = isIncognito ? null : getSessionMemory();
   const encoder = new TextEncoder();
 
-  const stream = new ReadableStream({
+  return new ReadableStream({
     async start(controller) {
-      // ── Emit agent_start ───────────────────────────────────────────
-      controller.enqueue(
-        encoder.encode(
-          formatSSE({
-            type: "agent_start",
-            message: "Starting research agent…",
-            question,
-            timestamp: startTime,
-          }),
-        ),
-      );
-
-      let finalAnswer = "";
-      const allToolResults: ToolResultLike[] = [];
-      let searchQuery: string | null = null;
-      let emittedAnswerStart = false;
-      let stepCounter = 0;
-      let sources: CitedPaper[] = [];
+      let open = true;
+      const send: Send = (event) => {
+        if (open) controller.enqueue(encoder.encode(formatSSE(event)));
+      };
+      send({
+        type: "agent_start",
+        message: "Starting research agent…",
+        question,
+        timestamp: startTime,
+      });
 
       try {
-        // ── Process the stream ────────────────────────────────────────
-        // The AI SDK streamText result has:
-        //  - textStream: yields text deltas
-        //  - toolCallStreaming: yields tool call chunks
-        //  - toolResults: (only available after full consumption in non-stream mode)
-        //  - steps: (only available after full consumption)
-        //
-        // We use the merge-promise pattern to consume the full result
-        // and build the SSE events.
+        const answer =
+          (usesReportPipeline(opts.depth ?? "cepat", opts.format ?? "otomatis")
+            ? await answerWithReport(opts, send)
+            : null) ?? (await answerWithTools(opts, send));
 
-        for await (const part of result.fullStream) {
-          switch (part.type) {
-            // ── Tool call start ────────────────────────────────────
-            case "tool-call": {
-              stepCounter++;
-              const stepId = `step_${stepCounter}`;
-              const toolName = part.toolName;
-              const toolCallId = part.toolCallId;
-
-              // Status hint based on tool
-              if (toolName === "create_plan") {
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "status",
-                      step: "planning",
-                      message: "Planning research steps…",
-                    }),
-                  ),
-                );
-              } else if (toolName === "search_papers") {
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "status",
-                      step: "searching",
-                      message: "Searching the academic catalog…",
-                    }),
-                  ),
-                );
-              } else if (toolName === "get_paper_details") {
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "status",
-                      step: "reading",
-                      message: "Reading paper details…",
-                    }),
-                  ),
-                );
-              }
-
-              controller.enqueue(
-                encoder.encode(
-                  formatSSE({
-                    type: "tool_call_start",
-                    source: "main",
-                    tool: toolName,
-                    tool_call_id: toolCallId,
-                    step_id: stepId,
-                    is_subagent: false,
-                  }),
-                ),
-              );
-
-              controller.enqueue(
-                encoder.encode(
-                  formatSSE({
-                    type: "step_start",
-                    step_id: stepId,
-                    title:
-                      {
-                        create_plan: "Planning",
-                        search_papers: "Searching Papers",
-                        get_paper_details: "Reading Paper Details",
-                      }[toolName] || toolName,
-                    description: "",
-                  }),
-                ),
-              );
-
-              // Stream the tool call arguments
-              const argsStr = JSON.stringify(part.input);
-              controller.enqueue(
-                encoder.encode(
-                  formatSSE({
-                    type: "tool_call_args",
-                    source: "main",
-                    tool_call_id: toolCallId,
-                    tool: toolName,
-                    args_chunk: argsStr,
-                  }),
-                ),
-              );
-
-              break;
-            }
-
-            // ── Tool result ─────────────────────────────────────────
-            case "tool-result": {
-              allToolResults.push(part as ToolResultLike);
-
-              const toolName = part.toolName;
-              const toolCallId = part.toolCallId;
-              const parsed = safeJsonParse(part.output);
-
-              stepCounter++;
-              const stepId = `step_${stepCounter}`;
-
-              if (toolName === "create_plan") {
-                const steps: string[] = Array.isArray(parsed?.steps)
-                  ? parsed.steps.map(String)
-                  : [];
-                if (steps.length > 0) {
-                  controller.enqueue(
-                    encoder.encode(formatSSE({ type: "plan", steps })),
-                  );
-                }
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "tool_call_done",
-                      source: "main",
-                      tool_call_id: toolCallId,
-                      tool: toolName,
-                      success: true,
-                      summary: `Created ${steps.length} steps`,
-                    }),
-                  ),
-                );
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({ type: "step_done", step_id: stepId }),
-                  ),
-                );
-              } else if (toolName === "search_papers") {
-                const papersList: Array<Record<string, unknown>> =
-                  Array.isArray(parsed?.papers) ? parsed.papers : [];
-                const resultStatus = String(parsed?.status ?? "unknown");
-
-                // Extract query from tool input
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "search_result",
-                      source: "main",
-                      tool_call_id: toolCallId,
-                      query: String(
-                        (part.input as Record<string, unknown>)?.query ?? "",
-                      ),
-                      status: resultStatus,
-                      paper_count: papersList.length,
-                      papers: papersList.map((p, i) => ({
-                        number: Number(p.paper_number) || i + 1,
-                        title: String(p.title ?? ""),
-                        authors: Array.isArray(p.authors) ? p.authors : [],
-                        year: Number(p.year) || 0,
-                        relevance: Number(p.relevance_score) || 0,
-                      })),
-                    }),
-                  ),
-                );
-
-                const inputQuery = (part.input as Record<string, unknown>)
-                  ?.query;
-                if (inputQuery && !searchQuery) {
-                  searchQuery = String(inputQuery);
-                }
-
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "tool_call_done",
-                      source: "main",
-                      tool_call_id: toolCallId,
-                      tool: toolName,
-                      success: resultStatus === "success",
-                      summary:
-                        resultStatus === "success"
-                          ? `Found ${papersList.length} papers`
-                          : String(parsed?.message ?? "No results"),
-                    }),
-                  ),
-                );
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({ type: "step_done", step_id: stepId }),
-                  ),
-                );
-              } else if (toolName === "get_paper_details") {
-                const count = Number(parsed?.count) || 0;
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "tool_call_done",
-                      source: "main",
-                      tool_call_id: toolCallId,
-                      tool: toolName,
-                      success: true,
-                      summary: `Retrieved details for ${count} paper(s)`,
-                    }),
-                  ),
-                );
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({ type: "step_done", step_id: stepId }),
-                  ),
-                );
-              } else {
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "tool_call_done",
-                      source: "main",
-                      tool_call_id: toolCallId,
-                      tool: toolName,
-                      success: true,
-                      summary: truncate(String(part.output)),
-                    }),
-                  ),
-                );
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({ type: "step_done", step_id: stepId }),
-                  ),
-                );
-              }
-
-              break;
-            }
-
-            // ── Text delta (final answer) ───────────────────────────
-            case "text-delta": {
-              if (!emittedAnswerStart) {
-                emittedAnswerStart = true;
-                controller.enqueue(
-                  encoder.encode(
-                    formatSSE({
-                      type: "status",
-                      step: "synthesizing",
-                      message: "Writing answer…",
-                    }),
-                  ),
-                );
-                controller.enqueue(
-                  encoder.encode(formatSSE({ type: "answer_start" })),
-                );
-              }
-              finalAnswer += part.text;
-              controller.enqueue(
-                encoder.encode(
-                  formatSSE({
-                    type: "answer_token",
-                    content: part.text,
-                    source: "main",
-                  }),
-                ),
-              );
-              break;
-            }
-
-            // ── Step finish ─────────────────────────────────────────
-            case "finish-step": {
-              // Tool results are collected individually via "tool-result" events
-              break;
-            }
-
-            // ── Finish ──────────────────────────────────────────────
-            case "finish": {
-              // This fires when the stream is complete
-              break;
-            }
-
-            default:
-              // Ignore other part types (error, etc.)
-              break;
-          }
-        }
-
-        // ── Post-stream processing ────────────────────────────────────
-
-        // Extract sources from tool results
-        sources = extractSources(allToolResults);
-
-        // Citation audit
-        if (sources.length > 0) {
-          const audit = auditCitations(finalAnswer, sources);
-          controller.enqueue(
-            encoder.encode(
-              formatSSE({
-                type: "citation_audit",
-                is_clean: audit.isClean,
-                hallucinated_citation_numbers:
-                  audit.hallucinatedCitationNumbers,
-              }),
-            ),
-          );
+        if (answer.sources.length) {
+          const audit = auditCitations(answer.text, answer.sources);
+          send({
+            type: "citation_audit",
+            is_clean: audit.isClean,
+            hallucinated_citation_numbers: audit.hallucinatedCitationNumbers,
+          });
         }
 
         const durationMs = Date.now() - startTime;
+        const report = answer.report
+          ? { ...answer.report, run: { ...answer.report.run, durationMs } }
+          : null;
+        send({
+          type: "done",
+          content: answer.text,
+          sources: answer.sources,
+          duration_ms: durationMs,
+          tool_calls_count: answer.toolCalls,
+          report,
+        });
 
-        // Done event
-        controller.enqueue(
-          encoder.encode(
-            formatSSE({
-              type: "done",
-              content: finalAnswer,
-              sources,
-              duration_ms: durationMs,
-              tool_calls_count: stepCounter,
-            }),
-          ),
-        );
-
-        // ── Persist to DB ────────────────────────────────────────────
-        if (sessionMemory && conversationId && !isIncognito) {
-          try {
-            await sessionMemory.addMessage(
-              conversationId,
-              {
-                role: "assistant",
-                question,
-                answer: finalAnswer,
-                sources: sources.length > 0 ? sources : undefined,
-                searchQuery: searchQuery || undefined,
-              },
-              { userId },
-            );
-          } catch (error) {
-            console.warn("[AGENT] Failed to persist message:", error);
-          }
-        }
-
-        // ── Title generation (first message only, non-incognito) ─────
-        if (
-          isIncognito === false &&
-          isFirstMessage &&
-          conversationId &&
-          userId
-        ) {
-          try {
-            const title = await generateTitle(question, finalAnswer);
-            controller.enqueue(
-              encoder.encode(formatSSE({ type: "title", content: title })),
-            );
-
-            // Update conversation title in DB
-            if (sessionMemory) {
-              try {
-                const { db } = await import("@/db");
-                const { conversations: convTable } = await import(
-                  "@/db/schema/conversations"
-                );
-                const { eq } = await import("drizzle-orm");
-                await db
-                  .update(convTable)
-                  .set({ title, updatedAt: new Date() })
-                  .where(eq(convTable.id, conversationId));
-              } catch (error) {
-                console.warn(
-                  "[AGENT] Failed to update conversation title:",
-                  error,
-                );
-              }
-            }
-          } catch (error) {
-            console.warn("[AGENT] Title generation failed:", error);
-          }
-        }
-
-        // ── Finish signal ────────────────────────────────────────────
-        controller.enqueue(encoder.encode(formatFinish()));
+        // Persist and title in parallel: neither blocks the other, and failures stay quiet.
+        await Promise.all([
+          sessionMemory && conversationId
+            ? sessionMemory
+                .addMessage(
+                  conversationId,
+                  {
+                    role: "assistant",
+                    question,
+                    answer: answer.text,
+                    sources: answer.sources.length ? answer.sources : undefined,
+                    searchQuery: answer.searchQuery ?? undefined,
+                    report: report ?? undefined,
+                  },
+                  { userId },
+                )
+                .catch((error) =>
+                  console.warn("[AGENT] Failed to persist message:", error),
+                )
+            : null,
+          !isIncognito && opts.isFirstMessage && conversationId && userId
+            ? nameConversation(conversationId, question, answer.text, send)
+            : null,
+        ]);
       } catch (error) {
-        console.error("[AGENT] Stream error:", error);
-        controller.enqueue(
-          encoder.encode(
-            formatSSE({
-              type: "error",
-              content: error instanceof Error ? error.message : String(error),
-            }),
-          ),
-        );
-        controller.enqueue(encoder.encode(formatFinish()));
+        if (opts.signal?.aborted) {
+          // The reader is gone; nothing to tell it.
+          open = false;
+        } else {
+          console.error("[AGENT] Stream error:", error);
+          send({
+            type: "error",
+            content: error instanceof Error ? error.message : String(error),
+          });
+        }
       } finally {
+        if (open) controller.enqueue(encoder.encode(formatFinish()));
+        open = false;
         controller.close();
       }
     },
   });
-
-  return stream;
 }
 
-// ── Title generation ─────────────────────────────────────────────────
+// ── Title ────────────────────────────────────────────────────────────
+
+async function nameConversation(
+  conversationId: string,
+  question: string,
+  answer: string,
+  send: Send,
+) {
+  const title = await generateTitle(question, answer);
+  send({ type: "title", content: title });
+  try {
+    const { db } = await import("@/db");
+    const { conversations } = await import("@/db/schema/conversations");
+    const { eq } = await import("drizzle-orm");
+    await db
+      .update(conversations)
+      .set({ title, updatedAt: new Date() })
+      .where(eq(conversations.id, conversationId));
+  } catch (error) {
+    console.warn("[AGENT] Failed to update conversation title:", error);
+  }
+}
 
 async function generateTitle(
   question: string,
   answer: string,
 ): Promise<string> {
+  const fallback = () => {
+    const q = question.trim();
+    return q.length > 50 ? `${q.slice(0, 47)}…` : q;
+  };
   try {
     const { text } = await generateText({
       model: getModel(),
+      providerOptions: {
+        openrouter: { reasoning: { effort: "none", exclude: true } },
+      },
       prompt: [
-        "Generate a short title (max 50 characters) for this conversation.",
+        "Write a short title (max 50 characters) for this conversation, in the language of the question, sentence case.",
         "",
         `Question: ${question}`,
         `Answer summary: ${answer.slice(0, 200)}`,
         "",
         "Return ONLY the title, nothing else.",
       ].join("\n"),
-      maxOutputTokens: 100,
+      maxOutputTokens: 60,
       temperature: 0.3,
     });
-
-    const title = text.trim().replace(/^["']|["']$/g, "");
+    const title = text.trim().replace(/^["'#\s]+|["']$/g, "");
+    if (!title) return fallback();
     return title.length > 50 ? `${title.slice(0, 47)}…` : title;
   } catch (error) {
     console.warn("[AGENT] generateTitle failed:", error);
-    const q = question.trim();
-    return q.length > 50 ? `${q.slice(0, 47)}…` : q;
+    return fallback();
   }
 }

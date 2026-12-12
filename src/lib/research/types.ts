@@ -90,4 +90,10 @@ export interface SearchInput {
   limit?: number;
   offset?: number;
   withFacets?: boolean;
+  /**
+   * Leave out abstracts entirely (returned as null). Without it, only the returned page
+   * carries abstracts: they are most of the payload (~350 KB for 100 candidates), and the
+   * DB link, not the query, is the slow part.
+   */
+  withoutAbstracts?: boolean;
 }

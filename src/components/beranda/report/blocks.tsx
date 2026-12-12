@@ -1,0 +1,640 @@
+"use client";
+
+/**
+ * Report blocks (DESIGN.md "Laporan jawaban", "Kartu chart"). Every number comes from the
+ * report (SQL over the screened paper set); nothing here is computed from the prose.
+ * Charts are plain HTML/CSS on the viz-* tokens: small, theme-aware, no chart library.
+ */
+import Link from "next/link";
+import { memo, type ReactNode, useId, useState } from "react";
+import { ArrowRightIcon, ChartBarIcon, TableIcon } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { formatMetric } from "@/lib/research/report/build";
+import type { Report, ReportPaper } from "@/lib/research/report/schema";
+import { cn } from "@/lib/utils";
+import { citeLabel } from "./citations";
+
+const ID = "id-ID";
+const fmt = (n: number) => n.toLocaleString(ID);
+
+// ── Shared ───────────────────────────────────────────────────────────
+
+/** Chart card with the "Tabel" toggle: every chart has a table view (DESIGN.md 2.1). */
+function ChartCard({
+  title,
+  description,
+  chart,
+  table,
+  className,
+}: {
+  title: string;
+  description: ReactNode;
+  chart: ReactNode;
+  table: ReactNode;
+  className?: string;
+}) {
+  const [asTable, setAsTable] = useState(false);
+  return (
+    <Card className={cn("min-w-0", className)}>
+      <CardHeader>
+        <CardTitle className="text-row">{title}</CardTitle>
+        <CardDescription>{description}</CardDescription>
+        <CardAction>
+          <Button
+            variant="ghost"
+            size="xs"
+            aria-pressed={asTable}
+            onClick={() => setAsTable((v) => !v)}
+          >
+            {asTable ? <ChartBarIcon /> : <TableIcon />}
+            {asTable ? "Chart" : "Tabel"}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      {asTable ? table : chart}
+    </Card>
+  );
+}
+
+function DataTable({
+  head,
+  rows,
+}: {
+  head: string[];
+  rows: Array<Array<ReactNode>>;
+}) {
+  return (
+    <table className="w-full text-meta tabular-nums">
+      <thead>
+        <tr className="border-b-[0.5px] border-line text-left">
+          {head.map((h) => (
+            <th key={h} className="py-2 pr-3 font-medium text-ink-12">
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: static rows of one report
+          <tr key={i} className="border-b-[0.5px] border-line last:border-0">
+            {r.map((c, j) => (
+              <td
+                key={head[j]}
+                className={cn("py-2 pr-3", j ? "text-ink-11" : "text-ink-12")}
+              >
+                {c}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// ── Key figures ──────────────────────────────────────────────────────
+
+export const KeyFigures = memo(function KeyFigures({
+  figures,
+}: {
+  figures: Report["figures"];
+}) {
+  if (!figures.length) return null;
+  return (
+    <Card className="grid grid-cols-2 gap-0 p-0 md:grid-cols-4">
+      {figures.map((f, i) => (
+        <div
+          key={f.label}
+          className={cn(
+            "flex min-w-0 flex-col gap-0.5 px-5 py-4",
+            i % 2 === 1 && "border-l-[0.5px] border-line",
+            i >= 2 && "border-t-[0.5px] border-line md:border-t-0",
+            i >= 1 && "md:border-l-[0.5px]",
+          )}
+        >
+          <span className="text-page font-medium text-ink-12 tabular-nums">
+            {f.value}
+          </span>
+          <span
+            className="truncate text-meta font-medium text-ink-11"
+            title={f.label}
+          >
+            {f.label}
+          </span>
+          <span className="text-tag text-ink-10">{f.note}</span>
+        </div>
+      ))}
+    </Card>
+  );
+});
+
+// ── Methods: horizontal bars ─────────────────────────────────────────
+
+export const MethodBars = memo(function MethodBars({
+  methods,
+}: {
+  methods: NonNullable<Report["methods"]>;
+}) {
+  const max = Math.max(...methods.items.map((m) => m.count));
+  return (
+    <ChartCard
+      title="Metode yang dipakai"
+      description="Jumlah paper; satu paper bisa lebih dari satu metode"
+      chart={
+        <ul className="flex flex-col gap-2.5">
+          {methods.items.map((m) => (
+            <li key={m.label} className="flex items-center gap-3">
+              <span
+                className="w-31 shrink-0 truncate text-meta text-ink-11"
+                title={m.label}
+              >
+                {m.label}
+              </span>
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span
+                  className="h-3.5 rounded-r-sm bg-viz-1"
+                  style={{ width: `${(m.count / max) * 85}%` }}
+                />
+                <span className="text-meta font-medium text-ink-12 tabular-nums">
+                  {m.count}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      }
+      table={
+        <DataTable
+          head={["Metode", "Paper"]}
+          rows={methods.items.map((m) => [m.label, m.count])}
+        />
+      }
+    />
+  );
+});
+
+// ── Trend: stacked columns ───────────────────────────────────────────
+
+function Legend({
+  items,
+}: {
+  items: Array<{ label: string; className: string }>;
+}) {
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {items.map((it) => (
+        <span
+          key={it.label}
+          className="flex items-center gap-1.5 text-tag text-ink-11"
+        >
+          <span className={cn("size-2.5 rounded-[3px]", it.className)} />
+          {it.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export const TrendColumns = memo(function TrendColumns({
+  trend,
+}: {
+  trend: NonNullable<Report["trend"]>;
+}) {
+  const max = Math.max(1, ...trend.years.map((y) => y.a + y.b));
+  const HEIGHT = 120;
+  return (
+    <ChartCard
+      title="Tren per tahun"
+      description={`Paper per tahun, ${trend.seriesA.toLowerCase()} dibanding yang lain`}
+      chart={
+        <div className="flex flex-col gap-3">
+          <Legend
+            items={[
+              { label: trend.seriesA, className: "bg-viz-1" },
+              { label: trend.seriesB, className: "bg-viz-2" },
+            ]}
+          />
+          <div className="flex items-end gap-2 border-b-[0.5px] border-line">
+            {trend.years.map((y) => {
+              const total = y.a + y.b;
+              return (
+                <div
+                  key={y.year}
+                  className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                  style={{ height: HEIGHT + 20 }}
+                >
+                  <span className="text-tag font-medium text-ink-12 tabular-nums">
+                    {total || ""}
+                  </span>
+                  <div
+                    className="flex w-full max-w-9 flex-col gap-0.5"
+                    style={{ height: (total / max) * HEIGHT }}
+                    role="img"
+                    aria-label={`${y.year}: ${trend.seriesA} ${y.a}, ${trend.seriesB} ${y.b}`}
+                  >
+                    {y.a > 0 && (
+                      <span
+                        className="w-full rounded-t-sm bg-viz-1"
+                        style={{ flexGrow: y.a }}
+                      />
+                    )}
+                    {y.b > 0 && (
+                      <span
+                        className={cn(
+                          "w-full bg-viz-2",
+                          y.a === 0 && "rounded-t-sm",
+                        )}
+                        style={{ flexGrow: y.b }}
+                      />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="flex gap-2">
+            {trend.years.map((y) => (
+              <span
+                key={y.year}
+                className="min-w-0 flex-1 text-center text-tag text-ink-10 tabular-nums"
+              >
+                {y.year}
+              </span>
+            ))}
+          </div>
+        </div>
+      }
+      table={
+        <DataTable
+          head={["Tahun", trend.seriesA, trend.seriesB]}
+          rows={trend.years.map((y) => [y.year, y.a, y.b])}
+        />
+      }
+    />
+  );
+});
+
+// ── Metric: dot plot per method ──────────────────────────────────────
+
+function domain(values: number[]): [number, number] {
+  let lo = Math.floor(Math.min(...values) * 10) / 10;
+  let hi = Math.ceil(Math.max(...values) * 10) / 10;
+  if (hi - lo < 0.2) {
+    lo = Math.max(0, hi - 0.2);
+    hi = Math.min(1, lo + 0.2);
+  }
+  return [lo, Math.min(1, hi)];
+}
+
+export const MetricDotPlot = memo(function MetricDotPlot({
+  metric,
+}: {
+  metric: NonNullable<Report["metric"]>;
+}) {
+  const [lo, hi] = domain(metric.rows.flatMap((r) => r.values));
+  const x = (v: number) => `${((v - lo) / (hi - lo || 1)) * 100}%`;
+  const ticks = [lo, (lo + hi) / 2, hi];
+  const tick = (v: number) =>
+    metric.unit === "percent"
+      ? `${Math.round(v * 100)}%`
+      : v.toLocaleString(ID, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+  return (
+    <ChartCard
+      title={`${metric.label} yang dilaporkan, per metode`}
+      description={`${metric.papers} paper melaporkan ${metric.label.toLowerCase()}. Tiap titik satu paper; garis tegak = median.`}
+      chart={
+        <div className="flex flex-col gap-1">
+          {metric.rows.map((r) => (
+            <div
+              key={r.method}
+              className="flex h-9 items-center gap-3 border-b-[0.5px] border-line"
+            >
+              <span
+                className="w-31 shrink-0 truncate text-meta text-ink-11"
+                title={r.method}
+              >
+                {r.method}
+              </span>
+              <div className="relative h-full min-w-0 flex-1">
+                {r.values.map((v, i) => (
+                  <span
+                    // biome-ignore lint/suspicious/noArrayIndexKey: points of one row never reorder
+                    key={i}
+                    className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-viz-1 ring-2 ring-raised"
+                    style={{ left: x(v) }}
+                  />
+                ))}
+                <span
+                  className="absolute top-1/2 h-5 w-0.5 -translate-1/2 rounded-full bg-ink-12"
+                  style={{ left: x(r.median) }}
+                />
+              </div>
+              <span className="w-14 shrink-0 text-right text-meta font-medium text-ink-12 tabular-nums">
+                {formatMetric(r.median, metric.unit)}
+              </span>
+            </div>
+          ))}
+          <div className="flex gap-3">
+            <span className="w-31 shrink-0" />
+            <div className="relative h-5 min-w-0 flex-1">
+              {ticks.map((t, i) => (
+                <span
+                  key={t}
+                  className={cn(
+                    "absolute top-1 text-tag text-ink-10 tabular-nums",
+                    i === 0
+                      ? ""
+                      : i === 2
+                        ? "-translate-x-full"
+                        : "-translate-x-1/2",
+                  )}
+                  style={{ left: x(t) }}
+                >
+                  {tick(t)}
+                </span>
+              ))}
+            </div>
+            <span className="w-14 shrink-0" />
+          </div>
+        </div>
+      }
+      table={
+        <DataTable
+          head={["Metode", "Paper", "Median", "Rentang"]}
+          rows={metric.rows.map((r) => [
+            r.method,
+            r.values.length,
+            formatMetric(r.median, metric.unit),
+            `${formatMetric(Math.min(...r.values), metric.unit)} – ${formatMetric(Math.max(...r.values), metric.unit)}`,
+          ])}
+        />
+      }
+    />
+  );
+});
+
+// ── Comparison table ─────────────────────────────────────────────────
+
+function QuoteCell({ display, quote }: { display: string; quote: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger className="focus-ring -mx-1 rounded-sm px-1 text-meta font-medium text-ink-12 tabular-nums underline decoration-line decoration-1 underline-offset-4 hover:decoration-ink-10">
+        {display}
+      </PopoverTrigger>
+      <PopoverContent side="top">
+        <p className="text-tag font-medium text-ink-10">Kutipan dari abstrak</p>
+        <p className="border-l-2 border-line pl-3 text-meta text-ink-11">
+          {quote}
+        </p>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export const ComparisonTable = memo(function ComparisonTable({
+  table,
+  papers,
+  relevant,
+}: {
+  table: NonNullable<Report["table"]>;
+  papers: ReportPaper[];
+  relevant: number;
+}) {
+  const byN = new Map(papers.map((p) => [p.n, p]));
+  const head = [
+    "Paper",
+    "Metode",
+    "Data",
+    table.metricLabel ?? "Hasil",
+    "Tahun",
+  ];
+  return (
+    <Card className="gap-3 px-0 pb-4">
+      <CardHeader className="px-5">
+        <CardTitle className="text-row">Tabel perbandingan</CardTitle>
+        <CardDescription>
+          {table.rows.length} dari {fmt(relevant)} paper, diurutkan menurut
+          kecocokan
+        </CardDescription>
+      </CardHeader>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-170 text-meta">
+          <thead>
+            <tr className="h-9 border-y-[0.5px] border-line text-left">
+              {head.map((h, i) => (
+                <th
+                  key={h}
+                  className={cn(
+                    "font-medium text-ink-12",
+                    i === 0 ? "pr-3 pl-5" : "pr-3",
+                    i === head.length - 1 && "pr-5",
+                  )}
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((r) => {
+              const p = byN.get(r.n);
+              if (!p) return null;
+              return (
+                <tr
+                  key={r.n}
+                  className="border-b-[0.5px] border-line align-top"
+                >
+                  <td className="w-[38%] py-2.5 pr-3 pl-5">
+                    <p className="line-clamp-2 text-body font-medium text-ink-12">
+                      {p.title}
+                    </p>
+                    <p className="text-tag text-ink-10">
+                      {citeLabel({ ...p, year: null })} · {p.kind}
+                    </p>
+                  </td>
+                  <td className="py-2.5 pr-3 text-ink-11">
+                    {r.methods.join(", ") || "–"}
+                  </td>
+                  <td className="py-2.5 pr-3 text-ink-11">
+                    <span className="line-clamp-2" title={r.data ?? undefined}>
+                      {r.data ?? "–"}
+                    </span>
+                  </td>
+                  <td className="py-2.5 pr-3">
+                    {r.metric ? (
+                      <QuoteCell {...r.metric} />
+                    ) : (
+                      <span className="text-ink-10">–</span>
+                    )}
+                  </td>
+                  <td className="py-2.5 pr-5 text-ink-11 tabular-nums">
+                    {p.year ?? "–"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="px-5 text-tag text-ink-10">
+        Kolom diisi dari abstrak; klik angka untuk melihat kutipannya.
+      </p>
+    </Card>
+  );
+});
+
+// ── People and research types ────────────────────────────────────────
+
+function initials(name: string) {
+  const words = name
+    .replace(/[,.]/g, " ")
+    .split(/\s+/)
+    .filter((w) => /^[A-Za-z]/.test(w));
+  return ((words[0]?.[0] ?? "") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
+export const SupervisorsCard = memo(function SupervisorsCard({
+  supervisors,
+  relevant,
+}: {
+  supervisors: NonNullable<Report["supervisors"]>;
+  relevant: number;
+}) {
+  const max = Math.max(...supervisors.map((s) => s.count));
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle className="text-row">
+          Dosen yang sering membimbing topik ini
+        </CardTitle>
+        <CardDescription>Dari {fmt(relevant)} paper relevan</CardDescription>
+      </CardHeader>
+      <ul className="flex flex-col gap-3">
+        {supervisors.map((s) => (
+          <li key={s.name} className="flex items-center gap-3">
+            <span className="grid size-7.5 shrink-0 place-content-center rounded-full bg-well text-tag font-medium text-ink-11">
+              {initials(s.name)}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <Link
+                href={`/dosen/${encodeURIComponent(s.name)}`}
+                className="focus-ring truncate rounded-sm text-body font-medium text-ink-12 hover:underline"
+              >
+                {s.name}
+              </Link>
+              <span className="text-tag text-ink-10">
+                {fmt(s.total)} TA dibimbing
+              </span>
+            </span>
+            <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-viz-track">
+              <span
+                className="block h-full rounded-full bg-viz-1"
+                style={{ width: `${(s.count / max) * 100}%` }}
+              />
+            </span>
+            <span className="w-11 shrink-0 text-right text-meta font-medium text-ink-12 tabular-nums">
+              {s.count} TA
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+});
+
+export const ResearchTypesCard = memo(function ResearchTypesCard({
+  types,
+}: {
+  types: NonNullable<Report["researchTypes"]>;
+}) {
+  const max = Math.max(...types.map((t) => t.count));
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle className="text-row">Jenis penelitian</CardTitle>
+        <CardDescription>Jumlah paper</CardDescription>
+      </CardHeader>
+      <ul className="flex flex-col gap-3">
+        {types.map((t) => (
+          <li key={t.label} className="flex flex-col gap-1.5">
+            <span className="flex justify-between gap-3 text-meta">
+              <span className="truncate text-ink-11">{t.label}</span>
+              <span className="font-medium text-ink-12 tabular-nums">
+                {t.count}
+              </span>
+            </span>
+            <span className="h-1.5 overflow-hidden rounded-full bg-viz-track">
+              <span
+                className="block h-full rounded-full bg-viz-1"
+                style={{ width: `${(t.count / max) * 100}%` }}
+              />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+});
+
+// ── Research gaps ────────────────────────────────────────────────────
+
+export const ResearchGaps = memo(function ResearchGaps({
+  gaps,
+  relevant,
+  onExplore,
+}: {
+  gaps: NonNullable<Report["gaps"]>;
+  relevant: number;
+  onExplore: (query: string) => void;
+}) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-0.5">
+        <h2 id={headingId} className="text-card-title font-medium text-ink-12">
+          Celah riset yang bisa kamu ambil
+        </h2>
+        <p className="text-meta text-ink-10">
+          Topik yang jarang muncul di {fmt(relevant)} paper ini, dihitung dari
+          isinya
+        </p>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {gaps.map((g) => (
+          <Card key={g.title} className="gap-2 p-4">
+            <p className="text-tag font-medium text-ink-10">
+              {g.count} dari {fmt(relevant)} paper
+            </p>
+            <p className="text-row font-medium text-ink-12">{g.title}</p>
+            <p className="flex-1 text-meta text-ink-11">{g.description}</p>
+            <Button
+              variant="ghost"
+              size="xs"
+              className="-ml-2 self-start"
+              onClick={() => onExplore(g.query)}
+            >
+              <ArrowRightIcon />
+              Telusuri topik ini
+            </Button>
+          </Card>
+        ))}
+      </div>
+    </section>
+  );
+});

@@ -64,12 +64,19 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [x] Kosong: composer (Mode · Filter · Format + kirim), tugas awal 3×2, contoh pertanyaan; `TopBar` asli di `/` dan `/[id]`.
     - Pilihan composer ada di `src/lib/research/answer-options.ts` dan benar-benar dipakai agent: Mode = anggaran langkah dan jumlah paper per pencarian, Format = instruksi tambahan di system prompt, Filter = `SearchFilters` yang dipaksakan di setiap `search_papers` (pilihan user menang atas filter dari model).
     - Popover filter: jenis karya, tahun, program studi, pembimbing, "Harus menyebut", hanya yang bisa dibuka online. Jumlah paper cocok dihitung langsung lewat `/api/research/filter` (GET = daftar prodi, POST = jumlah).
-    - Disembunyikan dulu (belum ada backend): tombol + (koleksi, @paper, PDF, template), menu Sumber, format "Laporan + chart", tombol Panduan dan lonceng di top bar.
+    - Disembunyikan dulu (belum ada backend): tombol + (koleksi, @paper, PDF, template), menu Sumber, tombol Panduan dan lonceng di top bar.
     - "Cari dosen pembimbing" membuka `/dosen`. Tugas lain mengisi Format/Mode dan awal kalimat.
-    - Belum dicek: jawaban agent per Format/Mode saat sudah masuk (lokal belum login).
-  - [ ] Berisi: laporan jawaban (ringkasan proses, angka kunci, chart, tabel, dosen/dataset, celah riset)
-  - [ ] Panel referensi (chip sitasi dibuka)
-  - [ ] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
+  - [x] Berisi: laporan jawaban (`src/lib/research/report/*`, `src/components/beranda/report/*`)
+    - Jalur laporan (Mendalam, atau Format "Laporan + chart"): rencana (1–3 kueri) → semua pencarian paralel, digabung per peringkat → penyaringan oleh model (≤120 kandidat, ≤60 lolos; gagal = hasil teratas, ditandai) → blok dihitung SQL dari `paper_attributes` + `paper_supervisors` → prosa ditulis dari FACTS + PAPERS, celah riset paralel (jumlahnya dihitung ulang dari data, celah yang sudah umum dibuang). Model tidak pernah menulis angka di chart. Cepat (atau tindak lanjut yang dirutekan "chat") tetap memakai agent tool.
+    - Blok: angka kunci, metode (bar), tren per tahun (kolom bertumpuk), metrik per metode (dot plot), tabel perbandingan (kutipan angka di popover), dosen pembimbing, jenis penelitian (pengganti kartu dataset: `data_source` berupa kalimat bebas), celah riset, tanya lanjutan. Setiap chart punya tombol "Tabel". Format menentukan blok yang tampil (`reportBlocksFor`).
+    - Laporan disimpan di `messages.report` (jsonb, kolom baru, `scripts/add-message-report.ts`) dan divalidasi `parseReport()` saat dibaca. Halaman `/[id]` membaca riwayat di server (tanpa fetch klien), `?q` dihapus dari URL setelah dikirim, percakapan dibuat di awal permintaan.
+    - Diperbaiki sekalian: nomor sitasi jalur Cepat (dulu mulai dari 1 di tiap pencarian), route percakapan tanpa cek pemilik (GET/DELETE/messages), `req.signal` diteruskan ke model dan pencarian, riwayat untuk model diurutkan, Redis yang mati tidak dicoba ulang di setiap panggilan, abstrak hanya diambil untuk halaman hasil (Cepat: token pertama 12,9 → 8,4 dtk; Mendalam: total 41 → ±16 dtk).
+    - Uji tanpa browser: `bun scripts/try-report.ts`, `bun scripts/try-agent.ts cepat|mendalam`; pratinjau visual tanpa login: `/dev/report?q=…` (dev saja).
+    - Model default `anthropic/claude-haiku-5.5`: `google/gemini-2.5-flash` sudah tidak tersedia di OpenRouter (404). `.env` lokal masih menyebut model lama dan perlu diganti.
+    - Belum: Bagikan, Ekspor, Simpan ke koleksi, "Buka di Literatur review" (belum ada backend); pengecekan visual di browser setelah login, dua tema.
+  - [ ] Panel referensi (chip sitasi dibuka; sekarang popover per chip)
+  - [x] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
+  - [ ] Latensi pencarian: tiap `search()` ±2–6 dtk, terikat pada perjalanan bolak-balik ke Supabase, bukan kueri (EXPLAIN: 100 ms). Kandidat: region DB/server yang sama, atau RPC satu fungsi.
 - [ ] 4.2 Literatur review
 - [ ] 4.3 Jelajah katalog
 - [ ] 4.4 Dosen pembimbing

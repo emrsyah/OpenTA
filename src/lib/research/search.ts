@@ -167,6 +167,8 @@ async function hybridRows(
   where: SQL[],
   filters: SearchFilters | undefined,
   embedding: number[] | null,
+  /** 1-based ranks whose abstract is sent; null sends none. The rest only feed total/facets. */
+  abstractRanks: { from: number; to: number } | null,
 ): Promise<Row[]> {
   const filter = where.length ? and(...where) : sql`true`;
   const terms = keywordTerms(query);
@@ -201,11 +203,21 @@ async function hybridRows(
   }
   const rows = await db.execute(sql`
       ${fused}
-      select c.id, c.title, c.author, c.editor, c.publisher, c.subject, c.abstract,
+      , ranked as (
+        select f.*, c.publication_year as year,
+               row_number() over (order by f.score desc, c.publication_year desc nulls last) as rank
+        from fused f join ${catalog} c on c.id = f.id
+      )
+      select c.id, c.title, c.author, c.editor, c.publisher, c.subject,
+             ${
+               abstractRanks
+                 ? sql`case when k.rank between ${abstractRanks.from} and ${abstractRanks.to} then c.abstract end`
+                 : sql`null::text`
+             } as abstract,
              c.access_link, c.publication_year, c.catalog_type::text as catalog_type,
-             f.score, f.in_vec, f.in_fts
-      from fused f join ${catalog} c on c.id = f.id
-      order by f.score desc, c.publication_year desc nulls last`);
+             k.score, k.in_vec, k.in_fts
+      from ranked k join ${catalog} c on c.id = k.id
+      order by k.rank`);
   return rows as unknown as Row[];
 }
 
@@ -299,9 +311,15 @@ export async function search(input: SearchInput): Promise<SearchResult> {
     }
   }
 
-  const cards = (await hybridRows(query, where, input.filters, embedding)).map(
-    toCard,
-  );
+  const cards = (
+    await hybridRows(
+      query,
+      where,
+      input.filters,
+      embedding,
+      input.withoutAbstracts ? null : { from: offset + 1, to: offset + limit },
+    )
+  ).map(toCard);
   return {
     items: cards.slice(offset, offset + limit),
     total: cards.length,
