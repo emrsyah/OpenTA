@@ -44,12 +44,13 @@ const HOVER_CLOSE_MS = 150;
 
 /**
  * Opens on mouse hover (after a short delay, staying open while the pointer is over the
- * card) and on click, tap or keyboard. A click on a hover-opened chip pins it open.
- * Touch never hovers, so phones get the tap behaviour only.
+ * card); a mouse click does nothing. Touch and keyboard cannot hover, so tap and
+ * Enter/Space open it instead (it then stays until dismissed).
  */
 function useHoverPopover() {
   const [state, setState] = useState<"closed" | "hover" | "pinned">("closed");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastPointer = useRef<string | null>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const enter = (e: React.PointerEvent) => {
@@ -78,12 +79,15 @@ function useHoverPopover() {
     trigger: {
       onPointerEnter: enter,
       onPointerLeave: leave,
+      onPointerDown: (e: React.PointerEvent) => {
+        lastPointer.current = e.pointerType;
+      },
       onClick: (e: React.MouseEvent) => {
-        // Radix would toggle it closed; a click on a hover-opened card means "keep it".
-        if (state === "hover") {
-          e.preventDefault();
-          setState("pinned");
-        }
+        // With a mouse, hover is the only way in: a click does nothing. Tap (touch) and
+        // Enter/Space (keyboard, no pointerdown) still toggle it, since they cannot hover.
+        const pointer = lastPointer.current;
+        lastPointer.current = null;
+        if (pointer === "mouse") e.preventDefault();
       },
     },
     content: { onPointerEnter: enter, onPointerLeave: leave },
