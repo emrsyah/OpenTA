@@ -4,7 +4,7 @@
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 /** Fast and cheap, follows structured output and Indonesian prose well (checked 2026-12-12). */
-export const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
+export const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash";
 
 let provider: ReturnType<typeof createOpenRouter> | null = null;
 
