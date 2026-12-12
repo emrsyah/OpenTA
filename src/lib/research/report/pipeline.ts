@@ -214,13 +214,14 @@ const WRITER_SYSTEM = `You write the text of a research report for an Indonesian
 
 Write Markdown in Indonesian:
 1. First line: "# " followed by one sentence stating the main finding (at most 90 characters, no citation).
-2. A summary paragraph of 2 to 4 sentences, with no label or heading before it (the page titles it).
-3. Then 1 to 3 sections, each a "## " short heading and 1 or 2 paragraphs.
+2. A summary paragraph of 2 to 4 sentences, with no label or heading before it (the page titles it). It is the direct answer to the student's question: what the papers show, with the key numbers and citations, as if the student read only this paragraph. Do not describe how the answer was made (no "pertanyaan ini dijawab dengan…", "dari hasil pencarian…", "jawaban di bawah…").
+3. Then 1 to 3 sections, each a "## " short heading and 1 or 2 paragraphs, adding detail and evidence.
 
 Rules:
 - Cite papers as [N] with the numbers from PAPERS. Every claim about a paper needs a citation. Never cite a number that is not in PAPERS.
 - Use numbers only from FACTS or from a paper's "Angka". Never compute new statistics.
-- Charts, a comparison table and a supervisor list are shown next to your text: refer to them in words, do not repeat them as lists or tables.
+- The page also shows charts, a comparison table and a supervisor list, built from the same FACTS. Never mention the page, its charts, tables or layout, and never say what is or is not repeated. Do not restate those as lists or tables; write about the findings.
+- Write about the research, not about yourself, the search or the report.
 - If few papers are relevant, say so plainly and do not stretch the evidence.
 - Plain words, short sentences, no em dashes, no bold.`;
 

@@ -118,6 +118,7 @@ the raw user message.`,
           id: p.id,
           title: p.title,
           authors: p.authors,
+          supervisors: p.supervisors?.length ? p.supervisors : undefined,
           year: p.year,
           abstract:
             p.abstract.length > 500

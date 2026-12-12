@@ -15,6 +15,8 @@ export interface PaperResult {
   year: number;
   keywords: string[];
   relevanceScore: number;
+  /** Supervisors from the catalog's editor field; empty when the catalog has none. */
+  supervisors?: string[];
 }
 
 // ── Source as stored in DB messages.sources ──────────────────────────

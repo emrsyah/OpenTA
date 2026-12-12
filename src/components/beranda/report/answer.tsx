@@ -330,13 +330,14 @@ export function splitAnswer(text: string) {
 }
 
 function plainText(text: string, papers: Map<number, CitedRef>) {
-  return text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (m, nums: string) => {
+  // Same rule as the chips: unknown numbers are dropped, never copied as "[19]".
+  return text.replace(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g, (_, nums: string) => {
     const labels = nums
       .split(",")
       .map((n) => papers.get(Number(n.trim())))
       .filter((p): p is CitedRef => !!p)
       .map(citeLabel);
-    return labels.length ? `(${labels.join("; ")})` : m;
+    return labels.length ? ` (${labels.join("; ")})` : "";
   });
 }
 
@@ -386,12 +387,15 @@ function papersOf(turn: Turn): Map<number, CitedRef> {
 
 export const Answer = memo(function Answer({
   turn,
+  earlier,
   isLast,
   onRetry,
   onAsk,
   onFill,
 }: {
   turn: Turn;
+  /** The previous answer with papers: an answer written from it without searching cites its numbers. */
+  earlier?: Turn;
   isLast: boolean;
   onRetry: (turnId: string) => void;
   onAsk: (question: string, format?: "bab2") => void;
@@ -400,8 +404,12 @@ export const Answer = memo(function Answer({
   const report = turn.report;
   const startedAt = turn.startedAt;
   // Papers only change when the report or sources do, not per token.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the two inputs papersOf reads
-  const papers = useMemo(() => papersOf(turn), [turn.report, turn.sources]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the inputs papersOf reads
+  const papers = useMemo(() => {
+    const own = papersOf(turn);
+    if (own.size || !earlier || turn.status === "streaming") return own;
+    return papersOf(earlier);
+  }, [turn.report, turn.sources, turn.status, earlier]);
   const streaming = turn.status === "streaming";
   const blocks: "all" | "table" | "none" = report
     ? reportBlocksFor(report.run.format)

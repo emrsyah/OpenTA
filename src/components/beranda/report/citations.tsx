@@ -1,6 +1,14 @@
 "use client";
 
-import { Children, cloneElement, isValidElement, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ArrowSquareOutIcon } from "@/components/icons";
 import {
   Popover,
@@ -31,17 +39,76 @@ export function citeLabel(p: CitedRef): string {
   return p.year ? `${name} ${p.year}` : name;
 }
 
+const HOVER_OPEN_MS = 250;
+const HOVER_CLOSE_MS = 150;
+
+/**
+ * Opens on mouse hover (after a short delay, staying open while the pointer is over the
+ * card) and on click, tap or keyboard. A click on a hover-opened chip pins it open.
+ * Touch never hovers, so phones get the tap behaviour only.
+ */
+function useHoverPopover() {
+  const [state, setState] = useState<"closed" | "hover" | "pinned">("closed");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const enter = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    if (state === "closed")
+      timer.current = setTimeout(() => setState("hover"), HOVER_OPEN_MS);
+  };
+  const leave = (e: React.PointerEvent) => {
+    if (e.pointerType !== "mouse") return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () => setState((s) => (s === "hover" ? "closed" : s)),
+      HOVER_CLOSE_MS,
+    );
+  };
+  return {
+    state,
+    root: {
+      open: state !== "closed",
+      onOpenChange: (open: boolean) => {
+        clearTimeout(timer.current);
+        setState(open ? "pinned" : "closed");
+      },
+    },
+    trigger: {
+      onPointerEnter: enter,
+      onPointerLeave: leave,
+      onClick: (e: React.MouseEvent) => {
+        // Radix would toggle it closed; a click on a hover-opened card means "keep it".
+        if (state === "hover") {
+          e.preventDefault();
+          setState("pinned");
+        }
+      },
+    },
+    content: { onPointerEnter: enter, onPointerLeave: leave },
+  };
+}
+
 /** DESIGN.md "Chip sitasi": 20px, radius 4, well, 12/500 ink-11; open = control-selected. */
 export function CitationChip({ paper }: { paper: CitedRef }) {
+  const hover = useHoverPopover();
   return (
-    <Popover>
+    <Popover {...hover.root}>
       <PopoverTrigger
+        {...hover.trigger}
         className="focus-ring relative mx-0.5 inline-flex h-5 translate-y-[-1px] items-center rounded-sm bg-well px-1.5 align-middle text-tag font-medium whitespace-nowrap text-ink-11 transition-[background-color,color] duration-150 ease-snappy after:absolute after:-inset-x-1 after:-inset-y-3 hover:text-ink-12 data-[state=open]:bg-control-selected data-[state=open]:text-ink-12 data-[state=open]:shadow-raised pointer-fine:after:hidden"
         aria-label={`Sumber ${paper.n}: ${paper.title}`}
       >
         {citeLabel(paper)}
       </PopoverTrigger>
-      <PopoverContent className="w-110" side="top">
+      <PopoverContent
+        {...hover.content}
+        className="w-110"
+        side="top"
+        // Hovering must not pull focus out of the text; click and keyboard still move it in.
+        onOpenAutoFocus={(e) => hover.state === "hover" && e.preventDefault()}
+      >
         <p className="text-row font-medium text-ink-12">{paper.title}</p>
         <p className="text-meta text-ink-10">
           {[paper.authors.join(", "), paper.year, paper.kind]
@@ -79,9 +146,10 @@ function citeString(text: string, papers: Map<number, CitedRef>): ReactNode[] {
       .split(",")
       .map((s) => papers.get(Number(s.trim())))
       .filter((p): p is CitedRef => !!p);
-    if (!refs.length) continue; // unknown numbers stay as written; the audit flags them
     // Drop the space before a chip so it sits at the end of the sentence.
-    out.push(text.slice(last, m.index).replace(/\s+$/, " "));
+    out.push(text.slice(last, m.index).replace(/\s+$/, refs.length ? " " : ""));
+    // A number with no paper behind it is dropped, never shown as a raw "[19]"; the
+    // server's citation audit records it.
     for (const p of refs)
       out.push(<CitationChip key={`${m.index}-${p.n}`} paper={p} />);
     last = m.index + m[0].length;
@@ -95,7 +163,6 @@ export function withCitations(
   children: ReactNode,
   papers: Map<number, CitedRef>,
 ): ReactNode {
-  if (!papers.size) return children;
   return Children.map(children, (child) => {
     if (typeof child === "string") return citeString(child, papers);
     if (

@@ -54,8 +54,11 @@ export function ResearchThread({
     initialTitle ?? initialQuery ?? "Percakapan",
   );
   const [text, setText] = useState("");
+  // Parsed once: useState ignores later values, but the map would still run every render.
+  const [initialTurns] = useState(() => storedTurns.map(turnFromStored));
+  // After a reload, keep the mode and format of the last question.
   const [options, setOptions] = useState<AskOptions>(() =>
-    optionsFrom(initialFilters),
+    optionsFrom(initialFilters ?? initialTurns.at(-1)?.filters),
   );
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastQuestionRef = useRef<HTMLDivElement>(null);
@@ -64,7 +67,7 @@ export function ResearchThread({
 
   const { turns, busy, ask, retry, stop } = useResearchThread({
     conversationId,
-    initialTurns: storedTurns.map(turnFromStored),
+    initialTurns,
     onTitle: (t) => {
       setTitle(t);
       document.title = `${t} · OpenTA`;
@@ -140,6 +143,10 @@ export function ResearchThread({
         <div className="mx-auto flex w-full max-w-190 flex-1 flex-col gap-10 px-5 pt-4 pb-10 md:px-0">
           {turns.map((turn, i) => {
             const isLast = i === turns.length - 1;
+            // The answer this one builds on, for citations it carries over without searching.
+            const earlier = turns
+              .slice(0, i)
+              .findLast((t) => t.report || t.sources.length);
             return (
               <article
                 key={turn.id}
@@ -151,6 +158,7 @@ export function ResearchThread({
                 </div>
                 <Answer
                   turn={turn}
+                  earlier={earlier}
                   isLast={isLast}
                   onRetry={retry}
                   onAsk={onAsk}

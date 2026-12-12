@@ -164,9 +164,9 @@ describe("buildReport", () => {
     ]);
   });
 
-  test("the table keeps each paper's best figure with its quote", () => {
+  test("the table keeps each paper's best figure, formatted like the charts, with its quote", () => {
     expect(report.table?.rows[1].metric).toEqual({
-      display: "0.88",
+      display: "88%",
       quote: "Akurasi mencapai 0.88.",
     });
   });

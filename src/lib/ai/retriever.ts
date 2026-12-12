@@ -66,8 +66,8 @@ export async function searchPapers(
         yearTo: scope.yearTo ?? opts?.yearTo,
       },
     });
-    return items.map((c) =>
-      catalogToPaper(
+    return items.map((c) => ({
+      ...catalogToPaper(
         {
           id: c.id,
           title: c.title,
@@ -79,7 +79,8 @@ export async function searchPapers(
         },
         c.score,
       ),
-    );
+      supervisors: c.supervisors,
+    }));
   } catch (error) {
     console.error(
       "[RETRIEVER] hybrid search failed, using legacy path:",
@@ -101,7 +102,12 @@ async function legacySearchPapers(
 
   // Apply filters
   if (opts?.catalogType) {
-    conditions.push(eq(catalog.catalogType, opts.catalogType as any));
+    conditions.push(
+      eq(
+        catalog.catalogType,
+        opts.catalogType as (typeof catalog.catalogType.enumValues)[number],
+      ),
+    );
   }
   if (opts?.yearFrom) {
     conditions.push(gte(catalog.publicationYear, opts.yearFrom));

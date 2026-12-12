@@ -112,6 +112,7 @@ export function HomePage() {
   const [options, setOptions] = useState<AskOptions>(DEFAULT_ASK);
   const [sending, setSending] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const queued = useRef(false);
 
   useEffect(() => {
     if (searchParams.get("error") === "conversation_not_found") {
@@ -137,9 +138,12 @@ export function HomePage() {
     const q = text.trim();
     if (!q) return;
     if (isPending) {
+      // Sent by the effect below once the session check settles; it used to be dropped.
+      queued.current = true;
       toast.loading("Memeriksa akun…", { id: "auth-check" });
       return;
     }
+    queued.current = false;
     toast.dismiss("auth-check");
     if (!session?.user) {
       toast.error("Masuk dulu untuk bertanya", {
@@ -167,6 +171,12 @@ export function HomePage() {
     });
     router.push(`/${nanoid()}?${params.toString()}`);
   };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
+
+  useEffect(() => {
+    if (!isPending && queued.current) submitRef.current();
+  }, [isPending]);
 
   return (
     <>

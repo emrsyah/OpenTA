@@ -218,7 +218,7 @@ export const TrendColumns = memo(function TrendColumns({
   return (
     <ChartCard
       title="Tren per tahun"
-      description={`Paper per tahun, ${trend.seriesA.toLowerCase()} dibanding yang lain`}
+      description={`Paper per tahun, ${trend.seriesA.charAt(0).toLowerCase()}${trend.seriesA.slice(1)} dibanding yang lain`}
       chart={
         <div className="flex flex-col gap-3">
           <Legend

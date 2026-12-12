@@ -8,6 +8,7 @@
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatFilters } from "@/components/chat/chat-filter-types";
+import { isFormat } from "@/lib/research/answer-options";
 import {
   parseReport,
   type Report,
@@ -54,7 +55,13 @@ export function turnFromStored(m: StoredTurn): Turn {
   return {
     id: nanoid(),
     question: m.question,
-    filters: {},
+    // Only report turns record how they were asked; quick answers fall back to defaults.
+    filters: report
+      ? {
+          depth: report.run.depth,
+          format: isFormat(report.run.format) ? report.run.format : undefined,
+        }
+      : {},
     status: "done",
     text: m.answer,
     sources: m.sources ?? [],
@@ -94,7 +101,17 @@ export function useResearchThread({
   const callbacks = useRef({ onTitle, onFirstAnswer });
   callbacks.current = { onTitle, onFirstAnswer };
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // Abort on a real unmount only. Strict Mode (dev) unmounts and remounts at once; aborting
+  // then would cancel the first question, which the thread sends exactly once.
+  const unmountTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  useEffect(() => {
+    clearTimeout(unmountTimer.current);
+    return () => {
+      unmountTimer.current = setTimeout(() => abortRef.current?.abort(), 0);
+    };
+  }, []);
 
   const busy = turns.at(-1)?.status === "streaming";
 

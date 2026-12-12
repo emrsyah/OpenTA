@@ -312,9 +312,10 @@ export function buildReport(input: BuildInput): Report {
         if (fraction === null) continue;
         const prev = bestPerPaper.get(p.id);
         if (!prev || fraction > prev.fraction) {
+          // Formatted like the charts ("86,4%"), not as the abstract wrote it ("86.38%").
           bestPerPaper.set(p.id, {
             fraction,
-            display: f.display,
+            display: formatMetric(fraction, spec.unit),
             quote: f.quote,
           });
         }
