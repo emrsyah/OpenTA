@@ -15,7 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/hooks/use-research-thread";
-import { reportBlocksFor } from "@/lib/research/answer-options";
+import {
+  isDepth,
+  isFormat,
+  reportBlocksFor,
+  usesReportPipeline,
+} from "@/lib/research/answer-options";
 import type {
   LayoutBlock,
   Report,
@@ -109,23 +114,86 @@ function StepList({ steps }: { steps: ResearchStep[] }) {
   );
 }
 
+/**
+ * Typical seconds per report step (measured 12 Dec 2026, DeepSeek v4.1 Flash). They only
+ * shape the bar: each step gets its share, and the bar eases toward the end of that share
+ * while the step runs, so it keeps moving instead of waiting for the step to finish.
+ */
+const STEP_SECONDS: Record<string, number> = {
+  plan: 3,
+  search: 4,
+  screen: 6,
+  build: 2,
+  write: 8,
+};
+const REPORT_SECONDS = Object.values(STEP_SECONDS).reduce((a, b) => a + b, 0);
+/** The quick path has no fixed steps: ease toward 90% over about this long. */
+const QUICK_SECONDS = 15;
+
+/**
+ * Per answer (keyed by its start time): when each step was first seen running, and the
+ * furthest the bar got. Outside React state so the card can remount (it moves in the tree
+ * once blocks arrive) without the bar jumping back.
+ */
+const clocks = new Map<number, { seen: Map<string, number>; max: number }>();
+
+function progressOf(
+  steps: ResearchStep[],
+  startedAt: number,
+  now: number,
+  expectReport: boolean,
+): number {
+  let clock = clocks.get(startedAt);
+  if (!clock) {
+    if (clocks.size > 20) clocks.clear();
+    clock = { seen: new Map(), max: 0 };
+    clocks.set(startedAt, clock);
+  }
+  const ease = (ms: number, seconds: number) =>
+    1 - Math.exp(-ms / (seconds * 1000 * 0.7));
+  let p: number;
+  const report =
+    steps.some((s) => s.id === "plan") || (expectReport && !steps.length);
+  if (report) {
+    p = 0;
+    for (const r of REPORT_STEPS) {
+      const share = STEP_SECONDS[r.id] / REPORT_SECONDS;
+      if (steps.find((s) => s.id === r.id)?.status === "done") {
+        p += share;
+        continue;
+      }
+      // The first step not done is the running one (planning runs from the start).
+      if (!clock.seen.has(r.id))
+        clock.seen.set(r.id, r.id === "plan" ? startedAt : now);
+      const since = clock.seen.get(r.id) ?? now;
+      p += share * 0.92 * ease(now - since, STEP_SECONDS[r.id]);
+      break;
+    }
+  } else {
+    p = 0.9 * ease(now - startedAt, QUICK_SECONDS);
+  }
+  // Never backwards (e.g. a planned report handed back to the quick path).
+  clock.max = Math.max(clock.max, Math.min(p, 0.98));
+  return clock.max;
+}
+
 /** DESIGN.md "Langkah riset": shown while the answer is being prepared. */
 function ProgressCard({
   steps,
   startedAt,
+  expectReport,
 }: {
   steps: ResearchStep[];
   startedAt: number;
+  expectReport: boolean;
 }) {
-  const [now, setNow] = useState(startedAt);
+  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, []);
   const shown = visibleSteps(steps);
-  const done = shown.filter((s) => s.status === "done").length;
-  const isReport =
-    shown.length === REPORT_STEPS.length && steps.some((s) => s.id === "plan");
+  const progress = progressOf(steps, startedAt, now, expectReport);
   return (
     <Card className="gap-3 p-4" aria-live="polite">
       <div className="flex items-baseline justify-between gap-3">
@@ -134,17 +202,18 @@ function ProgressCard({
           {formatDuration(Math.max(1000, now - startedAt))}
         </p>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-viz-track">
+      <div
+        className="h-1 overflow-hidden rounded-full bg-viz-track"
+        role="progressbar"
+        aria-label="Kemajuan jawaban"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+      >
+        {/* Ticks every 250ms; a linear 250ms transition joins them into one motion. */}
         <div
-          className={cn(
-            "h-full rounded-full bg-ink-12 transition-[width] duration-300 ease-snappy",
-            !isReport && "w-1/4 motion-safe:animate-pulse",
-          )}
-          style={
-            isReport
-              ? { width: `${Math.max(6, (done / REPORT_STEPS.length) * 100)}%` }
-              : undefined
-          }
+          className="h-full origin-left rounded-full bg-ink-12 motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-linear"
+          style={{ transform: `scaleX(${Math.max(0.03, progress)})` }}
         />
       </div>
       {shown.length > 0 && <StepList steps={steps} />}
@@ -433,6 +502,10 @@ export const Answer = memo(function Answer({
     [turn.report, turn.sources, turn.status, earlier],
   );
   const streaming = turn.status === "streaming";
+  const expectReport = usesReportPipeline(
+    isDepth(turn.filters.depth) ? turn.filters.depth : "cepat",
+    isFormat(turn.filters.format) ? turn.filters.format : "otomatis",
+  );
   const composed = report?.layout ?? null;
   const blocks: "all" | "table" | "none" =
     report && !composed ? reportBlocksFor(report.run.format) : "none";
@@ -452,14 +525,24 @@ export const Answer = memo(function Answer({
   }
 
   if (streaming && !turn.text && !report) {
-    return <ProgressCard steps={turn.steps} startedAt={startedAt} />;
+    return (
+      <ProgressCard
+        steps={turn.steps}
+        startedAt={startedAt}
+        expectReport={expectReport}
+      />
+    );
   }
 
   if (composed && report) {
     return (
       <div className="flex flex-col gap-6">
         {streaming ? (
-          <ProgressCard steps={turn.steps} startedAt={startedAt} />
+          <ProgressCard
+            steps={turn.steps}
+            startedAt={startedAt}
+            expectReport={expectReport}
+          />
         ) : (
           <RunSummary turn={turn} />
         )}
@@ -491,7 +574,11 @@ export const Answer = memo(function Answer({
   return (
     <div className="flex flex-col gap-6">
       {streaming ? (
-        <ProgressCard steps={turn.steps} startedAt={startedAt} />
+        <ProgressCard
+          steps={turn.steps}
+          startedAt={startedAt}
+          expectReport={expectReport}
+        />
       ) : (
         <RunSummary turn={turn} />
       )}
