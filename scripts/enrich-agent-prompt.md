@@ -50,6 +50,8 @@ Rules:
 - Include every input thesis. Write each output file as soon as that input is done, before
   reading the next input.
 
+Do every file yourself: do not start sub-agents or delegate any part of the work.
+
 Do not write or run checker scripts: the importer already validates every record against
 the schema and checks each quote against the abstract, and drops what fails. Copy quotes
 carefully instead. Do not edit an output file after you have reported it.
