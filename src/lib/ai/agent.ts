@@ -14,11 +14,15 @@
 
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
+import {
+  DEPTH_BUDGET,
+  FORMAT_INSTRUCTION,
+} from "@/lib/research/answer-options";
 import { auditCitations } from "./citation-audit";
 import { SYSTEM_PROMPT } from "./prompts/system";
 import { getSessionMemory } from "./session-memory";
 import { formatFinish, formatKeepalive, formatSSE } from "./stream";
-import { researchTools } from "./tools";
+import { createResearchTools } from "./tools";
 import type { CitedPaper, StreamChatOptions } from "./types";
 
 // ── OpenRouter provider ──────────────────────────────────────────────
@@ -118,7 +122,12 @@ export async function streamAgentResponse(
     author,
     isIncognito = false,
     isFirstMessage = false,
+    scope,
+    depth = "mendalam",
+    format = "otomatis",
   } = opts;
+  const budget = DEPTH_BUDGET[depth];
+  const formatInstruction = FORMAT_INSTRUCTION[format];
 
   const startTime = Date.now();
   const sessionMemory = isIncognito ? null : getSessionMemory();
@@ -165,10 +174,21 @@ export async function streamAgentResponse(
   // ── Create the stream ──────────────────────────────────────────────
   const result = streamText({
     model: getModel(),
-    system: SYSTEM_PROMPT,
+    system: [
+      SYSTEM_PROMPT,
+      depth === "cepat"
+        ? "Depth: quick. Run one search (two at most) and answer from those papers."
+        : null,
+      scope && Object.keys(scope).length
+        ? "The user set search filters; they are applied automatically to every search_papers call."
+        : null,
+      formatInstruction,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
     messages: modelMessages,
-    tools: researchTools,
-    stopWhen: stepCountIs(10),
+    tools: createResearchTools(scope, budget.perSearch),
+    stopWhen: stepCountIs(budget.steps),
     onStepFinish: async ({ toolResults }) => {
       // This callback fires after each tool execution step
       // We don't use it for SSE events since we process the stream directly

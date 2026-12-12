@@ -51,14 +51,19 @@ export async function searchPapers(
   opts?: SearchOptions,
 ): Promise<PaperResult[]> {
   const limit = Math.max(1, Math.min(opts?.limit || 5, 10));
+  const scope = opts?.scope ?? {};
   try {
     const { items } = await hybridSearch({
       query,
       limit,
       filters: {
-        kinds: opts?.catalogType ? [kindOf(opts.catalogType)] : undefined,
-        yearFrom: opts?.yearFrom,
-        yearTo: opts?.yearTo,
+        ...scope,
+        // The user's filter wins; the model's own narrowing applies only where the user set none.
+        kinds:
+          scope.kinds ??
+          (opts?.catalogType ? [kindOf(opts.catalogType)] : undefined),
+        yearFrom: scope.yearFrom ?? opts?.yearFrom,
+        yearTo: scope.yearTo ?? opts?.yearTo,
       },
     });
     return items.map((c) =>
@@ -80,6 +85,8 @@ export async function searchPapers(
       "[RETRIEVER] hybrid search failed, using legacy path:",
       error,
     );
+    // The legacy path cannot apply the composer's filters: fail rather than answer out of scope.
+    if (Object.keys(scope).length) throw error;
   }
   return legacySearchPapers(query, limit, opts);
 }

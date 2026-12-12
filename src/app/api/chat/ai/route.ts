@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
 import { auth } from "@/lib/auth";
+import { cleanFilters, isDepth, isFormat } from "@/lib/research/answer-options";
 
 // Allow long-running research agent streams.
 export const maxDuration = 300;
@@ -81,6 +82,9 @@ export async function POST(req: NextRequest) {
       yearTo: filters?.yearTo,
       author: filters?.author,
       isFirstMessage: effectiveIsFirstMessage,
+      scope: filters?.scope ? cleanFilters(filters.scope) : undefined,
+      depth: isDepth(filters?.depth) ? filters.depth : undefined,
+      format: isFormat(filters?.format) ? filters.format : undefined,
     });
 
     return new Response(stream, {

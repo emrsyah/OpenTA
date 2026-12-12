@@ -2,6 +2,8 @@
  * Shared types for the AI agent layer.
  * These types mirror the SSE event contract consumed by use-streaming-chat.ts.
  */
+import type { AnswerDepth, AnswerFormat } from "@/lib/research/answer-options";
+import type { SearchFilters } from "@/lib/research/types";
 
 // ── Paper result from the retriever ──────────────────────────────────
 
@@ -33,6 +35,8 @@ export interface SearchOptions {
   catalogType?: string;
   yearFrom?: number;
   yearTo?: number;
+  /** Filters the user set; merged in on every call (they win over the model's). */
+  scope?: SearchFilters;
 }
 
 // ── Conversation history turn (from DB or Redis) ─────────────────────
@@ -61,6 +65,10 @@ export interface StreamChatOptions {
   author?: string;
   isIncognito?: boolean;
   isFirstMessage?: boolean;
+  /** Beranda composer: filters enforced on every search, not left to the model. */
+  scope?: SearchFilters;
+  depth?: AnswerDepth;
+  format?: AnswerFormat;
 }
 
 // ── Chat filters (from frontend) ─────────────────────────────────────
@@ -71,4 +79,8 @@ export interface ChatFilters {
   yearTo?: number;
   author?: string;
   hasElectronicAccess?: boolean;
+  /** Beranda composer (answer-options.ts). */
+  scope?: SearchFilters;
+  depth?: AnswerDepth;
+  format?: AnswerFormat;
 }

@@ -12,27 +12,21 @@ import {
   ChatProvider,
   type SourceType,
 } from "@/components/chat";
-import { LegacyTopBar } from "@/components/shell/legacy-top-bar";
+import { TopBar } from "@/components/shell/top-bar";
 import { getConversationById } from "@/lib/db/conversations";
 
 export async function generateMetadata({
-  params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
   searchParams: Promise<{ q?: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
   const { q } = await searchParams;
 
-  const title = q || `Chat ${id}`;
+  const title = q || "Percakapan";
 
   return {
-    title: {
-      absolute: `${title} - OpenTa`,
-    },
-    description:
-      "AI-powered research assistant for Telkom University alumni papers",
+    title: { absolute: `${title} · OpenTA` },
+    description: "Jawaban bersitasi dari katalog TA Telkom University",
   };
 }
 
@@ -79,9 +73,17 @@ export default async function ChatPage({
     : ["all"];
   const chatApi = mode === "ai" ? "/api/chat/ai" : "/api/chat";
 
+  const title = conversation?.title || q;
+
   return (
     <>
-      <LegacyTopBar />
+      <TopBar className="relative">
+        {title && (
+          <h1 className="truncate text-body font-medium text-ink-12">
+            {title}
+          </h1>
+        )}
+      </TopBar>
       <div className="min-h-0 flex-1 px-4">
         <ChatProvider
           api={chatApi}

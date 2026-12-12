@@ -65,6 +65,7 @@ import {
   ImageIcon as PImageIcon,
   InfoIcon as PInfoIcon,
   KeyIcon as PKeyIcon,
+  LayoutIcon as PLayoutIcon,
   LightbulbIcon as PLightbulbIcon,
   LightningIcon as PLightningIcon,
   ListChecksIcon as PListChecksIcon,
@@ -76,6 +77,7 @@ import {
   NotePencilIcon as PNotePencilIcon,
   PaperclipIcon as PPaperclipIcon,
   PencilSimpleIcon as PPencilSimpleIcon,
+  PencilSimpleLineIcon as PPencilSimpleLineIcon,
   PlugsConnectedIcon as PPlugsConnectedIcon,
   PlusIcon as PPlusIcon,
   QuotesIcon as PQuotesIcon,
@@ -197,6 +199,7 @@ export const HashIcon = bold(PHashIcon, "HashIcon");
 export const HouseIcon = bold(PHouseIcon, "HouseIcon");
 export const ImageIcon = bold(PImageIcon, "ImageIcon");
 export const InfoIcon = bold(PInfoIcon, "InfoIcon");
+export const LayoutIcon = bold(PLayoutIcon, "LayoutIcon");
 export const LightbulbIcon = bold(PLightbulbIcon, "LightbulbIcon");
 export const LightningIcon = bold(PLightningIcon, "LightningIcon");
 export const ListChecksIcon = bold(PListChecksIcon, "ListChecksIcon");
@@ -210,6 +213,10 @@ export const MusicNoteIcon = bold(PMusicNoteIcon, "MusicNoteIcon");
 export const NotePencilIcon = bold(PNotePencilIcon, "NotePencilIcon");
 export const PaperclipIcon = bold(PPaperclipIcon, "PaperclipIcon");
 export const PencilSimpleIcon = bold(PPencilSimpleIcon, "PencilSimpleIcon");
+export const PencilSimpleLineIcon = bold(
+  PPencilSimpleLineIcon,
+  "PencilSimpleLineIcon",
+);
 export const PlugsConnectedIcon = bold(
   PPlugsConnectedIcon,
   "PlugsConnectedIcon",

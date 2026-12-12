@@ -61,6 +61,15 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 ## 4. Fitur (UI + backend), berurutan
 
 - [ ] 4.1 Beranda
+  - [x] Kosong: composer (Mode · Filter · Format + kirim), tugas awal 3×2, contoh pertanyaan; `TopBar` asli di `/` dan `/[id]`.
+    - Pilihan composer ada di `src/lib/research/answer-options.ts` dan benar-benar dipakai agent: Mode = anggaran langkah dan jumlah paper per pencarian, Format = instruksi tambahan di system prompt, Filter = `SearchFilters` yang dipaksakan di setiap `search_papers` (pilihan user menang atas filter dari model).
+    - Popover filter: jenis karya, tahun, program studi, pembimbing, "Harus menyebut", hanya yang bisa dibuka online. Jumlah paper cocok dihitung langsung lewat `/api/research/filter` (GET = daftar prodi, POST = jumlah).
+    - Disembunyikan dulu (belum ada backend): tombol + (koleksi, @paper, PDF, template), menu Sumber, format "Laporan + chart", tombol Panduan dan lonceng di top bar.
+    - "Cari dosen pembimbing" membuka `/dosen`. Tugas lain mengisi Format/Mode dan awal kalimat.
+    - Belum dicek: jawaban agent per Format/Mode saat sudah masuk (lokal belum login).
+  - [ ] Berisi: laporan jawaban (ringkasan proses, angka kunci, chart, tabel, dosen/dataset, celah riset)
+  - [ ] Panel referensi (chip sitasi dibuka)
+  - [ ] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
 - [ ] 4.2 Literatur review
 - [ ] 4.3 Jelajah katalog
 - [ ] 4.4 Dosen pembimbing
