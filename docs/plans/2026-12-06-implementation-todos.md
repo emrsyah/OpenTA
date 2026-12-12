@@ -81,7 +81,8 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [x] Jawaban tersusun dinamis (`report/compose.ts`): AI memilih blok per pertanyaan dari katalog (teks, angka kunci, metode, tren, metrik, tabel dengan kolom pilihan, kartu paper, kutipan, pembimbing, jenis penelitian, celah). Satu `streamText` + `Output.object` yang dialirkan; tiap blok diselesaikan di server dari `analyse()` sehingga angka grafik/tabel tidak pernah ditulis AI. Teks hanya boleh memakai angka yang ada di data: jika tidak, ditulis ulang sekali, lalu kalimatnya dipotong. Disimpan sebagai `report.layout` + `headline`; laporan lama tetap memakai tata letak tetap. BAB 2 dan Sitasi tetap memakai penulis biasa.
     - Diukur: blok pertama ±1 dtk setelah mulai menyusun, seluruh tata letak 4–5 dtk (DeepSeek v4.1 Flash)
     - Celah riset diberi batas 25 dtk (pernah macet 5 menit dan menahan jawaban)
-    - [ ] Pertanyaan lanjutan yang sama persis dengan sebelumnya masih dirutekan ke jalur cepat (teks biasa); jalur cepat belum memakai blok
+    - [x] Cepat juga memakai blok: semua pertanyaan lewat pipeline yang sama (Cepat: 2 kueri, saring 60, maks. 30 paper, maks. 5 blok; Mendalam: maks. 9 blok). Agen alat hanya untuk giliran yang oleh perencana dianggap obrolan (sapaan, menulis ulang jawaban), tetap teks biasa. Diukur: Cepat ±20–25 dtk, sebagian besar pencarian katalog.
+    - [ ] Pertanyaan lanjutan yang sama persis dengan sebelumnya bisa dianggap obrolan oleh perencana (teks biasa)
   - [x] Perbaikan: `get_paper_details` di jalur cepat selalu gagal (`id = ANY(list)`); sekarang `inArray`
   - [x] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
   - [ ] Latensi pencarian: tiap `search()` ±2–6 dtk, terikat pada perjalanan bolak-balik ke Supabase, bukan kueri (EXPLAIN: 100 ms). Kandidat: region DB/server yang sama, atau RPC satu fungsi.

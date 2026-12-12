@@ -1,12 +1,14 @@
 /**
- * The research report pipeline (Mendalam, or Format "Laporan + chart"). Fixed steps, not
- * agent-decided, so the numbers on the page always describe one known paper set:
+ * The research pipeline behind every answer (Cepat and Mendalam differ only in LIMITS and
+ * how compact the composed page is). Fixed steps, not agent-decided, so the numbers on the
+ * page always describe one known paper set:
  *
  *   1. plan      model → 1–4 English search queries (or "chat": hand back to the tool agent)
  *   2. search    all queries in parallel, fused by rank           (catalog, no model)
  *   3. screen    model keeps the candidates that are on topic
  *   4. build     attributes + supervisors → report blocks          (SQL + pure code)
- *   5. write     model streams the prose from FACTS and PAPERS; gaps are proposed in
+ *   5. compose   model streams a layout of blocks (compose.ts), each resolved from the
+ *                data; BAB 2 and Sitasi use the plain writer. Gaps are proposed in
  *                parallel and their counts recomputed from the data
  */
 import { generateText, Output, streamText } from "ai";
@@ -351,6 +353,9 @@ async function write(
 
 // ── 5c. Composer ─────────────────────────────────────────────────────
 
+/** Most blocks on one composed page. */
+const MAX_BLOCKS: Record<AnswerDepth, number> = { cepat: 5, mendalam: 9 };
+
 /** Formats that are one long piece of writing keep the plain writer. */
 const COMPOSED: Record<AnswerFormat, boolean> = {
   otomatis: true,
@@ -384,7 +389,7 @@ async function compose(
     temperature: 0.3,
     providerOptions: STRUCTURED_CALL.providerOptions,
     output: Output.object({ schema: composeSchema }),
-    system: composeSystem(input.format),
+    system: composeSystem(input.format, input.depth),
     messages: [
       ...input.history
         .slice(-4)
@@ -454,6 +459,7 @@ async function compose(
         markdown,
       };
       const at = place(i, block);
+      if (at < 0) return;
       const bad = unknownNumbers(markdown, check);
       if (bad.length) {
         console.warn("[compose] unknown numbers", bad);
@@ -477,6 +483,8 @@ async function compose(
   const place = (i: number, block: LayoutBlock) => {
     const at = slot.get(i);
     if (at === undefined) {
+      // The prompt asks for a compact page; the cap makes sure of it.
+      if (layout.length >= MAX_BLOCKS[input.depth]) return -1;
       slot.set(i, layout.length);
       layout.push(block);
       publish();

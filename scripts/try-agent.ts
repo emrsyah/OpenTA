@@ -42,7 +42,9 @@ while (true) {
     )
       firstToken = Date.now() - t0;
     if (e.type === "research_step")
-      console.log(`step ${e.step.id} ${e.step.status} ${e.step.detail ?? ""}`);
+      console.log(
+        `${((Date.now() - t0) / 1000).toFixed(1)}s step ${e.step.id} ${e.step.status} ${e.step.detail ?? ""}`,
+      );
     if (e.type === "error") console.log("ERROR", e.content);
     if (e.type === "done") done = e;
   }

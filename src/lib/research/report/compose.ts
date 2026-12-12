@@ -9,7 +9,7 @@
  * sooner than after several tool round trips.
  */
 import { z } from "zod";
-import type { AnswerFormat } from "../answer-options";
+import type { AnswerDepth, AnswerFormat } from "../answer-options";
 import {
   type Analysis,
   formatMetric,
@@ -103,10 +103,11 @@ How to choose:
 - Different questions need different pages. Pick only the blocks that answer this question; a block is not used because it exists. A narrow question may need just one or two text blocks; a broad overview may need six or seven blocks.
 - Order blocks as the student reads: the direct answer first, then the evidence, then what to do next.
 - Never use the same data block type twice. Use a data block only when DATA has what it needs (e.g. no metric block without METRICS rows).
-- After a data block, add a text block only when it says something the block cannot: why, what it means for the student's thesis, a caveat.
+- After a data block, add a text block only when it says something the block cannot: why, what it means for the student's thesis, a caveat. Never a text block that only introduces the next block ("berikut paper yang bisa kamu baca").
+- The headline states the finding, not the question's topic.
 
 Writing text blocks (Indonesian, "kamu", plain words, short sentences):
-- Cite papers as [N] with numbers from PAPERS. Every claim about a paper needs a citation.
+- Cite papers as [N] with numbers from PAPERS. Every claim about a paper needs a citation. Cite at most 3 papers for one claim: the clearest examples. A count ("15 paper") already comes from DATA and needs no list of all of them.
 - Use numbers only from DATA or a paper's "Angka". Never compute new statistics. Write small counts in words only if you counted them from citations you give.
 - Write about the research, not about yourself, the search, the page or its blocks.
 - If few papers are relevant, say so plainly and do not stretch the evidence.
@@ -122,8 +123,19 @@ const FORMAT_HINT: Partial<Record<AnswerFormat, string>> = {
     "The student asked for a full report: include every data block that has meaning for the question.",
 };
 
-export function composeSystem(format: AnswerFormat): string {
-  return [COMPOSE_RULES, CATALOG, FORMAT_HINT[format]]
+const QUICK_HINT =
+  "Quick mode: the student wants the answer fast. A compact page of 1 to 4 blocks: the direct answer first, then only the one or two blocks that show it best.";
+
+export function composeSystem(
+  format: AnswerFormat,
+  depth: AnswerDepth,
+): string {
+  return [
+    COMPOSE_RULES,
+    CATALOG,
+    depth === "cepat" ? QUICK_HINT : null,
+    FORMAT_HINT[format],
+  ]
     .filter(Boolean)
     .join("\n\n");
 }

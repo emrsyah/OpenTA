@@ -15,7 +15,6 @@ import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
 import {
   DEPTH_BUDGET,
   FORMAT_INSTRUCTION,
-  usesReportPipeline,
 } from "@/lib/research/answer-options";
 import { runReportPipeline } from "@/lib/research/report/pipeline";
 import type { Report } from "@/lib/research/report/schema";
@@ -72,7 +71,7 @@ async function answerWithReport(
   opts: StreamChatOptions,
   send: Send,
 ): Promise<Answer | null> {
-  const depth = opts.depth ?? "mendalam";
+  const depth = opts.depth ?? "cepat";
   const format = opts.format ?? "otomatis";
   const history = opts.messages.slice(0, -1).filter((m) => m.content);
   const result = await runReportPipeline({
@@ -337,10 +336,11 @@ export async function streamAgentResponse(
       });
 
       try {
+        // Every question goes through the report pipeline (Cepat with smaller limits); the
+        // tool agent answers only what its planner calls chat: greetings, rephrasing.
         const answer =
-          (usesReportPipeline(opts.depth ?? "cepat", opts.format ?? "otomatis")
-            ? await answerWithReport(opts, send)
-            : null) ?? (await answerWithTools(opts, send));
+          (await answerWithReport(opts, send)) ??
+          (await answerWithTools(opts, send));
 
         if (answer.sources.length) {
           const audit = auditCitations(answer.text, answer.sources);

@@ -15,12 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/hooks/use-research-thread";
-import {
-  isDepth,
-  isFormat,
-  reportBlocksFor,
-  usesReportPipeline,
-} from "@/lib/research/answer-options";
+import { reportBlocksFor } from "@/lib/research/answer-options";
 import type {
   LayoutBlock,
   Report,
@@ -141,7 +136,6 @@ function progressOf(
   steps: ResearchStep[],
   startedAt: number,
   now: number,
-  expectReport: boolean,
 ): number {
   let clock = clocks.get(startedAt);
   if (!clock) {
@@ -152,8 +146,9 @@ function progressOf(
   const ease = (ms: number, seconds: number) =>
     1 - Math.exp(-ms / (seconds * 1000 * 0.7));
   let p: number;
-  const report =
-    steps.some((s) => s.id === "plan") || (expectReport && !steps.length);
+  // Every question starts in the report pipeline; a chat turn leaves it with search
+  // steps of its own and no plan step.
+  const report = steps.some((s) => s.id === "plan") || !steps.length;
   if (report) {
     p = 0;
     for (const r of REPORT_STEPS) {
@@ -181,11 +176,9 @@ function progressOf(
 function ProgressCard({
   steps,
   startedAt,
-  expectReport,
 }: {
   steps: ResearchStep[];
   startedAt: number;
-  expectReport: boolean;
 }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -193,7 +186,7 @@ function ProgressCard({
     return () => clearInterval(t);
   }, []);
   const shown = visibleSteps(steps);
-  const progress = progressOf(steps, startedAt, now, expectReport);
+  const progress = progressOf(steps, startedAt, now);
   return (
     <Card className="gap-3 p-4" aria-live="polite">
       <div className="flex items-baseline justify-between gap-3">
@@ -502,10 +495,6 @@ export const Answer = memo(function Answer({
     [turn.report, turn.sources, turn.status, earlier],
   );
   const streaming = turn.status === "streaming";
-  const expectReport = usesReportPipeline(
-    isDepth(turn.filters.depth) ? turn.filters.depth : "cepat",
-    isFormat(turn.filters.format) ? turn.filters.format : "otomatis",
-  );
   const composed = report?.layout ?? null;
   const blocks: "all" | "table" | "none" =
     report && !composed ? reportBlocksFor(report.run.format) : "none";
@@ -525,24 +514,14 @@ export const Answer = memo(function Answer({
   }
 
   if (streaming && !turn.text && !report) {
-    return (
-      <ProgressCard
-        steps={turn.steps}
-        startedAt={startedAt}
-        expectReport={expectReport}
-      />
-    );
+    return <ProgressCard steps={turn.steps} startedAt={startedAt} />;
   }
 
   if (composed && report) {
     return (
       <div className="flex flex-col gap-6">
         {streaming ? (
-          <ProgressCard
-            steps={turn.steps}
-            startedAt={startedAt}
-            expectReport={expectReport}
-          />
+          <ProgressCard steps={turn.steps} startedAt={startedAt} />
         ) : (
           <RunSummary turn={turn} />
         )}
@@ -574,11 +553,7 @@ export const Answer = memo(function Answer({
   return (
     <div className="flex flex-col gap-6">
       {streaming ? (
-        <ProgressCard
-          steps={turn.steps}
-          startedAt={startedAt}
-          expectReport={expectReport}
-        />
+        <ProgressCard steps={turn.steps} startedAt={startedAt} />
       ) : (
         <RunSummary turn={turn} />
       )}

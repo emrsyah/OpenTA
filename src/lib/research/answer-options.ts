@@ -78,14 +78,6 @@ export const FORMAT_INSTRUCTION: Record<AnswerFormat, string | null> = {
     "Answer format: a reference list. Give each paper you found in APA 7 style, then the same list in IEEE style, under the headings APA and IEEE. Use only the metadata the tools returned; do not invent DOIs, pages or publishers.",
 };
 
-/**
- * Mendalam, or an explicit "Laporan + chart", runs the report pipeline
- * (src/lib/research/report/pipeline.ts); Cepat otherwise stays with the quick tool agent.
- */
-export function usesReportPipeline(depth: AnswerDepth, format: AnswerFormat) {
-  return depth === "mendalam" || format === "laporan";
-}
-
 /** Report blocks each format shows next to the prose. */
 export function reportBlocksFor(format: string): "all" | "table" | "none" {
   if (format === "otomatis" || format === "laporan") return "all";
