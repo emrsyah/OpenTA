@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Composer } from "@/components/beranda/composer";
 import type { ChatFilters } from "@/components/chat/chat-filter-types";
 import { NotePencilIcon } from "@/components/icons";
 import { TopBar } from "@/components/shell/top-bar";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useConversations } from "@/hooks/use-conversations";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   type StoredTurn,
+  type Turn,
   turnFromStored,
   useResearchThread,
 } from "@/hooks/use-research-thread";
@@ -20,7 +23,9 @@ import {
   isDepth,
   isFormat,
 } from "@/lib/research/answer-options";
-import { Answer } from "./answer";
+import { Answer, answerPapers } from "./answer";
+import { citedNumbers } from "./citations";
+import { ReferencePanel } from "./references";
 
 function optionsFrom(filters: ChatFilters | undefined): AskOptions {
   return {
@@ -112,6 +117,16 @@ export function ResearchThread({
     [ask, options],
   );
 
+  // Reference panel: which answer's papers it shows.
+  const [refsFor, setRefsFor] = useState<string | null>(null);
+  const wide = useMediaQuery("(min-width: 1280px)");
+  const refs = useMemo(() => {
+    const i = turns.findIndex((t) => t.id === refsFor);
+    if (i === -1) return null;
+    const papers = answerPapers(turns[i], earlierOf(turns, i));
+    return { papers, cited: citedNumbers(turns[i].text, papers) };
+  }, [turns, refsFor]);
+
   const onFill = useCallback((value: string) => {
     setText(value);
     requestAnimationFrame(() => {
@@ -139,53 +154,84 @@ export function ResearchThread({
         />
       </TopBar>
 
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="mx-auto flex w-full max-w-190 flex-1 flex-col gap-10 px-5 pt-4 pb-10 md:px-0">
-          {turns.map((turn, i) => {
-            const isLast = i === turns.length - 1;
-            // The answer this one builds on, for citations it carries over without searching.
-            const earlier = turns
-              .slice(0, i)
-              .findLast((t) => t.report || t.sources.length);
-            return (
-              <article
-                key={turn.id}
-                className="flex scroll-mt-20 flex-col gap-6"
-                ref={isLast ? lastQuestionRef : undefined}
-              >
-                <div className="max-w-117 self-end rounded-xl bg-well px-3.5 py-2.5 text-read whitespace-pre-wrap text-ink-12">
-                  {turn.question}
-                </div>
-                <Answer
-                  turn={turn}
-                  earlier={earlier}
-                  isLast={isLast}
-                  onRetry={retry}
-                  onAsk={onAsk}
-                  onFill={onFill}
-                />
-              </article>
-            );
-          })}
-        </div>
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-190 flex-1 flex-col gap-10 px-5 pt-4 pb-10 md:px-6">
+            {turns.map((turn, i) => {
+              const isLast = i === turns.length - 1;
+              const earlier = earlierOf(turns, i);
+              return (
+                <article
+                  key={turn.id}
+                  className="flex scroll-mt-20 flex-col gap-6"
+                  ref={isLast ? lastQuestionRef : undefined}
+                >
+                  <div className="max-w-117 self-end rounded-xl bg-well px-3.5 py-2.5 text-read whitespace-pre-wrap text-ink-12">
+                    {turn.question}
+                  </div>
+                  <Answer
+                    turn={turn}
+                    earlier={earlier}
+                    isLast={isLast}
+                    onRetry={retry}
+                    onAsk={onAsk}
+                    onFill={onFill}
+                    onOpenReferences={setRefsFor}
+                  />
+                </article>
+              );
+            })}
+          </div>
 
-        <div className="sticky bottom-0 z-10 bg-panel px-5 pt-2 pb-4 md:px-0">
-          <div className="mx-auto w-full max-w-190">
-            <Composer
-              ref={inputRef}
-              variant="dock"
-              text={text}
-              onTextChange={setText}
-              options={options}
-              onOptionsChange={setOptions}
-              onSubmit={submit}
-              busy={busy}
-              onStop={stop}
-              placeholder="Tanya lanjutan…"
-            />
+          <div className="sticky bottom-0 z-10 bg-panel px-5 pt-2 pb-4 md:px-6">
+            <div className="mx-auto w-full max-w-190">
+              <Composer
+                ref={inputRef}
+                variant="dock"
+                text={text}
+                onTextChange={setText}
+                options={options}
+                onOptionsChange={setOptions}
+                onSubmit={submit}
+                busy={busy}
+                onStop={stop}
+                placeholder="Tanya lanjutan…"
+              />
+            </div>
           </div>
         </div>
+
+        {/* Wide screens: a column beside the thread (board EbYIl). Narrower: a sheet. */}
+        {refs && wide && (
+          <ReferencePanel
+            papers={refs.papers}
+            cited={refs.cited}
+            onClose={() => setRefsFor(null)}
+            className="w-110 shrink-0 border-l-[0.5px] border-line"
+          />
+        )}
       </div>
+      <Sheet
+        open={!!refs && !wide}
+        onOpenChange={(open) => !open && setRefsFor(null)}
+      >
+        <SheetContent showCloseButton={false} className="md:w-110">
+          <SheetTitle className="sr-only">Referensi</SheetTitle>
+          {refs && (
+            <ReferencePanel
+              papers={refs.papers}
+              cited={refs.cited}
+              onClose={() => setRefsFor(null)}
+              className="h-full max-md:h-[85dvh] max-md:rounded-t-[14px]"
+            />
+          )}
+        </SheetContent>
+      </Sheet>
     </>
   );
+}
+
+/** The previous answer with papers: one written from it without searching cites its numbers. */
+function earlierOf(turns: Turn[], i: number): Turn | undefined {
+  return turns.slice(0, i).findLast((t) => t.report || t.sources.length);
 }

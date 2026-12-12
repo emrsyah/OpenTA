@@ -28,6 +28,8 @@ export interface CitedPaper {
   abstract: string;
   year: number;
   citation_number: number;
+  /** Present on sources stored after the reference panel shipped. */
+  supervisors?: string[];
 }
 
 // ── Search options ───────────────────────────────────────────────────

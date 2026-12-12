@@ -25,6 +25,53 @@ export interface CitedRef {
   kind?: string;
   abstract: string | null;
   accessLink?: string | null;
+  // Reference panel details; present on report papers (and supervisors on newer sources).
+  supervisors?: string[];
+  methods?: string[];
+  data?: string | null;
+  metric?: { display: string; quote: string } | null;
+}
+
+const CITATION_RE = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
+
+/** Citation numbers used in an answer's text that resolve to a paper, in order of first use. */
+export function citedNumbers(
+  text: string,
+  papers: Map<number, CitedRef>,
+): number[] {
+  const seen = new Set<number>();
+  for (const m of text.matchAll(CITATION_RE))
+    for (const s of m[1].split(",")) {
+      const n = Number(s.trim());
+      if (papers.has(n)) seen.add(n);
+    }
+  return [...seen];
+}
+
+/** "Pratama, R. A." from a catalog name ("Rizky Aditya Pratama"). */
+function apaName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return name.trim();
+  const family = parts.at(-1) ?? "";
+  const cap = (s: string) =>
+    s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+  const initials = parts
+    .slice(0, -1)
+    .map((p) => `${p.charAt(0).toUpperCase()}.`)
+    .join(" ");
+  return `${cap(family)}, ${initials}`;
+}
+
+/** APA 7 for a thesis in the Telkom University repository. */
+export function apaCitation(p: CitedRef): string {
+  const authors = p.authors.map(apaName);
+  const who =
+    authors.length > 1
+      ? `${authors.slice(0, -1).join(", ")}, & ${authors.at(-1)}`
+      : (authors[0] ?? "Tanpa nama");
+  const kind = p.kind ? ` [${p.kind}, Telkom University]` : "";
+  const link = p.accessLink ? ` ${p.accessLink}` : "";
+  return `${who} (${p.year ?? "t.t."}). ${p.title.trim()}${kind}.${link}`;
 }
 
 /** "Pratama 2023": the first author's family name (catalog names are "Given Family") + year. */
@@ -140,12 +187,10 @@ export function CitationChip({ paper }: { paper: CitedRef }) {
   );
 }
 
-const CITATION = /\[(\d+(?:\s*,\s*\d+)*)\]/g;
-
 function citeString(text: string, papers: Map<number, CitedRef>): ReactNode[] {
   const out: ReactNode[] = [];
   let last = 0;
-  for (const m of text.matchAll(CITATION)) {
+  for (const m of text.matchAll(CITATION_RE)) {
     const refs = m[1]
       .split(",")
       .map((s) => papers.get(Number(s.trim())))

@@ -23,6 +23,7 @@ export interface ThreadSource {
   abstract: string;
   year: number;
   citation_number: number;
+  supervisors?: string[];
 }
 
 export type AnswerStatus = "streaming" | "done" | "failed" | "stopped";

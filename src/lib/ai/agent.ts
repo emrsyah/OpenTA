@@ -243,6 +243,9 @@ async function answerWithTools(
             abstract: String(p.abstract ?? ""),
             year: Number(p.year) || 0,
             citation_number: Number(p.paper_number),
+            supervisors: Array.isArray(p.supervisors)
+              ? p.supervisors.map(String)
+              : undefined,
           });
         }
         send({

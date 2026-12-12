@@ -19,6 +19,14 @@ const paper = z.object({
   kind: z.string(),
   abstract: z.string().nullable(),
   accessLink: z.string().nullable(),
+  // Reference panel details. Optional: reports stored before these existed still parse.
+  supervisors: z.array(z.string()).optional(),
+  methods: z.array(z.string()).optional(),
+  data: z.string().nullable().optional(),
+  metric: z
+    .object({ display: z.string(), quote: z.string() })
+    .nullable()
+    .optional(),
 });
 
 const figure = z.object({

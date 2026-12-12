@@ -435,6 +435,27 @@ export function buildReport(input: BuildInput): Report {
       }
     : null;
 
+  // Per-paper details for the reference panel, from the same attributes as the blocks.
+  const supsByPaper = new Map<number, string[]>();
+  for (const s of input.supervisors) {
+    if (!relevantIds.has(s.catalogId)) continue;
+    const list = supsByPaper.get(s.catalogId) ?? [];
+    if (!list.includes(s.name)) list.push(s.name);
+    supsByPaper.set(s.catalogId, list);
+  }
+  const detailed: ReportPaper[] = papers.map((p) => {
+    const best = bestPerPaper.get(p.id);
+    return {
+      ...p,
+      supervisors: supsByPaper.get(p.id) ?? [],
+      methods: [...(methodsByPaper.get(p.id)?.values() ?? [])]
+        .slice(0, 3)
+        .map((m) => m.label),
+      data: input.attributes.get(p.id)?.dataSource ?? null,
+      metric: best ? { display: best.display, quote: best.quote } : null,
+    };
+  });
+
   return {
     version: REPORT_VERSION,
     run: {
@@ -446,7 +467,7 @@ export function buildReport(input: BuildInput): Report {
       screened: input.screened,
       durationMs: null,
     },
-    papers,
+    papers: detailed,
     figures,
     methods,
     trend,

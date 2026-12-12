@@ -15,6 +15,7 @@ export function ReportPreview({ turn }: { turn: Turn }) {
         onRetry={() => {}}
         onAsk={(q) => console.log("[preview] ask", q)}
         onFill={(q) => console.log("[preview] fill", q)}
+        onOpenReferences={(id) => console.log("[preview] references", id)}
       />
     </div>
   );

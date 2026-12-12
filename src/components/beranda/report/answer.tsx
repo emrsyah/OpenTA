@@ -29,6 +29,7 @@ import {
   TrendColumns,
 } from "./blocks";
 import { type CitedRef, citeLabel, withCitations } from "./citations";
+import { ReferencesRow } from "./references";
 
 const ID = "id-ID";
 
@@ -380,9 +381,23 @@ function papersOf(turn: Turn): Map<number, CitedRef> {
         authors: s.authors,
         year: s.year || null,
         abstract: s.abstract || null,
+        supervisors: s.supervisors,
       },
     ]),
   );
+}
+
+/**
+ * The papers an answer's [N] markers refer to: its own, or, for an answer written from the
+ * previous one without searching, that answer's. Shared by the chips and the reference panel.
+ */
+export function answerPapers(
+  turn: Turn,
+  earlier?: Turn,
+): Map<number, CitedRef> {
+  const own = papersOf(turn);
+  if (own.size || !earlier || turn.status === "streaming") return own;
+  return papersOf(earlier);
 }
 
 export const Answer = memo(function Answer({
@@ -392,11 +407,13 @@ export const Answer = memo(function Answer({
   onRetry,
   onAsk,
   onFill,
+  onOpenReferences,
 }: {
   turn: Turn;
   /** The previous answer with papers: an answer written from it without searching cites its numbers. */
   earlier?: Turn;
   isLast: boolean;
+  onOpenReferences: (turnId: string) => void;
   onRetry: (turnId: string) => void;
   onAsk: (question: string, format?: "bab2") => void;
   onFill: (text: string) => void;
@@ -404,12 +421,11 @@ export const Answer = memo(function Answer({
   const report = turn.report;
   const startedAt = turn.startedAt;
   // Papers only change when the report or sources do, not per token.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the inputs papersOf reads
-  const papers = useMemo(() => {
-    const own = papersOf(turn);
-    if (own.size || !earlier || turn.status === "streaming") return own;
-    return papersOf(earlier);
-  }, [turn.report, turn.sources, turn.status, earlier]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the inputs answerPapers reads
+  const papers = useMemo(
+    () => answerPapers(turn, earlier),
+    [turn.report, turn.sources, turn.status, earlier],
+  );
   const streaming = turn.status === "streaming";
   const blocks: "all" | "table" | "none" = report
     ? reportBlocksFor(report.run.format)
@@ -491,6 +507,13 @@ export const Answer = memo(function Answer({
 
       {turn.status === "failed" && (
         <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+      )}
+
+      {turn.status === "done" && turn.text && papers.size > 0 && (
+        <ReferencesRow
+          count={papers.size}
+          onOpen={() => onOpenReferences(turn.id)}
+        />
       )}
 
       {turn.status === "done" && turn.text && (
