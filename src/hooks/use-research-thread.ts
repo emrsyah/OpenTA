@@ -215,6 +215,29 @@ export function useResearchThread({
               case "report":
                 update((t) => ({ ...t, report: parseReport(event.report) }));
                 break;
+              case "report_layout": {
+                const layout = event.layout as Report["layout"];
+                const headline = (event.headline as string | null) ?? null;
+                update((t) =>
+                  t.report
+                    ? { ...t, report: { ...t.report, layout, headline } }
+                    : t,
+                );
+                break;
+              }
+              case "report_text": {
+                const index = Number(event.index);
+                const markdown = String(event.markdown ?? "");
+                update((t) => {
+                  const layout = t.report?.layout;
+                  const block = layout?.[index];
+                  if (!t.report || !layout || block?.type !== "text") return t;
+                  const next = [...layout];
+                  next[index] = { ...block, markdown };
+                  return { ...t, report: { ...t.report, layout: next } };
+                });
+                break;
+              }
               case "report_extra": {
                 const extra = event.extra as ReportExtra;
                 update((t) =>

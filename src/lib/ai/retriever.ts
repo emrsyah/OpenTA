@@ -5,7 +5,7 @@
  * Uses existing src/lib/voyage.ts for embeddings and Drizzle ORM for DB queries.
  */
 
-import { and, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { catalog } from "@/db/schema/catalog";
 import { kindOf } from "@/lib/research/catalog-meta";
@@ -280,11 +280,11 @@ export async function getPapersByIds(
 
   if (numericIds.length === 0) return [];
 
-  // Batch fetch — pg supports IN clause
+  // A JS array interpolated into sql`` becomes a list ($1, $2…), which ANY() rejects.
   const results = await db
     .select()
     .from(catalog)
-    .where(sql`id = ANY(${numericIds})`);
+    .where(inArray(catalog.id, numericIds));
 
   return results.map((row) => catalogToPaper(row, 1.0));
 }

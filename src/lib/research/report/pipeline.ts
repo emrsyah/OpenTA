@@ -17,22 +17,45 @@ import { FORMAT_INSTRUCTION } from "../answer-options";
 import { KIND_LABEL } from "../catalog-meta";
 import type { SearchFilters } from "../types";
 import {
+  type Analysis,
+  analyse,
+  type BuildInput,
   buildReport,
   countMentions,
   formatMetric,
   type PaperAttributesRow,
 } from "./build";
 import {
+  allowedNumbers,
+  blockSpecSchema,
+  composeSchema,
+  composeSystem,
+  cutSentences,
+  dataText,
+  layoutMarkdown,
+  paperLine,
+  resolveBlock,
+  unknownNumbers,
+} from "./compose";
+import {
   gatherCandidates,
   loadAbstracts,
   loadAttributes,
   loadSupervisors,
 } from "./data";
-import type { Report, ReportExtra, ResearchStep } from "./schema";
+import type { LayoutBlock, Report, ReportExtra, ResearchStep } from "./schema";
 
 export type PipelineEvent =
   | { type: "research_step"; step: ResearchStep }
   | { type: "report"; report: Report }
+  /** The composed blocks so far (null: composing failed, show the fixed layout). */
+  | {
+      type: "report_layout";
+      headline: string | null;
+      layout: LayoutBlock[] | null;
+    }
+  /** The text block being written grew. */
+  | { type: "report_text"; index: number; markdown: string }
   | { type: "answer_start" }
   | { type: "answer_token"; content: string }
   | { type: "report_extra"; extra: ReportExtra };
@@ -57,6 +80,8 @@ const LIMITS = {
   mendalam: { queries: 3, screen: 120, relevant: 60 },
 } as const;
 
+const GAPS_TIMEOUT_MS = 25_000;
+
 /** Papers described in full to the writer; the rest only count in the blocks. */
 const WRITER_PAPERS = 30;
 
@@ -66,7 +91,7 @@ const planSchema = z.object({
   mode: z
     .enum(["report", "chat"])
     .describe(
-      "report: the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview). chat: greetings, questions about you, or a follow-up that only rephrases, explains or reformats the previous answer.",
+      "report: the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview), including a follow-up that compares, counts, finds or goes deeper into papers. chat: greetings, questions about you, or a follow-up that only rephrases, explains, shortens or reformats the previous answer without new papers.",
     ),
   queries: z
     .array(z.string())
@@ -183,7 +208,12 @@ async function proposeGaps(
   const { output } = await generateText({
     model: getModel(),
     ...STRUCTURED_CALL,
-    abortSignal: input.signal,
+    // The answer waits for the gaps: never let a stuck call hold it (it once hung 5 minutes).
+    abortSignal: AbortSignal.any(
+      [input.signal, AbortSignal.timeout(GAPS_TIMEOUT_MS)].filter(
+        (s): s is AbortSignal => !!s,
+      ),
+    ),
     output: Output.object({ schema: gapsSchema }),
     system:
       "You help an Indonesian student find a thesis topic. From the papers below, propose research gaps: specific angles that these papers rarely or never cover (a data type, a language, a method, an evaluation, an application). Base every gap on what the list shows. Plain Indonesian, no em dashes.",
@@ -276,27 +306,6 @@ function factsOf(report: Report): string[] {
   return facts;
 }
 
-function paperLine(
-  p: Report["papers"][number],
-  a: PaperAttributesRow | undefined,
-): string {
-  const head = `[${p.n}] ${p.title}. ${p.authors[0] ?? "Tanpa nama"} (${p.year ?? "tanpa tahun"}), ${p.kind}.`;
-  if (!a) return `${head}\n  Abstrak: ${(p.abstract ?? "-").slice(0, 600)}`;
-  const figures = a.keyFigures
-    .map((f) => `${f.label} ${f.display}${f.context ? ` (${f.context})` : ""}`)
-    .join("; ");
-  return [
-    head,
-    `  Masalah: ${a.problem}`,
-    `  Metode: ${a.methods.join(", ") || "-"}`,
-    `  Data: ${a.dataSource ?? "-"}`,
-    `  Temuan: ${a.findings ?? "-"}`,
-    figures ? `  Angka: ${figures}` : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
 async function write(
   input: PipelineInput,
   report: Report,
@@ -340,6 +349,219 @@ async function write(
   return answer;
 }
 
+// ── 5c. Composer ─────────────────────────────────────────────────────
+
+/** Formats that are one long piece of writing keep the plain writer. */
+const COMPOSED: Record<AnswerFormat, boolean> = {
+  otomatis: true,
+  laporan: true,
+  singkat: true,
+  tabel: true,
+  bab2: false,
+  sitasi: false,
+};
+
+const REWRITE_SYSTEM =
+  "You fix one paragraph block of an Indonesian research answer. Some numbers in it are not in DATA or the papers' Angka. Rewrite the block so every number comes from DATA or the papers, or drop the claim. Keep the [N] citations, the meaning and the length. Output only the rewritten Markdown.";
+
+/**
+ * Stream the model's layout and turn it into blocks as each one completes. A text block is
+ * shown while it is written; a data block appears once its settings are complete and its
+ * data resolved. Blocks that cannot be resolved are dropped (and logged), never shown empty.
+ */
+async function compose(
+  input: PipelineInput,
+  a: Analysis,
+): Promise<{ headline: string | null; layout: LayoutBlock[] }> {
+  const check = allowedNumbers(a, [input.question]);
+  const papers = a.papers
+    .slice(0, WRITER_PAPERS)
+    .map((p) => paperLine(p, a.input.attributes.get(p.id)));
+  const data = dataText(a);
+  const result = streamText({
+    model: getModel(),
+    abortSignal: input.signal,
+    temperature: 0.3,
+    providerOptions: STRUCTURED_CALL.providerOptions,
+    output: Output.object({ schema: composeSchema }),
+    system: composeSystem(input.format),
+    messages: [
+      ...input.history
+        .slice(-4)
+        .map((t) => ({ role: t.role, content: t.content })),
+      {
+        role: "user" as const,
+        content: [
+          `Question: ${input.question}`,
+          `DATA:\n${data}`,
+          papers.length
+            ? `PAPERS:\n${papers.join("\n")}`
+            : "PAPERS: none. Answer with one text block saying the catalog has no thesis on this topic yet, and suggest broader words.",
+        ].join("\n\n"),
+      },
+    ],
+  });
+
+  let headline: string | null = null;
+  const layout: LayoutBlock[] = [];
+  /** Model block index → layout index (text blocks get theirs when they start). */
+  const slot = new Map<number, number>();
+  let finalised = 0;
+  const repairs: Promise<void>[] = [];
+  const publish = () =>
+    input.emit({ type: "report_layout", headline, layout: [...layout] });
+
+  const repair = async (at: number, markdown: string, bad: string[]) => {
+    let fixed = markdown;
+    try {
+      const { text } = await generateText({
+        model: getModel(),
+        ...STRUCTURED_CALL,
+        abortSignal: input.signal,
+        system: REWRITE_SYSTEM,
+        prompt: `Numbers not in the data: ${bad.join(", ")}\n\nDATA:\n${data}\n\nBLOCK:\n${markdown}`,
+      });
+      fixed = text.trim();
+    } catch (error) {
+      if (input.signal?.aborted) throw error;
+      console.error("[compose] rewrite failed:", error);
+    }
+    const still = unknownNumbers(fixed, check);
+    if (still.length) {
+      console.warn("[compose] cutting sentences with", still);
+      fixed = cutSentences(fixed, still);
+    }
+    const block = layout[at];
+    if (block?.type === "text") {
+      layout[at] = { ...block, markdown: fixed };
+      publish();
+    }
+  };
+
+  const finalise = (i: number, raw: unknown) => {
+    const parsed = blockSpecSchema.safeParse(raw);
+    if (!parsed.success) {
+      console.warn("[compose] dropped malformed block", i, raw);
+      return dropSlot(i);
+    }
+    const spec = parsed.data;
+    if (spec.type === "text") {
+      const markdown = spec.markdown.trim();
+      if (!markdown) return dropSlot(i);
+      const block: LayoutBlock = {
+        type: "text",
+        heading: spec.heading?.trim() || null,
+        markdown,
+      };
+      const at = place(i, block);
+      const bad = unknownNumbers(markdown, check);
+      if (bad.length) {
+        console.warn("[compose] unknown numbers", bad);
+        repairs.push(repair(at, markdown, bad));
+      }
+      return;
+    }
+    // One data block per type: a repeat adds nothing the first one did not show.
+    if (layout.some((b) => b.type === spec.type)) {
+      console.warn("[compose] dropped repeated block", spec.type);
+      return;
+    }
+    const resolved = resolveBlock(spec, a);
+    if (!resolved.ok) {
+      console.warn("[compose] dropped block", spec.type, resolved.reason);
+      return;
+    }
+    place(i, resolved.block);
+  };
+
+  const place = (i: number, block: LayoutBlock) => {
+    const at = slot.get(i);
+    if (at === undefined) {
+      slot.set(i, layout.length);
+      layout.push(block);
+      publish();
+      return layout.length - 1;
+    }
+    layout[at] = block;
+    publish();
+    return at;
+  };
+
+  const dropSlot = (i: number) => {
+    const at = slot.get(i);
+    if (at === undefined) return;
+    layout.splice(at, 1);
+    slot.delete(i);
+    for (const [k, v] of slot) if (v > at) slot.set(k, v - 1);
+    publish();
+  };
+
+  let last: { headline?: string; blocks?: unknown[] } = {};
+  let lastText = 0;
+  const t0 = Date.now();
+  let firstPartial = 0;
+  let partials = 0;
+  for await (const partial of result.partialOutputStream) {
+    partials++;
+    firstPartial ||= Date.now() - t0;
+    last = partial as typeof last;
+    if (partial.headline && partial.headline !== headline) {
+      // The headline is complete once blocks start.
+      if (partial.blocks?.length) {
+        headline = partial.headline.trim().slice(0, 140);
+        publish();
+      }
+    }
+    const blocks = (partial.blocks ?? []) as Array<Record<string, unknown>>;
+    // Every block before the last is complete.
+    while (finalised < blocks.length - 1) {
+      finalise(finalised, blocks[finalised]);
+      finalised++;
+    }
+    // The block being written: show its text as it grows.
+    const current = blocks[finalised];
+    if (current?.type === "text" && typeof current.markdown === "string") {
+      const now = Date.now();
+      if (now - lastText > 60) {
+        lastText = now;
+        const block: LayoutBlock = {
+          type: "text",
+          heading: typeof current.heading === "string" ? current.heading : null,
+          markdown: current.markdown,
+        };
+        const at = slot.get(finalised);
+        if (at === undefined) place(finalised, block);
+        else {
+          layout[at] = block;
+          input.emit({
+            type: "report_text",
+            index: at,
+            markdown: current.markdown,
+          });
+        }
+      }
+    }
+  }
+  if (!headline && last.headline) headline = last.headline.trim().slice(0, 140);
+  const blocks = (last.blocks ?? []) as unknown[];
+  while (finalised < blocks.length) {
+    finalise(finalised, blocks[finalised]);
+    finalised++;
+  }
+  const streamed = Date.now() - t0;
+  await Promise.all(repairs);
+  console.info(
+    `[compose] first ${firstPartial}ms, ${partials} partials, stream ${streamed}ms, rewrites ${repairs.length} ${Date.now() - t0 - streamed}ms, ${layout.length} blocks`,
+  );
+
+  // Never an empty page: fall back to the fixed layout's text answer.
+  if (!layout.some((b) => b.type === "text")) {
+    throw new Error("composer returned no text block");
+  }
+  publish();
+  return { headline, layout };
+}
+
 // ── Run ──────────────────────────────────────────────────────────────
 
 const ID = "id-ID";
@@ -357,8 +579,12 @@ export async function runReportPipeline(
 
   // 1. Plan
   const planned = await plan(input);
-  if (planned.mode === "chat" || planned.queries.length === 0)
+  if (planned.mode === "chat" || planned.queries.length === 0) {
+    console.info(
+      `[report] planner chose chat for: ${input.question.slice(0, 80)}`,
+    );
     return { kind: "chat" };
+  }
   step(
     "plan",
     "Memahami pertanyaan",
@@ -422,7 +648,7 @@ export async function runReportPipeline(
     loadSupervisors(keptIds),
     loadAbstracts(keptIds),
   ]);
-  const report = buildReport({
+  const buildInput: BuildInput = {
     depth: input.depth,
     format: input.format,
     queries: planned.queries,
@@ -443,7 +669,13 @@ export async function runReportPipeline(
     }),
     attributes: poolAttributes,
     supervisors,
-  });
+  };
+  const analysis = analyse(buildInput);
+  const report: Report = {
+    ...buildReport(buildInput),
+    // An empty layout tells the client to wait for composed blocks, not draw the fixed page.
+    ...(COMPOSED[input.format] ? { layout: [], headline: null } : {}),
+  };
   const blocks = [
     report.methods,
     report.trend,
@@ -463,11 +695,32 @@ export async function runReportPipeline(
     if (!input.signal?.aborted) console.error("[report] gaps failed:", error);
     return { gaps: null, followUps: null } satisfies ReportExtra;
   });
-  step("write", "Menulis jawaban", "active");
-  const answer = await write(input, report, poolAttributes);
-  step("write", "Menulis jawaban", "done");
+  step("write", "Menyusun jawaban", "active");
+  let answer: string;
+  let composed: Pick<Report, "headline" | "layout"> = {};
+  if (COMPOSED[input.format]) {
+    try {
+      const { headline, layout } = await compose(input, analysis);
+      composed = { headline, layout };
+      answer = layoutMarkdown(headline, layout);
+    } catch (error) {
+      if (input.signal?.aborted) throw error;
+      // The fixed layout still answers; the client drops the half-built one.
+      console.error("[report] compose failed, using the fixed layout:", error);
+      input.emit({ type: "report_layout", headline: null, layout: null });
+      composed = { headline: null, layout: null };
+      answer = await write(input, report, poolAttributes);
+    }
+  } else {
+    answer = await write(input, report, poolAttributes);
+  }
+  step("write", "Menyusun jawaban", "done");
   const extra = await gapsJob;
   input.emit({ type: "report_extra", extra });
 
-  return { kind: "report", answer, report: { ...report, ...extra } };
+  return {
+    kind: "report",
+    answer,
+    report: { ...report, ...composed, ...extra },
+  };
 }

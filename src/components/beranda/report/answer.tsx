@@ -16,13 +16,19 @@ import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/hooks/use-research-thread";
 import { reportBlocksFor } from "@/lib/research/answer-options";
-import type { Report, ResearchStep } from "@/lib/research/report/schema";
+import type {
+  LayoutBlock,
+  Report,
+  ResearchStep,
+} from "@/lib/research/report/schema";
 import { cn } from "@/lib/utils";
 import {
   ComparisonTable,
   KeyFigures,
   MethodBars,
   MetricDotPlot,
+  PaperCards,
+  PaperQuote,
   ResearchGaps,
   ResearchTypesCard,
   SupervisorsCard,
@@ -46,7 +52,7 @@ const REPORT_STEPS: Array<Pick<ResearchStep, "id" | "label">> = [
   { id: "search", label: "Mencari di katalog" },
   { id: "screen", label: "Menyaring yang relevan" },
   { id: "build", label: "Membaca atribut dan menghitung" },
-  { id: "write", label: "Menulis jawaban" },
+  { id: "write", label: "Menyusun jawaban" },
 ];
 
 /** Steps to show: the pipeline's fixed list (waiting ones included) or the searches as they come. */
@@ -427,9 +433,9 @@ export const Answer = memo(function Answer({
     [turn.report, turn.sources, turn.status, earlier],
   );
   const streaming = turn.status === "streaming";
-  const blocks: "all" | "table" | "none" = report
-    ? reportBlocksFor(report.run.format)
-    : "none";
+  const composed = report?.layout ?? null;
+  const blocks: "all" | "table" | "none" =
+    report && !composed ? reportBlocksFor(report.run.format) : "none";
   const reportLayout = !!report && blocks !== "none";
 
   if (turn.status === "failed" && !turn.text) {
@@ -447,6 +453,35 @@ export const Answer = memo(function Answer({
 
   if (streaming && !turn.text && !report) {
     return <ProgressCard steps={turn.steps} startedAt={startedAt} />;
+  }
+
+  if (composed && report) {
+    return (
+      <div className="flex flex-col gap-6">
+        {streaming ? (
+          <ProgressCard steps={turn.steps} startedAt={startedAt} />
+        ) : (
+          <RunSummary turn={turn} />
+        )}
+        <ComposedLayout
+          report={report}
+          layout={composed}
+          papers={papers}
+          streaming={streaming}
+          onFill={onFill}
+        />
+        {turn.status === "failed" && (
+          <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+        )}
+        <AnswerFooter
+          turn={turn}
+          papers={papers}
+          isLast={isLast}
+          onAsk={onAsk}
+          onOpenReferences={onOpenReferences}
+        />
+      </div>
+    );
   }
 
   const { headline, summary, body } = reportLayout
@@ -509,33 +544,187 @@ export const Answer = memo(function Answer({
         <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
       )}
 
-      {turn.status === "done" && turn.text && papers.size > 0 && (
+      <AnswerFooter
+        turn={turn}
+        papers={papers}
+        isLast={isLast}
+        onAsk={onAsk}
+        onOpenReferences={onOpenReferences}
+      />
+    </div>
+  );
+});
+
+/** Under every finished answer: its references, copy, BAB 2 draft, follow-up questions. */
+function AnswerFooter({
+  turn,
+  papers,
+  isLast,
+  onAsk,
+  onOpenReferences,
+}: {
+  turn: Turn;
+  papers: Map<number, CitedRef>;
+  isLast: boolean;
+  onAsk: (question: string, format?: "bab2") => void;
+  onOpenReferences: (turnId: string) => void;
+}) {
+  if (turn.status !== "done" || !turn.text) return null;
+  const report = turn.report;
+  return (
+    <>
+      {papers.size > 0 && (
         <ReferencesRow
           count={papers.size}
           onOpen={() => onOpenReferences(turn.id)}
         />
       )}
-
-      {turn.status === "done" && turn.text && (
-        <div className="-ml-2.5 flex flex-wrap items-center gap-1">
-          <CopyButton text={plainText(turn.text, papers)} />
-          {isLast && report?.run.format !== "bab2" && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onAsk("Tulis draf BAB 2 dari jawaban ini", "bab2")}
-            >
-              <PencilSimpleLineIcon />
-              Draf BAB 2 dari jawaban ini
-            </Button>
-          )}
-        </div>
-      )}
-
-      {isLast && turn.status === "done" && report?.followUps?.length ? (
+      <div className="-ml-2.5 flex flex-wrap items-center gap-1">
+        <CopyButton text={plainText(turn.text, papers)} />
+        {isLast && report?.run.format !== "bab2" && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => onAsk("Tulis draf BAB 2 dari jawaban ini", "bab2")}
+          >
+            <PencilSimpleLineIcon />
+            Draf BAB 2 dari jawaban ini
+          </Button>
+        )}
+      </div>
+      {isLast && report?.followUps?.length ? (
         <FollowUps items={report.followUps} onAsk={(q) => onAsk(q)} />
       ) : null}
-    </div>
+    </>
+  );
+}
+
+/** Blocks that read well side by side when two of them follow each other. */
+const HALF: ReadonlySet<LayoutBlock["type"]> = new Set([
+  "methods",
+  "trend",
+  "supervisors",
+  "research_types",
+]);
+
+/**
+ * A composed answer: the headline and the blocks the model chose, in its order. Every
+ * number inside a data block was resolved on the server; text blocks carry the prose.
+ */
+const ComposedLayout = memo(function ComposedLayout({
+  report,
+  layout,
+  papers,
+  streaming,
+  onFill,
+}: {
+  report: Report;
+  layout: LayoutBlock[];
+  papers: Map<number, CitedRef>;
+  streaming: boolean;
+  onFill: (text: string) => void;
+}) {
+  const relevant = report.run.relevant;
+  const byN = new Map(report.papers.map((p) => [p.n, p]));
+  const hasData = layout.some((b) => b.type !== "text");
+
+  const render = (b: LayoutBlock, i: number): ReactNode => {
+    const growing = streaming && i === layout.length - 1;
+    switch (b.type) {
+      case "text":
+        // The opening answer of a page with data reads as its summary card.
+        if (i === 0 && !b.heading && hasData) {
+          return (
+            <Card className="gap-3">
+              <p className="text-row font-medium text-ink-12">Ringkasan</p>
+              <Prose text={b.markdown} papers={papers} streaming={growing} />
+            </Card>
+          );
+        }
+        return (
+          <section className="flex flex-col gap-2">
+            {b.heading && (
+              <h3 className="text-card-title font-medium text-ink-12">
+                {b.heading}
+              </h3>
+            )}
+            <Prose text={b.markdown} papers={papers} streaming={growing} />
+          </section>
+        );
+      case "figures":
+        return <KeyFigures figures={b.items} />;
+      case "methods":
+        return <MethodBars methods={{ items: b.items }} />;
+      case "trend":
+        return <TrendColumns trend={b.trend} />;
+      case "metric":
+        return <MetricDotPlot metric={b.metric} />;
+      case "table":
+        return (
+          <ComparisonTable
+            table={{ metricLabel: b.metricLabel, rows: b.rows }}
+            papers={report.papers}
+            relevant={relevant}
+            title={b.title}
+            columns={b.columns}
+          />
+        );
+      case "papers":
+        return (
+          <PaperCards title={b.title} items={b.items} papers={report.papers} />
+        );
+      case "quote":
+        return <PaperQuote text={b.text} paper={byN.get(b.n)} />;
+      case "supervisors":
+        return <SupervisorsCard supervisors={b.items} relevant={relevant} />;
+      case "research_types":
+        return <ResearchTypesCard types={b.items} />;
+      case "gaps":
+        return report.gaps ? (
+          <ResearchGaps
+            gaps={report.gaps}
+            relevant={relevant}
+            onExplore={onFill}
+          />
+        ) : null;
+    }
+  };
+
+  // Pair two half-width blocks that follow each other.
+  const rows: Array<{ key: string; nodes: ReactNode[] }> = [];
+  for (let i = 0; i < layout.length; i++) {
+    const b = layout[i];
+    const next = layout[i + 1];
+    if (HALF.has(b.type) && next && HALF.has(next.type)) {
+      rows.push({
+        key: `${i}-${b.type}+${next.type}`,
+        nodes: [render(b, i), render(next, i + 1)],
+      });
+      i++;
+    } else {
+      rows.push({ key: `${i}-${b.type}`, nodes: [render(b, i)] });
+    }
+  }
+
+  return (
+    <>
+      {report.headline && (
+        <h2 className="text-page font-medium text-ink-12 text-balance">
+          {report.headline}
+        </h2>
+      )}
+      {rows.map((r) =>
+        r.nodes.length === 2 ? (
+          <div key={r.key} className="grid gap-4 md:grid-cols-2">
+            {r.nodes}
+          </div>
+        ) : (
+          <div key={r.key} className="contents">
+            {r.nodes}
+          </div>
+        ),
+      )}
+    </>
   );
 });
 

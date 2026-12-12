@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  analyse,
   type BuildInput,
   buildReport,
   countMentions,
@@ -8,6 +9,12 @@ import {
   type PaperAttributesRow,
   toFraction,
 } from "./build";
+import {
+  allowedNumbers,
+  cutSentences,
+  resolveBlock,
+  unknownNumbers,
+} from "./compose";
 import { reportSchema } from "./schema";
 
 describe("normaliseMethod", () => {
@@ -177,6 +184,70 @@ describe("buildReport", () => {
     expect(thin.trend).toBeNull();
     expect(thin.metric).toBeNull();
     expect(thin.figures).toHaveLength(1);
+  });
+});
+
+describe("composer blocks", () => {
+  const a = analyse(
+    input([
+      [1, 2020, attr(["IndoBERT"], [{ value: 91, display: "91%" }])],
+      [
+        2,
+        2021,
+        attr(["IndoBERT", "SVM"], [{ value: 0.8, display: "0.80" }], {
+          findings: "IndoBERT unggul pada data tweet.",
+        }),
+      ],
+      [3, 2022, attr(["SVM"], [{ value: 79, display: "79%" }])],
+      [4, 2023, attr(["IndoBERT"], [{ value: 95, display: "95%" }])],
+    ]),
+  );
+
+  test("resolves data from the paper set, and keeps only known papers", () => {
+    const t = resolveBlock(
+      {
+        type: "table",
+        title: "Banding",
+        papers: [2, 9, 2, 4],
+        columns: ["findings"],
+      },
+      a,
+    );
+    expect(
+      t.ok && t.block.type === "table" && t.block.rows.map((r) => r.n),
+    ).toEqual([2, 4]);
+    const trend = resolveBlock({ type: "trend", split_by_method: "svm" }, a);
+    expect(
+      trend.ok && trend.block.type === "trend" && trend.block.trend.seriesA,
+    ).toBe("Pakai SVM");
+    expect(resolveBlock({ type: "quote", paper: 2 }, a)).toEqual({
+      ok: true,
+      block: { type: "quote", n: 2, text: "IndoBERT unggul pada data tweet." },
+    });
+    // An id the data does not have: nothing to show, so the block is refused.
+    expect(resolveBlock({ type: "figures", ids: ["nope"] }, a).ok).toBe(false);
+  });
+
+  test("flags numbers the data does not contain", () => {
+    const check = allowedNumbers(a);
+    // 91% is a figure; 4 papers is the set; 0,95 reads as 95%; [12] is a citation.
+    expect(
+      unknownNumbers("Akurasi 91% dari 4 paper, IndoBERT 0,95 [12].", check),
+    ).toEqual([]);
+    expect(unknownNumbers("Akurasinya 97,3% pada 250 data.", check)).toEqual([
+      "97,3",
+      "250",
+    ]);
+    // Names with digits are not numbers.
+    expect(unknownNumbers("Word2Vec dan YOLOv8 dipakai.", check)).toEqual([]);
+  });
+
+  test("cuts only the sentences that carry an unknown number", () => {
+    expect(
+      cutSentences("Hasilnya baik [1]. Akurasi 97,3% [2]. Data dari tweet.", [
+        "97,3",
+      ]),
+    ).toBe("Hasilnya baik [1]. Data dari tweet.");
   });
 });
 

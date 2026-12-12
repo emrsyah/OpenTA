@@ -225,20 +225,46 @@ function bump<K>(map: Map<K, number>, key: K, by = 1) {
 const percentOf = (part: number, whole: number) =>
   Math.round((part / Math.max(whole, 1)) * 100);
 
-// ── Build ────────────────────────────────────────────────────────────
+// ── Analysis ─────────────────────────────────────────────────────────
 
-export function buildReport(input: BuildInput): Report {
-  const papers: ReportPaper[] = input.papers.map((p, i) => ({
-    ...p,
-    n: i + 1,
-  }));
-  const relevant = papers.length;
+export type MetricKey = BoundedMetric;
+export type TableColumn = "methods" | "data" | "metric" | "year" | "findings";
+
+export interface Analysis {
+  input: BuildInput;
+  papers: ReportPaper[];
+  /** Every method named by at least one paper, most used first. */
+  methodCounts: Array<{ key: string; label: string; count: number }>;
+  /** Key of a method from a label the model wrote ("cnn", "CNN", "Convolutional…"). */
+  methodKey(label: string): string | null;
+  /** Papers per year over the last 8 years with papers; split by a method when given. */
+  trend(methodKey: string | null): Report["trend"];
+  /** Bounded metrics, with how many papers report each, most reported first. */
+  metrics: Array<{ key: MetricKey; label: string; papers: number }>;
+  /** Per-method spread of one metric (methods reported by 2+ papers). */
+  metric(key: MetricKey): NonNullable<Report["metric"]> | null;
+  /** The best value a paper reports for a metric, formatted like the charts. */
+  bestOf(
+    paperId: number,
+    key: MetricKey,
+  ): { display: string; quote: string } | null;
+  methodsOf(paperId: number): string[];
+  supervisors: Report["supervisors"];
+  researchTypes: Report["researchTypes"];
+  /** Candidate key figures, each with an id the composer picks by. */
+  figures: Array<Report["figures"][number] & { id: string }>;
+}
+
+/** Everything the report can show, computed once over the fixed paper set. */
+export function analyse(input: BuildInput): Analysis {
+  const base = input.papers.map((p, i) => ({ ...p, n: i + 1 }));
+  const relevant = base.length;
 
   // Methods: one count per paper; label = alias, else the most common spelling.
   const methodCount = new Map<string, number>();
   const methodSpelling = new Map<string, Map<string, number>>();
   const methodsByPaper = new Map<number, ReturnType<typeof paperMethods>>();
-  for (const p of papers) {
+  for (const p of base) {
     const ms = paperMethods(input.attributes.get(p.id));
     methodsByPaper.set(p.id, ms);
     for (const [key, m] of ms) {
@@ -250,23 +276,24 @@ export function buildReport(input: BuildInput): Report {
   }
   const methodLabel = (key: string) =>
     topCounts(methodSpelling.get(key) ?? new Map([[key, 1]]), 1)[0][0];
-  const topMethods = topCounts(methodCount, 6).filter(([, n]) => n >= 2);
-  const methods =
-    topMethods.length >= 2
-      ? {
-          items: topMethods.map(([k, n]) => ({
-            label: methodLabel(k),
-            count: n,
-          })),
-        }
-      : null;
-  const leading = topMethods[0];
+  const methodCounts = topCounts(methodCount, Number.POSITIVE_INFINITY).map(
+    ([key, count]) => ({ key, label: methodLabel(key), count }),
+  );
+  const methodsOf = (id: number) =>
+    [...(methodsByPaper.get(id)?.values() ?? [])]
+      .slice(0, 3)
+      .map((m) => m.label);
+  const methodKey = (label: string) => {
+    const m = normaliseMethod(label);
+    if (m && methodCount.has(m.key)) return m.key;
+    const k = textKey(label);
+    return methodCounts.find((c) => textKey(c.label) === k)?.key ?? null;
+  };
 
-  // Trend: papers per year, split by whether they use the leading method.
-  let trend: Report["trend"] = null;
-  const withYear = papers.filter((p) => p.year);
+  const withYear = base.filter((p) => p.year);
   const years = [...new Set(withYear.map((p) => p.year as number))].sort();
-  if (leading && years.length >= 3) {
+  const trend = (key: string | null): Report["trend"] => {
+    if (years.length < 3) return null;
     const last = years[years.length - 1];
     const first = Math.max(years[0], last - 7);
     const rows: Array<{ year: number; a: number; b: number }> = [];
@@ -274,90 +301,104 @@ export function buildReport(input: BuildInput): Report {
     for (const p of withYear) {
       const row = rows.find((r) => r.year === p.year);
       if (!row) continue;
-      if (methodsByPaper.get(p.id)?.has(leading[0])) row.a++;
+      if (!key || methodsByPaper.get(p.id)?.has(key)) row.a++;
       else row.b++;
     }
-    trend = {
-      seriesA: `Pakai ${methodLabel(leading[0])}`,
-      seriesB: "Metode lain",
-      years: rows,
-    };
-  }
+    return key
+      ? {
+          seriesA: `Pakai ${methodLabel(key)}`,
+          seriesB: "Metode lain",
+          years: rows,
+        }
+      : { seriesA: "Paper", seriesB: "", years: rows };
+  };
 
-  // Metric: the bounded metric most papers report.
-  const reporters = new Map<BoundedMetric, number>();
-  for (const p of papers) {
-    const seen = new Set<BoundedMetric>();
-    for (const f of input.attributes.get(p.id)?.keyFigures ?? []) {
-      if (isBounded(f.metric) && toFraction(f) !== null) seen.add(f.metric);
-    }
-    for (const m of seen) bump(reporters, m);
-  }
-  const [metricKey, metricPapers] = topCounts(reporters, 1)[0] ?? [];
-  let metric: Report["metric"] = null;
-  const bestPerPaper = new Map<
-    number,
-    { fraction: number; display: string; quote: string }
+  // Metrics: per paper, the best value of each bounded metric, and which method it belongs to.
+  const best = new Map<
+    MetricKey,
+    Map<number, { fraction: number; display: string; quote: string }>
   >();
-  if (metricKey && (metricPapers ?? 0) >= 3) {
-    const spec = BOUNDED_METRICS[metricKey];
-    const perMethod = new Map<string, number[]>();
-    for (const p of papers) {
-      const attr = input.attributes.get(p.id);
-      const ms = methodsByPaper.get(p.id) ?? new Map();
-      const best = new Map<string, number>();
-      for (const f of attr?.keyFigures ?? []) {
-        if (f.metric !== metricKey) continue;
-        const fraction = toFraction(f);
-        if (fraction === null) continue;
-        const prev = bestPerPaper.get(p.id);
-        if (!prev || fraction > prev.fraction) {
-          // Formatted like the charts ("86,4%"), not as the abstract wrote it ("86.38%").
-          bestPerPaper.set(p.id, {
-            fraction,
-            display: formatMetric(fraction, spec.unit),
-            quote: f.quote,
-          });
-        }
-        const text = textKey(`${f.label} ${f.context ?? ""} ${f.quote}`);
-        const named = [...ms].filter(([, m]) =>
-          m.spellings.some((s: string) => containsKey(text, textKey(s))),
-        );
-        const owners = named.length ? named : ms.size === 1 ? [...ms] : [];
-        for (const [key] of owners) {
-          best.set(key, Math.max(best.get(key) ?? 0, fraction));
-        }
+  const perMethod = new Map<MetricKey, Map<string, number[]>>();
+  for (const p of base) {
+    const ms = methodsByPaper.get(p.id) ?? new Map();
+    const byMethod = new Map<MetricKey, Map<string, number>>();
+    for (const f of input.attributes.get(p.id)?.keyFigures ?? []) {
+      if (!isBounded(f.metric)) continue;
+      const fraction = toFraction(f);
+      if (fraction === null) continue;
+      const spec = BOUNDED_METRICS[f.metric];
+      const paperBest = best.get(f.metric) ?? new Map();
+      best.set(f.metric, paperBest);
+      const prev = paperBest.get(p.id);
+      if (!prev || fraction > prev.fraction) {
+        // Formatted like the charts ("86,4%"), not as the abstract wrote it ("86.38%").
+        paperBest.set(p.id, {
+          fraction,
+          display: formatMetric(fraction, spec.unit),
+          quote: f.quote,
+        });
       }
-      for (const [key, v] of best) {
-        const list = perMethod.get(key) ?? [];
-        list.push(v);
-        perMethod.set(key, list);
-      }
+      // A figure is attributed only when its text names the method, or the paper has one.
+      const text = textKey(`${f.label} ${f.context ?? ""} ${f.quote}`);
+      const named = [...ms].filter(([, m]) =>
+        m.spellings.some((s: string) => containsKey(text, textKey(s))),
+      );
+      const owners = named.length ? named : ms.size === 1 ? [...ms] : [];
+      const own = byMethod.get(f.metric) ?? new Map<string, number>();
+      byMethod.set(f.metric, own);
+      for (const [key] of owners)
+        own.set(key, Math.max(own.get(key) ?? 0, fraction));
     }
-    const rows = [...perMethod]
+    for (const [metricKey, own] of byMethod) {
+      const lists = perMethod.get(metricKey) ?? new Map<string, number[]>();
+      perMethod.set(metricKey, lists);
+      for (const [key, v] of own)
+        lists.set(key, [...(lists.get(key) ?? []), v]);
+    }
+  }
+  const metrics = [...best]
+    .map(([key, papers]) => ({
+      key,
+      label: BOUNDED_METRICS[key].label,
+      papers: papers.size,
+    }))
+    .sort((a, b) => b.papers - a.papers);
+  const metric = (key: MetricKey): NonNullable<Report["metric"]> | null => {
+    const spec = BOUNDED_METRICS[key];
+    const rows = [...(perMethod.get(key) ?? [])]
       .filter(([, v]) => v.length >= 2)
       .sort((a, b) => b[1].length - a[1].length)
       .slice(0, 5)
-      .map(([key, values]) => ({
-        method: methodLabel(key),
-        values: values.sort((a, b) => a - b),
+      .map(([k, values]) => ({
+        method: methodLabel(k),
+        values: [...values].sort((a, b) => a - b),
         median: median(values),
       }));
-    metric = {
-      metric: metricKey,
+    if (rows.length < 2) return null;
+    return {
+      metric: key,
       label: spec.label,
       unit: spec.unit,
-      papers: metricPapers ?? 0,
+      papers: best.get(key)?.size ?? 0,
       rows,
     };
-  }
+  };
+  const bestOf = (id: number, key: MetricKey) => {
+    const b = best.get(key)?.get(id);
+    return b ? { display: b.display, quote: b.quote } : null;
+  };
 
   // Supervisors among the relevant papers.
   const supCount = new Map<string, number>();
   const supTotal = new Map<string, number>();
-  const relevantIds = new Set(papers.map((p) => p.id));
+  const supsByPaper = new Map<number, string[]>();
+  const relevantIds = new Set(base.map((p) => p.id));
   for (const s of input.supervisors) {
     if (!relevantIds.has(s.catalogId)) continue;
+    const list = supsByPaper.get(s.catalogId) ?? [];
+    if (list.includes(s.name)) continue;
+    list.push(s.name);
+    supsByPaper.set(s.catalogId, list);
     bump(supCount, s.name);
     supTotal.set(s.name, s.total);
   }
@@ -372,7 +413,7 @@ export function buildReport(input: BuildInput): Report {
 
   // Research types.
   const typeCount = new Map<string, number>();
-  for (const p of papers) {
+  for (const p of base) {
     const t = input.attributes.get(p.id)?.researchType;
     if (t)
       bump(typeCount, RESEARCH_TYPE_LABEL[t] ?? RESEARCH_TYPE_LABEL.lainnya);
@@ -383,9 +424,10 @@ export function buildReport(input: BuildInput): Report {
       ? types.map(([label, count]) => ({ label, count }))
       : null;
 
-  // Key figures (at most four, each only when its data exists).
-  const figures: Report["figures"] = [
+  // Candidate key figures. Each exists only when its data does.
+  const figures: Analysis["figures"] = [
     {
+      id: "relevan",
       value: relevant.toLocaleString(ID),
       label: "paper relevan",
       note: input.screened
@@ -393,68 +435,117 @@ export function buildReport(input: BuildInput): Report {
         : "hasil teratas, belum disaring",
     },
   ];
-  if (leading) {
+  for (const m of methodCounts.slice(0, 4).filter((m) => m.count >= 2)) {
     figures.push({
-      value: leading[1].toLocaleString(ID),
-      label: `pakai ${methodLabel(leading[0])}`,
-      note: `${percentOf(leading[1], relevant)}% dari paper relevan`,
+      id: `metode:${m.label}`,
+      value: m.count.toLocaleString(ID),
+      label: `pakai ${m.label}`,
+      note: `${percentOf(m.count, relevant)}% dari paper relevan`,
     });
   }
-  const leadRow = metric?.rows[0];
-  if (metric && leadRow && leadRow.values.length >= 3) {
-    figures.push({
-      value: formatMetric(leadRow.median, metric.unit),
-      label: `${metric.label} median ${leadRow.method}`,
-      note: `dari ${leadRow.values.length} paper yang melaporkan`,
-    });
+  for (const k of metrics.slice(0, 2)) {
+    const m = metric(k.key);
+    for (const row of (m?.rows ?? []).slice(0, 2)) {
+      if (!m || row.values.length < 3) continue;
+      figures.push({
+        id: `${k.key}:${row.method}`,
+        value: formatMetric(row.median, m.unit),
+        label: `${m.label} median ${row.method}`,
+        note: `dari ${row.values.length} paper yang melaporkan`,
+      });
+    }
   }
   if (supervisors?.[0]) {
     figures.push({
+      id: "pembimbing",
       value: supervisors[0].count.toLocaleString(ID),
       label: `dibimbing ${supervisors[0].name}`,
       note: "pembimbing paling sering",
     });
   }
-
-  // Comparison table: the six best-ranked papers.
-  const table: Report["table"] = papers.length
-    ? {
-        metricLabel: metric ? metric.label : null,
-        rows: papers.slice(0, 6).map((p) => {
-          const attr = input.attributes.get(p.id);
-          const best = bestPerPaper.get(p.id);
-          return {
-            n: p.n,
-            methods: [...(methodsByPaper.get(p.id)?.values() ?? [])]
-              .slice(0, 3)
-              .map((m) => m.label),
-            data: attr?.dataSource ?? null,
-            metric: best ? { display: best.display, quote: best.quote } : null,
-          };
-        }),
-      }
-    : null;
-
-  // Per-paper details for the reference panel, from the same attributes as the blocks.
-  const supsByPaper = new Map<number, string[]>();
-  for (const s of input.supervisors) {
-    if (!relevantIds.has(s.catalogId)) continue;
-    const list = supsByPaper.get(s.catalogId) ?? [];
-    if (!list.includes(s.name)) list.push(s.name);
-    supsByPaper.set(s.catalogId, list);
+  const latest = years.at(-1);
+  if (latest && years.length >= 3) {
+    const recent = withYear.filter(
+      (p) => (p.year as number) >= latest - 2,
+    ).length;
+    figures.push({
+      id: "terbaru",
+      value: recent.toLocaleString(ID),
+      label: `paper ${latest - 2}–${latest}`,
+      note: `${percentOf(recent, relevant)}% dari paper relevan`,
+    });
   }
-  const detailed: ReportPaper[] = papers.map((p) => {
-    const best = bestPerPaper.get(p.id);
-    return {
-      ...p,
-      supervisors: supsByPaper.get(p.id) ?? [],
-      methods: [...(methodsByPaper.get(p.id)?.values() ?? [])]
-        .slice(0, 3)
-        .map((m) => m.label),
-      data: input.attributes.get(p.id)?.dataSource ?? null,
-      metric: best ? { display: best.display, quote: best.quote } : null,
-    };
+
+  // Per-paper details (reference panel), with the most reported metric.
+  const lead = metrics[0]?.key;
+  const papers: ReportPaper[] = base.map((p) => ({
+    ...p,
+    supervisors: supsByPaper.get(p.id) ?? [],
+    methods: methodsOf(p.id),
+    data: input.attributes.get(p.id)?.dataSource ?? null,
+    metric: lead ? bestOf(p.id, lead) : null,
+  }));
+
+  return {
+    input,
+    papers,
+    methodCounts,
+    methodKey,
+    trend,
+    metrics,
+    metric,
+    bestOf,
+    methodsOf,
+    supervisors,
+    researchTypes,
+    figures,
+  };
+}
+
+/** Comparison rows for chosen papers; the metric column uses the given metric. */
+export function tableRows(
+  a: Analysis,
+  ns: number[],
+  metricKey: MetricKey | null,
+): NonNullable<Report["table"]>["rows"] {
+  const byN = new Map(a.papers.map((p) => [p.n, p]));
+  return ns.flatMap((n) => {
+    const p = byN.get(n);
+    if (!p) return [];
+    return [
+      {
+        n,
+        methods: a.methodsOf(p.id),
+        data: a.input.attributes.get(p.id)?.dataSource ?? null,
+        metric: metricKey ? a.bestOf(p.id, metricKey) : null,
+        findings: a.input.attributes.get(p.id)?.findings ?? null,
+      },
+    ];
   });
+}
+
+// ── Build ────────────────────────────────────────────────────────────
+
+/** The fixed report (used when the composer is off, and as its defaults). */
+export function buildReport(input: BuildInput): Report {
+  const a = analyse(input);
+  const relevant = a.papers.length;
+  const topMethods = a.methodCounts.slice(0, 6).filter((m) => m.count >= 2);
+  const leading = topMethods[0];
+  const lead = a.metrics[0];
+  const metric = lead && lead.papers >= 3 ? a.metric(lead.key) : null;
+
+  // Key figures (at most four): relevant, leading method, its metric, top supervisor.
+  const pick = (id: string) => a.figures.find((f) => f.id === id);
+  const leadRow = metric?.rows[0];
+  const figures = [
+    pick("relevan"),
+    leading ? pick(`metode:${leading.label}`) : undefined,
+    metric && leadRow ? pick(`${metric.metric}:${leadRow.method}`) : undefined,
+    pick("pembimbing"),
+  ]
+    .filter((f) => f !== undefined)
+    .map(({ id: _id, ...f }) => f);
 
   return {
     version: REPORT_VERSION,
@@ -467,14 +558,28 @@ export function buildReport(input: BuildInput): Report {
       screened: input.screened,
       durationMs: null,
     },
-    papers: detailed,
+    papers: a.papers,
     figures,
-    methods,
-    trend,
-    metric: metric && metric.rows.length >= 2 ? metric : null,
-    table,
-    supervisors,
-    researchTypes,
+    methods:
+      topMethods.length >= 2
+        ? {
+            items: topMethods.map((m) => ({ label: m.label, count: m.count })),
+          }
+        : null,
+    trend: leading ? a.trend(leading.key) : null,
+    metric,
+    table: a.papers.length
+      ? {
+          metricLabel: metric ? metric.label : null,
+          rows: tableRows(
+            a,
+            a.papers.slice(0, 6).map((p) => p.n),
+            lead && lead.papers >= 3 ? lead.key : null,
+          ).map(({ findings: _f, ...r }) => r),
+        }
+      : null,
+    supervisors: a.supervisors,
+    researchTypes: a.researchTypes,
     gaps: null,
     followUps: null,
   };

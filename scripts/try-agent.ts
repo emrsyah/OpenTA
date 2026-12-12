@@ -36,7 +36,11 @@ while (true) {
   for (const line of lines.filter(Boolean)) {
     const e = JSON.parse(line);
     counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
-    if (e.type === "answer_token" && !firstToken) firstToken = Date.now() - t0;
+    if (
+      (e.type === "answer_token" || e.type === "report_layout") &&
+      !firstToken
+    )
+      firstToken = Date.now() - t0;
     if (e.type === "research_step")
       console.log(`step ${e.step.id} ${e.step.status} ${e.step.detail ?? ""}`);
     if (e.type === "error") console.log("ERROR", e.content);
@@ -62,7 +66,18 @@ if (done) {
   console.log(
     `cited ${cited.join(",")}; missing from sources: ${cited.filter((n) => !nums.includes(n)).join(",") || "none"}`,
   );
-  console.log(`report in done: ${done.report ? "yes" : "no"}`);
+  const report = done.report as {
+    headline?: string;
+    layout?: Array<Record<string, unknown>> | null;
+  } | null;
+  console.log(`report in done: ${report ? "yes" : "no"}`);
+  if (report?.layout) {
+    console.log(`headline: ${report.headline}`);
+    for (const b of report.layout)
+      console.log(
+        `  block ${b.type}${b.type === "text" ? ` (${String(b.heading ?? "")}) ${String(b.markdown).length} chars` : ""}${"title" in b ? ` "${b.title}"` : ""}`,
+      );
+  }
   console.log(`\n${text.slice(0, 600)}…`);
 }
 process.exit(0);

@@ -76,7 +76,13 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
     - Dicek di browser (login, ego-browser, 2026-12-12): Mendalam end to end (18 dtk), reload tanpa kirim ulang, pertanyaan lanjutan, dua tema, lebar ponsel, kartu sitasi saat hover.
     - Diperbaiki dari pengecekan itu: pertanyaan pertama "Dihentikan" di dev (Strict Mode membatalkan fetch), kirim saat sesi belum siap hilang ("Memeriksa akun…" macet), Ringkasan yang menceritakan proses alih-alih menjawab, prosa yang membahas tata letak halaman, sitasi mentah "[2][4]" di jawaban yang ditulis dari jawaban sebelumnya (sekarang memakai paper jawaban itu; nomor tanpa paper tidak ditampilkan), angka tabel "86.38%" → "86,4%", "pakai svm", mode composer hilang setelah reload, agent Cepat tidak melihat data pembimbing.
     - Belum: Bagikan, Ekspor, Simpan ke koleksi, "Buka di Literatur review" (belum ada backend). Di ponsel, pilihan composer dock memakan 3 baris; rapatkan nanti.
-  - [ ] Panel referensi (chip sitasi dibuka; sekarang popover per chip)
+  - [x] Panel referensi: baris "Referensi · N paper" di bawah jawaban; panel kanan 440px (≥1280px) atau sheet; Dikutip/Semua, urut kecocokan/terbaru, salin sitasi APA, ekspor .txt. Detail per paper (pembimbing, metode, metrik, data) disimpan di laporan; laporan lama tanpa detail tetap tampil.
+    - Belum: simpan ke koleksi (menunggu backend koleksi)
+  - [x] Jawaban tersusun dinamis (`report/compose.ts`): AI memilih blok per pertanyaan dari katalog (teks, angka kunci, metode, tren, metrik, tabel dengan kolom pilihan, kartu paper, kutipan, pembimbing, jenis penelitian, celah). Satu `streamText` + `Output.object` yang dialirkan; tiap blok diselesaikan di server dari `analyse()` sehingga angka grafik/tabel tidak pernah ditulis AI. Teks hanya boleh memakai angka yang ada di data: jika tidak, ditulis ulang sekali, lalu kalimatnya dipotong. Disimpan sebagai `report.layout` + `headline`; laporan lama tetap memakai tata letak tetap. BAB 2 dan Sitasi tetap memakai penulis biasa.
+    - Diukur: blok pertama ±1 dtk setelah mulai menyusun, seluruh tata letak 4–5 dtk (DeepSeek v4.1 Flash)
+    - Celah riset diberi batas 25 dtk (pernah macet 5 menit dan menahan jawaban)
+    - [ ] Pertanyaan lanjutan yang sama persis dengan sebelumnya masih dirutekan ke jalur cepat (teks biasa); jalur cepat belum memakai blok
+  - [x] Perbaikan: `get_paper_details` di jalur cepat selalu gagal (`id = ANY(list)`); sekarang `inArray`
   - [x] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
   - [ ] Latensi pencarian: tiap `search()` ±2–6 dtk, terikat pada perjalanan bolak-balik ke Supabase, bukan kueri (EXPLAIN: 100 ms). Kandidat: region DB/server yang sama, atau RPC satu fungsi.
 - [ ] 4.2 Literatur review

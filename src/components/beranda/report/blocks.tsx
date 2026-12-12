@@ -22,7 +22,11 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { formatMetric } from "@/lib/research/report/build";
-import type { Report, ReportPaper } from "@/lib/research/report/schema";
+import type {
+  Report,
+  ReportPaper,
+  TABLE_COLUMNS,
+} from "@/lib/research/report/schema";
 import { cn } from "@/lib/utils";
 import { citeLabel } from "./citations";
 
@@ -215,18 +219,26 @@ export const TrendColumns = memo(function TrendColumns({
 }) {
   const max = Math.max(1, ...trend.years.map((y) => y.a + y.b));
   const HEIGHT = 120;
+  // No series B: one series, all papers per year.
+  const split = trend.seriesB !== "";
   return (
     <ChartCard
       title="Tren per tahun"
-      description={`Paper per tahun, ${trend.seriesA.charAt(0).toLowerCase()}${trend.seriesA.slice(1)} dibanding yang lain`}
+      description={
+        split
+          ? `Paper per tahun, ${trend.seriesA.charAt(0).toLowerCase()}${trend.seriesA.slice(1)} dibanding yang lain`
+          : "Jumlah paper per tahun"
+      }
       chart={
         <div className="flex flex-col gap-3">
-          <Legend
-            items={[
-              { label: trend.seriesA, className: "bg-viz-1" },
-              { label: trend.seriesB, className: "bg-viz-2" },
-            ]}
-          />
+          {split && (
+            <Legend
+              items={[
+                { label: trend.seriesA, className: "bg-viz-1" },
+                { label: trend.seriesB, className: "bg-viz-2" },
+              ]}
+            />
+          )}
           <div className="flex items-end gap-2 border-b-[0.5px] border-line">
             {trend.years.map((y) => {
               const total = y.a + y.b;
@@ -243,7 +255,11 @@ export const TrendColumns = memo(function TrendColumns({
                     className="flex w-full max-w-9 flex-col gap-0.5"
                     style={{ height: (total / max) * HEIGHT }}
                     role="img"
-                    aria-label={`${y.year}: ${trend.seriesA} ${y.a}, ${trend.seriesB} ${y.b}`}
+                    aria-label={
+                      split
+                        ? `${y.year}: ${trend.seriesA} ${y.a}, ${trend.seriesB} ${y.b}`
+                        : `${y.year}: ${y.a} paper`
+                    }
                   >
                     {y.a > 0 && (
                       <span
@@ -279,8 +295,12 @@ export const TrendColumns = memo(function TrendColumns({
       }
       table={
         <DataTable
-          head={["Tahun", trend.seriesA, trend.seriesB]}
-          rows={trend.years.map((y) => [y.year, y.a, y.b])}
+          head={
+            split ? ["Tahun", trend.seriesA, trend.seriesB] : ["Tahun", "Paper"]
+          }
+          rows={trend.years.map((y) =>
+            split ? [y.year, y.a, y.b] : [y.year, y.a],
+          )}
         />
       }
     />
@@ -407,34 +427,84 @@ function QuoteCell({ display, quote }: { display: string; quote: string }) {
   );
 }
 
+type TableColumn = (typeof TABLE_COLUMNS)[number];
+const DEFAULT_COLUMNS: TableColumn[] = ["methods", "data", "metric", "year"];
+
 export const ComparisonTable = memo(function ComparisonTable({
   table,
   papers,
   relevant,
+  title = "Tabel perbandingan",
+  columns = DEFAULT_COLUMNS,
 }: {
   table: NonNullable<Report["table"]>;
   papers: ReportPaper[];
   relevant: number;
+  title?: string;
+  columns?: TableColumn[];
 }) {
   const byN = new Map(papers.map((p) => [p.n, p]));
-  const head = [
-    "Paper",
-    "Metode",
-    "Data",
-    table.metricLabel ?? "Hasil",
-    "Tahun",
-  ];
+  const label: Record<TableColumn, string> = {
+    methods: "Metode",
+    data: "Data",
+    metric: table.metricLabel ?? "Hasil",
+    year: "Tahun",
+    findings: "Temuan",
+  };
+  const head = ["Paper", ...columns.map((c) => label[c])];
+  const cell = (
+    c: TableColumn,
+    r: (typeof table.rows)[number],
+    year: number | null,
+  ) => {
+    switch (c) {
+      case "methods":
+        return (
+          <span className="text-ink-11">{r.methods.join(", ") || "–"}</span>
+        );
+      case "data":
+        return (
+          <span
+            className="line-clamp-2 text-ink-11"
+            title={r.data ?? undefined}
+          >
+            {r.data ?? "–"}
+          </span>
+        );
+      case "metric":
+        return r.metric ? (
+          <QuoteCell {...r.metric} />
+        ) : (
+          <span className="text-ink-10">–</span>
+        );
+      case "year":
+        return <span className="text-ink-11 tabular-nums">{year ?? "–"}</span>;
+      case "findings":
+        return (
+          <span
+            className="line-clamp-3 text-ink-11"
+            title={r.findings ?? undefined}
+          >
+            {r.findings ?? "–"}
+          </span>
+        );
+    }
+  };
   return (
     <Card className="gap-3 px-0 pb-4">
       <CardHeader className="px-5">
-        <CardTitle className="text-row">Tabel perbandingan</CardTitle>
+        <CardTitle className="text-row">{title}</CardTitle>
         <CardDescription>
-          {table.rows.length} dari {fmt(relevant)} paper, diurutkan menurut
-          kecocokan
+          {table.rows.length} dari {fmt(relevant)} paper
         </CardDescription>
       </CardHeader>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-170 text-meta">
+        <table
+          className={cn(
+            "w-full text-meta",
+            columns.length > 2 ? "min-w-170" : "min-w-120",
+          )}
+        >
           <thead>
             <tr className="h-9 border-y-[0.5px] border-line text-left">
               {head.map((h, i) => (
@@ -468,24 +538,17 @@ export const ComparisonTable = memo(function ComparisonTable({
                       {citeLabel({ ...p, year: null })} · {p.kind}
                     </p>
                   </td>
-                  <td className="py-2.5 pr-3 text-ink-11">
-                    {r.methods.join(", ") || "–"}
-                  </td>
-                  <td className="py-2.5 pr-3 text-ink-11">
-                    <span className="line-clamp-2" title={r.data ?? undefined}>
-                      {r.data ?? "–"}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-3">
-                    {r.metric ? (
-                      <QuoteCell {...r.metric} />
-                    ) : (
-                      <span className="text-ink-10">–</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 pr-5 text-ink-11 tabular-nums">
-                    {p.year ?? "–"}
-                  </td>
+                  {columns.map((c, i) => (
+                    <td
+                      key={c}
+                      className={cn(
+                        "py-2.5 pr-3",
+                        i === columns.length - 1 && "pr-5",
+                      )}
+                    >
+                      {cell(c, r, p.year)}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
@@ -493,7 +556,10 @@ export const ComparisonTable = memo(function ComparisonTable({
         </table>
       </div>
       <p className="px-5 text-tag text-ink-10">
-        Kolom diisi dari abstrak; klik angka untuk melihat kutipannya.
+        Kolom diisi dari abstrak
+        {columns.includes("metric")
+          ? "; klik angka untuk melihat kutipannya."
+          : "."}
       </p>
     </Card>
   );
@@ -591,6 +657,88 @@ export const ResearchTypesCard = memo(function ResearchTypesCard({
     </Card>
   );
 });
+
+// ── Papers and quotes (composed answers) ─────────────────────────────
+
+/** A few papers the answer points to, each with its own finding sentence. */
+export const PaperCards = memo(function PaperCards({
+  title,
+  items,
+  papers,
+}: {
+  title: string;
+  items: Array<{ n: number; finding: string | null }>;
+  papers: ReportPaper[];
+}) {
+  const byN = new Map(papers.map((p) => [p.n, p]));
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <h2 id={headingId} className="text-card-title font-medium text-ink-12">
+        {title}
+      </h2>
+      <div className={cn("grid gap-3", items.length > 1 && "md:grid-cols-2")}>
+        {items.map((it) => {
+          const p = byN.get(it.n);
+          if (!p) return null;
+          return (
+            <Card key={it.n} className="gap-2 p-4">
+              <p className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex size-5.5 shrink-0 items-center justify-center rounded-full bg-control-selected text-tag font-medium text-ink-12 shadow-raised tabular-nums">
+                  {p.n}
+                </span>
+                <span className="line-clamp-3 text-row font-medium text-ink-12">
+                  {p.title}
+                </span>
+              </p>
+              <p className="text-tag text-ink-10">
+                {citeLabel(p)} · {p.kind}
+              </p>
+              {it.finding && (
+                <p className="line-clamp-4 text-meta text-ink-11">
+                  {it.finding}
+                </p>
+              )}
+              {p.accessLink && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="-ml-2 self-start"
+                  asChild
+                >
+                  <Link href={p.accessLink} target="_blank" rel="noreferrer">
+                    <ArrowRightIcon />
+                    Buka paper
+                  </Link>
+                </Button>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+    </section>
+  );
+});
+
+/** One paper's own finding, as it wrote it. */
+export function PaperQuote({
+  text,
+  paper,
+}: {
+  text: string;
+  paper: ReportPaper | undefined;
+}) {
+  return (
+    <figure className="flex flex-col gap-2 border-l-2 border-ink-9 py-0.5 pl-4">
+      <blockquote className="text-read text-ink-12">{text}</blockquote>
+      {paper && (
+        <figcaption className="text-meta text-ink-10">
+          [{paper.n}] {citeLabel(paper)}, {paper.title}
+        </figcaption>
+      )}
+    </figure>
+  );
+}
 
 // ── Research gaps ────────────────────────────────────────────────────
 
