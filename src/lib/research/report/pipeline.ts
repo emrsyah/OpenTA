@@ -93,12 +93,12 @@ const planSchema = z.object({
   mode: z
     .enum(["report", "chat"])
     .describe(
-      "report: the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview), including a follow-up that compares, counts, finds or goes deeper into papers. chat: greetings, questions about you, or a follow-up that only rephrases, explains, shortens or reformats the previous answer without new papers.",
+      "report: the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview), including a follow-up that compares, counts, finds or goes deeper into papers, a follow-up that asks something new about the earlier topic ('siapa pembimbing topik ini', 'tahun berapa saja'), and a question asked again (answer it fresh). chat: greetings, questions about you, or a follow-up that only rephrases, explains, shortens or reformats the previous answer without new papers.",
     ),
   queries: z
     .array(z.string())
     .describe(
-      "For report: 2 to 3 concise English search queries for the topic, the first one the most direct, the others synonyms or sub-topics. Empty for chat.",
+      "For report: 2 to 3 concise English search queries for the topic, the first one the most direct, the others synonyms or sub-topics. When the question points back ('topik ini', 'tadi'), take the topic from the conversation. Empty for chat.",
     ),
   year_from: z
     .number()

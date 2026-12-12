@@ -11,10 +11,26 @@ const question =
   process.argv[3] ??
   "Metode apa yang dipakai untuk deteksi hoaks bahasa Indonesia?";
 
+// --repeat: the same question was already asked and answered earlier in the thread.
+const repeat = process.argv.includes("--repeat");
+const messages = [
+  ...(repeat
+    ? [
+        { role: "user" as const, content: question },
+        {
+          role: "assistant" as const,
+          content:
+            "Di katalog ini belum ada skripsi yang membandingkan keduanya langsung. Sisi pertama memakai ulasan Google Play Store [1]; sisi kedua memakai TF-IDF dengan SMOTE [2].",
+        },
+      ]
+    : []),
+  { role: "user" as const, content: question },
+];
+
 const t0 = Date.now();
 const stream = await streamAgentResponse({
   question,
-  messages: [{ role: "user", content: question }],
+  messages,
   isIncognito: true,
   scope: { kinds: ["skripsi"] },
   depth,
