@@ -41,7 +41,7 @@ export const primaryNav: NavItem[] = [
     label: "Literatur review",
     href: "/literatur-review",
     icon: FilesIcon,
-    ready: false,
+    ready: true,
   },
   {
     label: "Jelajah katalog",
