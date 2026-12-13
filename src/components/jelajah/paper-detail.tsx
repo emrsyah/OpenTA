@@ -160,7 +160,7 @@ export function PaperDetail({ paper }: { paper: Paper }) {
             <Badge variant="tag">{paper.kindLabel}</Badge>
             {meta && <span className="tabular-nums">{meta}</span>}
           </div>
-          <h1 className="text-page text-balance text-ink-12 md:text-[26px] md:leading-8">
+          <h1 className="text-page font-medium text-balance text-ink-12 md:text-[26px] md:leading-8">
             {paper.title}
           </h1>
           {paper.authors.length > 0 && (
