@@ -117,7 +117,7 @@ export function InsightPanel({
                 <ul className="flex flex-col gap-2.5">
                   {s.supervisors.map((d) => (
                     <li key={d.label} className="flex items-center gap-2.5">
-                      <span className="grid size-7 shrink-0 place-content-center rounded-full bg-well text-[11px] font-medium text-ink-11">
+                      <span className="grid size-7 shrink-0 place-content-center rounded-full bg-well text-tag font-medium text-ink-11">
                         {initials(d.label)}
                       </span>
                       <Link
@@ -301,6 +301,7 @@ function Bibliography({
             <Button
               variant="secondary"
               size="xs"
+              className="pointer-coarse:h-11"
               onClick={() => copy(apaList(papers))}
             >
               {copyState === "done" ? <CheckIcon /> : <CopyIcon />}
@@ -312,7 +313,11 @@ function Bibliography({
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="xs">
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  className="pointer-coarse:h-11"
+                >
                   <DownloadSimpleIcon />
                   Ekspor
                   <CaretDownIcon className="text-ink-9" />
@@ -421,7 +426,7 @@ function Similar({
                 catalogIds={[p.catalogId]}
                 size="2xs"
                 align="start"
-                className="-ml-2 self-start pointer-coarse:h-9"
+                className="-ml-2 self-start pointer-coarse:h-11"
               />
             </li>
           ))}

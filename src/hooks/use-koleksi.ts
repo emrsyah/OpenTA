@@ -73,12 +73,9 @@ export function useSuggestions(
   });
 }
 
+// Filter only: revalidates in place (keeps the current list on screen meanwhile).
 const refreshSuggestions = () =>
-  mutate(
-    (key) => typeof key === "string" && key.startsWith(SUGGEST_PREFIX),
-    undefined,
-    { revalidate: true },
-  );
+  mutate((key) => typeof key === "string" && key.startsWith(SUGGEST_PREFIX));
 
 /**
  * Apply a change to both caches now, send it, then revalidate. On failure both caches

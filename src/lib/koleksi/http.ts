@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
-import { NAME_MAX } from "./types";
+import { LIBRARY_CAP, NAME_MAX } from "./types";
 
 /** The session user's id, or a 401 response. Every Koleksi route starts here. */
 export async function sessionUser(
@@ -21,7 +21,8 @@ export const json = (body: unknown, status = 200) =>
   });
 
 export const id = z.coerce.number().int().positive();
-export const ids = z.array(id).min(1).max(500);
+// "Pilih semua" can pick the whole library, so the cap matches it.
+export const ids = z.array(id).min(1).max(LIBRARY_CAP);
 export const collectionName = z.string().trim().min(1).max(NAME_MAX);
 
 /** Parsed body, or a 400 response. */

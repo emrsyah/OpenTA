@@ -50,7 +50,7 @@ export function CollectionRail({
           size="icon-2xs"
           onClick={onCreate}
           aria-label="Koleksi baru"
-          className="pointer-coarse:size-9"
+          className="pointer-coarse:size-11"
         >
           <PlusIcon />
         </Button>

@@ -29,6 +29,10 @@ import { cn } from "@/lib/utils";
 import { failed, SaveToCollection } from "./save-to-collection";
 import { useCopy } from "./use-copy";
 
+/** 16px checkbox, 44px touch target: an invisible extended hit area on touch screens. */
+export const HIT_AREA =
+  "relative pointer-coarse:after:absolute pointer-coarse:after:-inset-3.5 pointer-coarse:after:content-['']";
+
 /**
  * One saved paper (DESIGN.md "Koleksi" item): kind badge + meta, title, key-figure chips
  * (well, 12px) and methods, the note in a well (edit in place), collection labels.
@@ -77,6 +81,7 @@ export const PaperItem = memo(function PaperItem({
           checked={selected}
           onCheckedChange={(v) => onSelectedChange(p.catalogId, v === true)}
           aria-labelledby={titleId}
+          className={HIT_AREA}
         />
       </div>
 
@@ -158,14 +163,14 @@ export const PaperItem = memo(function PaperItem({
             size="2xs"
             savedLabel="Atur koleksi"
             align="start"
-            className="pointer-coarse:h-9"
+            className="pointer-coarse:h-11"
           />
           {!p.note && !editing && (
             <Button
               variant="ghost"
               size="2xs"
               onClick={() => setEditing(true)}
-              className="pointer-coarse:h-9"
+              className="pointer-coarse:h-11"
             >
               <NotePencilIcon />
               Tambah catatan

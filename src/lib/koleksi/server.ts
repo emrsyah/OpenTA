@@ -225,7 +225,8 @@ export async function getSimilar(
       from centroid,
            lateral catalog_semantic_search(
              centroid.q,
-             ((select count(*) from saved) + ${limit * 3})::int,
+             -- Enough to skip the saved ones nearby; capped so big libraries stay cheap.
+             (least((select count(*) from saved), 200) + ${limit * 3})::int,
              array[${sql.join(
                THESIS_TYPES.map((t) => sql`${t}`),
                sql`, `,
@@ -465,7 +466,9 @@ export async function deleteCollection(
   userId: string,
   id: number,
 ): Promise<boolean> {
-  await db.execute(sql`
+  // One transaction: a save racing in between can't be lost to the cascade.
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`
     with target_rows as (
       select s.id, s.catalog_id from saved_papers s
       join collections k on k.id = s.collection_id and k.user_id = ${userId}
@@ -485,11 +488,12 @@ export async function deleteCollection(
     )
     delete from saved_papers
     where id in (select id from target_rows) and id not in (select id from orphan)`);
-  // Separate statement so the cascade never sees the rows just moved out.
-  const rows = await db.execute(sql`
+    // Second statement so the cascade never sees the rows just moved out.
+    const rows = await tx.execute(sql`
     delete from collections where id = ${id} and user_id = ${userId}
     returning id`);
-  return rows.length > 0;
+    return rows.length > 0;
+  });
 }
 
 // ── Literatur review ────────────────────────────────────────────────
@@ -524,7 +528,7 @@ export async function addToReviewProject(
              (select m from base) + row_number() over (order by s.ord)::int
       from src s
       where exists (select 1 from p)
-      on conflict do nothing
+      on conflict (project_id, catalog_id) do nothing
       returning catalog_id
     ),
     touched as (

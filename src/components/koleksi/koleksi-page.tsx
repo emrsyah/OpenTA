@@ -56,7 +56,7 @@ import { CollectionRail } from "./collection-rail";
 import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyKoleksi } from "./empty-koleksi";
 import { InsightPanel } from "./insight-panel";
-import { PaperItem, PaperItemSkeleton } from "./paper-item";
+import { HIT_AREA, PaperItem, PaperItemSkeleton } from "./paper-item";
 import { failed, SaveToCollection } from "./save-to-collection";
 import { useCopy } from "./use-copy";
 
@@ -124,9 +124,14 @@ export function KoleksiPage() {
     () => sortPapers(filterPapers(inView, null, query), sort),
     [inView, query, sort],
   );
+  // Keyed on ids + names only: count changes (every save) must not re-render each row.
+  const namesKey = collections
+    .map((k) => `${k.id}\u0000${k.name}`)
+    .join("\u0001");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: namesKey stands for collections
   const names = useMemo(
     () => new Map(collections.map((k) => [k.id, k.name])),
-    [collections],
+    [namesKey],
   );
   // Picked papers that are still on screen (a removal or a search drops them).
   const pickedShown = shown.filter((p) => picked.has(p.catalogId));
@@ -539,6 +544,7 @@ function Toolbar({
         onCheckedChange={() => onPickAll(!all)}
         disabled={disabled || !shown.length}
         aria-label={all ? "Batalkan semua pilihan" : "Pilih semua paper"}
+        className={HIT_AREA}
       />
       {some ? (
         <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
@@ -551,12 +557,12 @@ function Toolbar({
             label="Masukkan ke koleksi"
             savedLabel="Masukkan ke koleksi"
             align="start"
-            className="shrink-0 pointer-coarse:h-10"
+            className="shrink-0 pointer-coarse:h-11"
           />
           <Button
             variant="ghost"
             size="xs"
-            className="shrink-0 pointer-coarse:h-10"
+            className="shrink-0 pointer-coarse:h-11"
             onClick={() => copy(apaList(picked))}
           >
             {copyState === "done" ? <CheckIcon /> : <CopyIcon />}
@@ -570,7 +576,7 @@ function Toolbar({
             <Button
               variant="ghost"
               size="xs"
-              className="shrink-0 pointer-coarse:h-10"
+              className="shrink-0 pointer-coarse:h-11"
               onClick={() => {
                 onClear();
                 koleksi
@@ -585,7 +591,7 @@ function Toolbar({
             <Button
               variant="ghost"
               size="xs"
-              className="shrink-0 text-danger-ink hover:text-danger-ink pointer-coarse:h-10"
+              className="shrink-0 text-danger-ink hover:text-danger-ink pointer-coarse:h-11"
               onClick={() => onUnsave(ids)}
             >
               <TrashIcon />
@@ -604,14 +610,14 @@ function Toolbar({
             size="icon-xs"
             onClick={onClear}
             aria-label="Batalkan pilihan"
-            className="ml-auto shrink-0 pointer-coarse:size-10"
+            className="ml-auto shrink-0 pointer-coarse:size-11"
           >
             <XIcon />
           </Button>
         </div>
       ) : (
         <>
-          <label className="field relative flex h-8 min-w-0 flex-1 items-center gap-2 px-2.5 md:max-w-80 pointer-coarse:h-10">
+          <label className="field relative flex h-8 min-w-0 flex-1 items-center gap-2 px-2.5 md:max-w-80 pointer-coarse:h-11">
             <MagnifyingGlassIcon className="size-3.5 shrink-0 text-ink-10" />
             <input
               type="search"
@@ -626,7 +632,7 @@ function Toolbar({
           <DropdownMenu>
             <DropdownMenuTrigger
               disabled={disabled}
-              className="focus-ring ml-auto flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-body text-ink-10 transition-[color] duration-150 ease-snappy hover:text-ink-12 pointer-coarse:h-10"
+              className="focus-ring ml-auto flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-body text-ink-10 transition-[color] duration-150 ease-snappy hover:text-ink-12 pointer-coarse:h-11"
             >
               <span className="max-sm:hidden">Urut:</span> {SORT_LABEL[sort]}
               <CaretDownIcon className="size-3 text-ink-9" />
@@ -675,7 +681,7 @@ function MoreBulk({
         <Button
           variant="ghost"
           size="xs"
-          className="shrink-0 pointer-coarse:h-10"
+          className="shrink-0 pointer-coarse:h-11"
         >
           Lainnya
           <CaretDownIcon className="text-ink-9" />
