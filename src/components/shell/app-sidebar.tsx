@@ -16,6 +16,7 @@ import {
   TrashIcon,
   UserCircleIcon,
 } from "@/components/icons";
+import { SidebarQuota } from "@/components/quota/quota";
 import { useShell } from "@/components/shell/shell-context";
 import {
   AlertDialog,
@@ -53,7 +54,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Sidebar from the Beranda screens: 256px on `ground`, padding 20/16, sections 20px apart.
- * Brand row → primary nav → recent chats (fills the free space, scrolls) → Integrasi MCP + user row.
+ * Brand row → primary nav → recent chats (fills the free space, scrolls) → Integrasi MCP,
+ * today's question quota + user row.
  */
 export function AppSidebar({
   variant = "desktop",
@@ -109,6 +111,7 @@ export function AppSidebar({
 
       <div className="flex flex-col gap-2">
         <NavList items={secondaryNav} />
+        <SidebarQuota />
         <UserRow />
       </div>
     </nav>

@@ -8,6 +8,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@/components/icons";
+import { quotaRefusal, refreshQuota } from "@/components/quota/quota";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -147,7 +148,10 @@ export function Matriks({
   // A job that fails twice or stops making progress is parked until "Coba lagi".
   const running = useRef(new Map<string, AbortController>());
   const [stuck, setStuck] = useState<ReadonlySet<string>>(new Set());
+  // The daily quota's message once it refuses a job: every job waits until tomorrow.
+  const [limit, setLimit] = useState<string | null>(null);
   useEffect(() => {
+    if (limit) return;
     for (const path of jobs) {
       if (running.current.has(path) || stuck.has(path)) continue;
       const ctrl = new AbortController();
@@ -161,6 +165,11 @@ export function Matriks({
               method: "POST",
               signal: ctrl.signal,
             });
+            const refused = await quotaRefusal(res);
+            if (refused) {
+              setLimit(refused);
+              return;
+            }
             if (!res.ok) throw new Error(String(res.status));
             const out = (await res.json()) as {
               filled?: number;
@@ -168,6 +177,7 @@ export function Matriks({
               remaining: number;
             };
             failures = 0;
+            refreshQuota();
             await load();
             if (!out.remaining) return;
             if (!(out.filled ?? out.enriched)) return park();
@@ -179,7 +189,7 @@ export function Matriks({
         }
       })().finally(() => running.current.delete(path));
     }
-  }, [jobs, stuck, projectId, load]);
+  }, [jobs, stuck, limit, projectId, load]);
   useEffect(() => {
     const live = running.current;
     return () => {
@@ -359,22 +369,30 @@ export function Matriks({
         </div>
       </div>
 
-      {fillFailed && (
+      {limit && jobs.length > 0 ? (
         <EmptyState
-          className="bg-danger-tint"
-          title="Sebagian sel belum bisa diisi"
-          description="Sel yang lain tetap tersimpan. Kamu juga bisa mengisinya sendiri lewat Ubah isi."
-          action={
-            <Button
-              variant="secondary"
-              size="sm"
-              className="max-md:h-11"
-              onClick={() => setStuck(new Set())}
-            >
-              Coba lagi
-            </Button>
-          }
+          className="bg-warning-tint [&_p:first-of-type]:text-warning-ink"
+          title="Pengisian sel dijeda"
+          description={`${limit} Sel yang sudah terisi tetap tersimpan, dan kamu bisa mengisi sisanya sendiri lewat Ubah isi.`}
         />
+      ) : (
+        fillFailed && (
+          <EmptyState
+            className="bg-danger-tint"
+            title="Sebagian sel belum bisa diisi"
+            description="Sel yang lain tetap tersimpan. Kamu juga bisa mengisinya sendiri lewat Ubah isi."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                className="max-md:h-11"
+                onClick={() => setStuck(new Set())}
+              >
+                Coba lagi
+              </Button>
+            }
+          />
+        )
       )}
       {failed && !matrix ? (
         <EmptyState

@@ -8,6 +8,7 @@
 import { nanoid } from "nanoid";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatFilters } from "@/components/chat/chat-filter-types";
+import { quotaRefusal, refreshQuota } from "@/components/quota/quota";
 import { isFormat } from "@/lib/research/answer-options";
 import {
   parseReport,
@@ -15,6 +16,9 @@ import {
   type ReportExtra,
   type ResearchStep,
 } from "@/lib/research/report/schema";
+
+/** A question the daily AI quota refused; its message is the server's. */
+class QuotaError extends Error {}
 
 export interface ThreadSource {
   id: string;
@@ -39,6 +43,8 @@ export interface Turn {
   report: Report | null;
   steps: ResearchStep[];
   error: string | null;
+  /** Refused by the daily AI quota (the error says why), not a broken answer. */
+  limited?: boolean;
   durationMs: number | null;
   startedAt: number;
 }
@@ -179,8 +185,11 @@ export function useResearchThread({
           }),
         });
         if (res.status === 401) throw new Error("Masuk dulu untuk bertanya.");
+        const refused = await quotaRefusal(res);
+        if (refused) throw new QuotaError(refused);
         if (!res.ok || !res.body)
           throw new Error(`Permintaan gagal (${res.status}).`);
+        refreshQuota();
 
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
@@ -308,6 +317,7 @@ export function useResearchThread({
           ...t,
           status: "failed",
           error: error instanceof Error ? error.message : String(error),
+          limited: error instanceof QuotaError,
           steps: t.steps.map((s) =>
             s.status === "active" ? { ...s, status: "failed" } : s,
           ),

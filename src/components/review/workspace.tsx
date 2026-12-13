@@ -40,7 +40,8 @@ export function ReviewWorkspace({
   initial: ReviewView;
   initialTab: Tab;
 }) {
-  const { review, screen, retryScreen, decide } = useReview(initial);
+  const { review, screen, screenNote, retryScreen, decide } =
+    useReview(initial);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [filter, setFilter] = useState<Decision>("pending");
   const counts = countsOf(review);
@@ -130,6 +131,7 @@ export function ReviewWorkspace({
           <Ringkasan
             review={review}
             screen={screen}
+            screenNote={screenNote}
             onRetry={retryScreen}
             onOpen={(next) => {
               if (next) setFilter(next);
@@ -142,6 +144,7 @@ export function ReviewWorkspace({
           <Saring
             review={review}
             screen={screen}
+            screenNote={screenNote}
             onRetry={retryScreen}
             onDecide={decide}
             filter={filter}

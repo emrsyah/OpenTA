@@ -14,6 +14,7 @@ import {
   ProgramCombobox,
   StageSelect,
 } from "@/components/profile/profile-controls";
+import { QuotaList } from "@/components/quota/quota";
 import { TopBar } from "@/components/shell/top-bar";
 import {
   Avatar,
@@ -40,6 +41,7 @@ import { SessionsSection } from "./sessions-section";
 const SECTIONS = [
   { id: "profil", label: "Profil" },
   { id: "studi", label: "Studi" },
+  { id: "kuota", label: "Kuota AI" },
   { id: "tampilan", label: "Tampilan" },
   { id: "sesi", label: "Sesi" },
 ] as const;
@@ -121,6 +123,13 @@ export function AkunPage() {
               )}
             />
           )}
+          <Section
+            id="kuota"
+            title="Kuota AI"
+            description="Batas harian supaya OpenTA tetap bisa dipakai gratis oleh semua. Terisi penuh lagi setiap pukul 00.00 WIB. Jelajah, Dosen dan Koleksi tidak memakai kuota."
+          >
+            <QuotaList />
+          </Section>
           <Section
             id="tampilan"
             title="Tampilan"
