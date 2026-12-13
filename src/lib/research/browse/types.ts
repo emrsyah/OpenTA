@@ -2,7 +2,7 @@
  * What the Jelajah pages receive from the server. Every number here is counted in SQL
  * over real rows; every reason comes from a retrieval or filter signal. Client-safe.
  */
-import type { WorkKind } from "../types";
+import type { SearchFilters, WorkKind } from "../types";
 import type { TopicPosition } from "./metrics";
 import type { BrowseState } from "./params";
 
@@ -159,4 +159,6 @@ export interface BrowseData {
   facets: BrowseFacets;
   insight: BrowseInsight | null;
   gap: GapData | null;
+  /** The same filters as search scope, for handing the question to Beranda. */
+  scope?: SearchFilters;
 }

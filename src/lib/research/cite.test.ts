@@ -1,7 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { bibtexCitation, ieeeCitation } from "./cite";
 import { figureRanges, splitRanges } from "./highlight";
-import { splitTitle } from "./title";
+import { splitTitle, tidyName } from "./title";
+
+describe("tidyName", () => {
+  test("all-caps names become name case; others stay", () => {
+    expect(tidyName("ANANDITA  PRAKARSA MAULIDA")).toBe(
+      "Anandita Prakarsa Maulida",
+    );
+    expect(tidyName("MUH. RIZKY O'NEIL-PUTRA")).toBe("Muh. Rizky O'Neil-Putra");
+    expect(tidyName("Rizky deVries")).toBe("Rizky deVries");
+  });
+});
 
 describe("splitTitle", () => {
   test("splits the submission form off", () => {

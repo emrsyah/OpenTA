@@ -4,6 +4,22 @@
  * Jurnal" (sometimes cut short or doubled). That is catalog bookkeeping, not part of the
  * title: it is split off for display and shown as its own field.
  */
+/**
+ * Author names are often stored in capitals ("ANANDITA PRAKARSA MAULIDA"). Names, unlike
+ * titles, carry no acronyms, so an all-caps name is shown in name case. Mixed-case names
+ * are left exactly as catalogued.
+ */
+export function tidyName(name: string): string {
+  const clean = name.replace(/\s+/g, " ").trim();
+  if (!/\p{Lu}/u.test(clean) || clean !== clean.toUpperCase()) return clean;
+  return clean
+    .toLowerCase()
+    .replace(
+      /(^|[\s'’.-])(\p{L})/gu,
+      (_, sep: string, ch: string) => sep + ch.toUpperCase(),
+    );
+}
+
 const FORM_RE = /\s+-\s+Dalam bentuk\b(.*)$/i;
 
 export function splitTitle(raw: string): {
