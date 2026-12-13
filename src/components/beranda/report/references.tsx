@@ -21,6 +21,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
+import { downloadText } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { apaCitation, type CitedRef } from "./citations";
 
@@ -54,17 +55,6 @@ type Sort = "match" | "newest";
 /** Papers that can be saved (catalog id known), in list order. */
 function catalogIdsOf(list: CitedRef[]): number[] {
   return [...new Set(list.flatMap((p) => (p.id ? [p.id] : [])))];
-}
-
-function downloadText(name: string, text: string) {
-  const url = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
