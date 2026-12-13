@@ -84,7 +84,10 @@ export function CountBars({
     <ul className={cn("flex flex-col gap-1.5", className)}>
       {rows.map((r, i) => (
         <li key={r.label} className="flex items-center gap-2 text-tag">
-          <span className="w-24 shrink-0 truncate text-ink-11" title={r.label}>
+          <span
+            className="w-[42%] max-w-24 shrink-0 truncate text-ink-11"
+            title={r.label}
+          >
             {r.label}
           </span>
           <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-viz-track">

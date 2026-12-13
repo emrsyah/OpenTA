@@ -1,7 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import { bibtexCitation, ieeeCitation } from "./cite";
 import { figureRanges, splitRanges } from "./highlight";
-import { splitTitle, tidyName } from "./title";
+import { splitTitle, thesisAuthors, tidyName } from "./title";
+
+describe("thesisAuthors", () => {
+  test("'FAMILY, GIVEN' is one author; longer lists split", () => {
+    expect(thesisAuthors("SAFITRI, AMALIA AGUSDINA")).toEqual([
+      "Safitri, Amalia Agusdina",
+    ]);
+    expect(thesisAuthors("Rizky Pratama")).toEqual(["Rizky Pratama"]);
+    expect(thesisAuthors("A B, C D, E F")).toEqual(["A B", "C D", "E F"]);
+    expect(thesisAuthors(null)).toEqual([]);
+  });
+});
 
 describe("tidyName", () => {
   test("all-caps names become name case; others stay", () => {

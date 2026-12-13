@@ -26,7 +26,9 @@ function Tile({
         <span className="truncate text-lg leading-6 font-medium text-ink-12 tabular-nums">
           {value}
         </span>
-        <span className="truncate text-tag text-ink-10">{label}</span>
+        <span className="truncate text-tag text-ink-10" title={label}>
+          {label}
+        </span>
       </div>
       {children}
     </div>

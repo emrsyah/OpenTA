@@ -20,6 +20,18 @@ export function tidyName(name: string): string {
     );
 }
 
+/**
+ * Authors of a thesis. A thesis has one author, and about 140 rows store it as
+ * "FAMILY, GIVEN"; splitting on ", " would make that two people. Only a value with
+ * several commas is a list.
+ */
+export function thesisAuthors(raw: string | null | undefined): string[] {
+  const value = raw?.replace(/\s+/g, " ").trim();
+  if (!value) return [];
+  const parts = value.split(", ").filter(Boolean);
+  return (parts.length === 2 ? [value] : parts).map(tidyName);
+}
+
 const FORM_RE = /\s+-\s+Dalam bentuk\b(.*)$/i;
 
 export function splitTitle(raw: string): {

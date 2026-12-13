@@ -13,7 +13,7 @@ import {
   programOf,
   THESIS_KINDS,
 } from "../catalog-meta";
-import { splitTitle, tidyName } from "../title";
+import { splitTitle, thesisAuthors } from "../title";
 import { RESEARCH_TYPE_LABEL, textArray } from ".";
 import { BOUNDED_METRICS, type MetricRow, topicPosition } from "./metrics";
 import type {
@@ -180,9 +180,7 @@ export async function getPaperDetail(id: number): Promise<PaperDetail | null> {
     similar.push({
       id: s.id,
       title: t,
-      authors: s.author
-        ? s.author.split(", ").filter(Boolean).map(tidyName)
-        : [],
+      authors: thesisAuthors(s.author),
       year: s.year,
       kindLabel: KIND_LABEL[kindOf(s.catalog_type)],
       figure: s.figure ?? null,
@@ -218,7 +216,7 @@ export async function getPaperDetail(id: number): Promise<PaperDetail | null> {
     id: p.id,
     title,
     form,
-    authors: p.author ? p.author.split(", ").filter(Boolean).map(tidyName) : [],
+    authors: thesisAuthors(p.author),
     year: p.year,
     kind,
     kindLabel: KIND_LABEL[kind],

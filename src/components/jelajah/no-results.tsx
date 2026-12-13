@@ -140,7 +140,7 @@ export function NoResults({
           </p>
         </header>
 
-        {gap.terms.length > 0 && (
+        {keywords && gap.terms.length > 0 && (
           <Card title="Kata kunci dipecah">
             <TermBars gap={gap} />
           </Card>
@@ -148,6 +148,10 @@ export function NoResults({
 
         {gap.loosen.length > 0 && (
           <Card title="Coba longgarkan">
+            <p className="-mt-1.5 text-tag text-ink-10">
+              Jumlahnya TA yang memuat semua kata pencarianmu setelah
+              dilonggarkan.
+            </p>
             <ul className="-mx-2 flex flex-col">
               {gap.loosen.map((l) => (
                 <li key={l.label}>

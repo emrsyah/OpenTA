@@ -20,7 +20,7 @@ import { loadPrograms, loadThesisYears, type Program } from "../programs";
 import { normaliseMethod } from "../report/build";
 import { filterConditions, search } from "../search";
 import { keywordTerms } from "../stopwords";
-import { splitTitle, tidyName } from "../title";
+import { splitTitle, thesisAuthors } from "../title";
 import type { SearchFilters, WorkKind } from "../types";
 import { gapReason } from "./gap";
 import { BOUNDED_METRICS, type MetricRow, mostReported } from "./metrics";
@@ -235,7 +235,7 @@ function baseItem(
   return {
     ...c,
     title: splitTitle(c.title).title,
-    authors: c.authors.map(tidyName),
+    authors: thesisAuthors(c.authors.join(", ")),
     kindLabel: KIND_LABEL[c.kind],
     hasAttributes: !!attr?.has_attr,
     figures: figuresOf(attr),
