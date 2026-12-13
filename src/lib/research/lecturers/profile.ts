@@ -177,7 +177,8 @@ export async function getLecturerProfile(
       .filter((c) => isLecturerName(c.name))
       .slice(0, COLLEAGUES)
       .map((c) => ({ ...c, displayName: formatLecturerName(c.name) })),
-    theses,
+    // Per-thesis methods and type are already aggregated above; keep the payload small.
+    theses: theses.map(({ methods, researchType, kind, ...t }) => t),
     context: ctx
       ? {
           query: topic ? null : query,

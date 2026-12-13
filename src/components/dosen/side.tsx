@@ -193,7 +193,7 @@ export function CompareTable({
               l.similarityRank !== null
                 ? `ke-${l.similarityRank}`
                 : l.similarity !== null
-                  ? "di luar 80 besar"
+                  ? "tidak di urutan atas"
                   : "–",
             num: (l: LecturerCardData) =>
               l.similarityRank !== null ? -l.similarityRank : null,

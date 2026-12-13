@@ -132,11 +132,13 @@ export function formatLecturerName(name: string): string {
  */
 export function lecturerHref(
   displayName: string,
-  context?: { q?: string; topik?: string },
+  context?: { q?: string; topik?: string; prodi?: string },
 ): string {
   const params = new URLSearchParams();
   if (context?.q) params.set("q", context.q);
   if (context?.topik) params.set("topik", context.topik);
+  // Not used by the profile; carried so "Kembali ke hasil" restores the filter.
+  if (context?.prodi) params.set("prodi", context.prodi);
   const qs = params.toString();
   return `/dosen/${encodeURIComponent(displayName)}${qs ? `?${qs}` : ""}`;
 }

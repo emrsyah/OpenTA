@@ -216,8 +216,10 @@ export async function findLecturers(
         toCard(r, null, mode, facts.years, whyListed(r, facts.latestYear)),
       );
   } else {
+    // With a prodi filter the pool is only part of all lecturers, so a rank counted in it
+    // would understate "ke-N dari semua dosen": leave the rank out then.
     const ranked = rankLecturers(rows, {
-      similarityCutoff: raw.cutoff ?? undefined,
+      similarityCutoff: publishers ? undefined : (raw.cutoff ?? undefined),
     });
     let shown = ranked.filter((r) => r.row.relevant > 0);
     if (!shown.length) {

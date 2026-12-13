@@ -258,7 +258,11 @@ export function findSql(input: FindInput): SQL {
              count(*) filter (where rel) as rel_n,
              count(*) filter (where y >= ${recentFrom}) as recent,
              coalesce(array_agg(y) filter (where rel and y is not null), '{}') as rel_years,
-             coalesce(array_agg(y) filter (where y is not null), '{}') as all_years,
+             ${
+               input.relevance.kind === "browse"
+                 ? sql`coalesce(array_agg(y) filter (where y is not null), '{}')`
+                 : sql`'{}'::int[]`
+             } as all_years,
              mode() within group (order by pub) as pub
       from th group by lid
     ),

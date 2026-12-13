@@ -26,7 +26,7 @@ import { MiniBars, MiniColumns, Sparkline } from "./viz";
 
 export const MAX_COMPARE = 3;
 
-export type HrefContext = { q?: string; topik?: string };
+export type HrefContext = { q?: string; topik?: string; prodi?: string };
 
 // ── Strip ────────────────────────────────────────────────────────────
 
@@ -297,7 +297,7 @@ export function FoldedLecturers({
   onSelect,
 }: {
   lecturers: LecturerCardData[];
-  result: Pick<FindResult, "mode" | "latestYear">;
+  result: Pick<FindResult, "mode" | "latestYear" | "nearestOnly">;
   hrefContext: HrefContext;
   compare: number[];
   onToggleCompare: (id: number) => void;
@@ -359,7 +359,9 @@ export function FoldedLecturers({
                   <span className="truncate text-tag text-ink-10">
                     {browsing
                       ? `${fmt(l.recent)} TA di ${result.latestYear - 1}–${result.latestYear}`
-                      : `${fmt(l.relevant)} dari ${fmt(l.thesisCount)} TA di topik ini`}
+                      : result.nearestOnly
+                        ? `${fmt(l.thesisCount)} TA dibimbing`
+                        : `${fmt(l.relevant)} dari ${fmt(l.thesisCount)} TA di topik ini`}
                   </span>
                 </button>
                 <Button

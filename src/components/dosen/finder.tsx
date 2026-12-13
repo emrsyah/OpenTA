@@ -96,13 +96,15 @@ export function DosenFinder({
     }
   }, [selected, compare]);
 
-  const hrefContext: HrefContext =
-    result.mode === "topic" && result.topic
+  const prodi = result.program?.value ?? null;
+  const hrefContext: HrefContext = {
+    ...(result.mode === "topic" && result.topic
       ? { topik: result.topic.id }
       : result.mode === "browse"
         ? {}
-        : { q };
-  const prodi = result.program?.value ?? null;
+        : { q }),
+    ...(prodi ? { prodi } : {}),
+  };
 
   if (!result.lecturers.length) {
     return <NoLecturers result={result} q={q} />;

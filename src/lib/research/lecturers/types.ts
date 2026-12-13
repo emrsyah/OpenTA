@@ -102,11 +102,8 @@ export interface ProfileThesis {
   title: string;
   author: string | null;
   year: number | null;
-  kind: string;
   /** 1 = first name in the editor field (usually pembimbing 1). */
   position: number;
-  methods: string[];
-  researchType: string | null;
   topicId: string | null;
   topicLabel: string | null;
   /** On the topic in context (always false without one). */

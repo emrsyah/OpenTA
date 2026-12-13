@@ -57,7 +57,7 @@ export function DosenSearchBar({
       className="flex flex-col gap-2 sm:flex-row"
       onSubmit={(e) => {
         e.preventDefault();
-        go({ q: text, prodi });
+        go({ q: text || null, topik: text ? null : topic?.id, prodi });
       }}
     >
       <InputGroup className={cn("min-w-0 flex-1", TAP)}>
@@ -71,7 +71,7 @@ export function DosenSearchBar({
               type="button"
               aria-label="Hapus topik"
               onClick={() => go({ prodi })}
-              className="focus-ring relative grid size-4 shrink-0 place-content-center rounded-full text-ink-10 transition-colors duration-150 ease-snappy after:absolute after:-inset-2 hover:text-ink-12"
+              className="focus-ring relative grid size-4 shrink-0 place-content-center rounded-full text-ink-10 transition-colors duration-150 ease-snappy after:absolute after:-inset-2 hover:text-ink-12 max-md:after:-inset-3.5"
             >
               <XIcon className="size-2.5" />
             </button>
@@ -98,7 +98,7 @@ export function DosenSearchBar({
               size="icon-2xs"
               aria-label="Kosongkan"
               onClick={() => setText("")}
-              className="rounded-full max-md:size-8"
+              className="rounded-full max-md:size-11"
             >
               <XIcon />
             </InputGroupButton>

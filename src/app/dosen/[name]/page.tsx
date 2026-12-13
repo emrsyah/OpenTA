@@ -13,7 +13,7 @@ import { formatLecturerName } from "@/lib/research/lecturers/names";
 import { withProfileProjects } from "@/lib/research/lecturers/profile";
 
 type Params = Promise<{ name: string }>;
-type Search = Promise<{ q?: string; topik?: string }>;
+type Search = Promise<{ q?: string; topik?: string; prodi?: string }>;
 
 const one = (v: string | string[] | undefined) =>
   (Array.isArray(v) ? v[0] : v)?.trim() || undefined;
@@ -45,7 +45,8 @@ export default async function LecturerPage({
   const [{ name }, sp] = await Promise.all([params, searchParams]);
   const q = one(sp.q)?.slice(0, 200);
   const topik = one(sp.topik);
-  const backHref = dosenUrl({ q, topik });
+  // /dosen validates prodi against the programme list, so it is passed through as is.
+  const backHref = dosenUrl({ q, topik, prodi: one(sp.prodi)?.slice(0, 80) });
 
   return (
     <>
