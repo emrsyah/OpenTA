@@ -1,7 +1,6 @@
 /**
- * Study programmes that have theses, built from `catalog.publisher` (several raw
- * spellings can map to one programme key). Cached per server instance: the list only
- * changes when new catalog rows are imported. Server-only.
+ * Study programmes that have theses in the catalog, built from `publisher` (catalog-meta.ts).
+ * Used by the Beranda filter and the student profile. Cached in memory for 6 hours.
  */
 import { count, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
@@ -13,20 +12,29 @@ import {
   THESIS_KINDS,
 } from "./catalog-meta";
 
+/** One programme; several raw `publisher` spellings can map to it. */
 export type Program = {
-  /** Stable key, used in URLs (`?prodi=s1-informatika`). */
   value: string;
   label: string;
-  /** Raw `publisher` values that belong to it: what the search filter takes. */
   publishers: string[];
+  /** Theses in the catalog. */
   count: number;
 };
 
 let cache: { at: number; list: Program[] } | null = null;
+/** One load at a time: concurrent misses share it instead of each running the GROUP BY. */
+let inflight: Promise<Program[]> | null = null;
 const TTL = 6 * 60 * 60 * 1000;
 
 export async function loadPrograms(): Promise<Program[]> {
   if (cache && Date.now() - cache.at < TTL) return cache.list;
+  inflight ??= queryPrograms().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function queryPrograms(): Promise<Program[]> {
   const rows = await db
     .select({ publisher: catalog.publisher, n: count() })
     .from(catalog)
@@ -61,11 +69,48 @@ export async function loadPrograms(): Promise<Program[]> {
   return list;
 }
 
-let years: { at: number; range: [number, number] | null } | null = null;
+export interface ProgramYears {
+  value: string;
+  label: string;
+  total: number;
+  /** Theses per publication year, oldest first; years without any are left out. */
+  years: Array<{ year: number; count: number }>;
+}
+
+const yearsCache = new Map<string, { at: number; data: ProgramYears }>();
+
+/** Theses per year for one programme, or null when the key is not in the list. */
+export async function programYears(key: string): Promise<ProgramYears | null> {
+  const hit = yearsCache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.data;
+  const program = (await loadPrograms()).find((p) => p.value === key);
+  if (!program) return null;
+  const rows = await db
+    .select({ year: catalog.publicationYear, n: count() })
+    .from(catalog)
+    .where(
+      sql`${inArray(catalog.publisher, program.publishers)} and ${inArray(
+        sql`${catalog.catalogType}::text`,
+        catalogTypesFor(THESIS_KINDS, catalogType.enumValues),
+      )} and ${isNotNull(catalog.publicationYear)}`,
+    )
+    .groupBy(catalog.publicationYear)
+    .orderBy(catalog.publicationYear);
+  const data: ProgramYears = {
+    value: program.value,
+    label: program.label,
+    total: program.count,
+    years: rows.map((r) => ({ year: Number(r.year), count: r.n })),
+  };
+  yearsCache.set(key, { at: Date.now(), data });
+  return data;
+}
+
+let thesisYears: { at: number; range: [number, number] | null } | null = null;
 
 /** First and last publication year among theses (for year range pickers). */
 export async function loadThesisYears(): Promise<[number, number] | null> {
-  if (years && Date.now() - years.at < TTL) return years.range;
+  if (thesisYears && Date.now() - thesisYears.at < TTL) return thesisYears.range;
   const [row] = await db
     .select({
       lo: sql<number | null>`min(${catalog.publicationYear})::int`,
@@ -80,6 +125,6 @@ export async function loadThesisYears(): Promise<[number, number] | null> {
     );
   const range: [number, number] | null =
     row?.lo && row.hi ? [row.lo, row.hi] : null;
-  years = { at: Date.now(), range };
+  thesisYears = { at: Date.now(), range };
   return range;
 }

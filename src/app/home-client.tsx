@@ -6,9 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Composer } from "@/components/beranda/composer";
+import { StarterExamples } from "@/components/beranda/starter-examples";
 import type { ChatFilters } from "@/components/chat";
 import {
-  ArrowBendDownRightIcon,
   ChartBarIcon,
   GraduationCapIcon,
   type IconComponent,
@@ -18,13 +18,15 @@ import {
   TargetIcon,
 } from "@/components/icons";
 import { TopBar } from "@/components/shell/top-bar";
+import { useProfile } from "@/hooks/use-profile";
 import { authClient, signInGoogle } from "@/lib/auth/client";
+import { stageLabel } from "@/lib/profile/options";
+import { starterExamples } from "@/lib/profile/suggestions";
 import {
   type AnswerDepth,
   type AnswerFormat,
   type AskOptions,
   DEFAULT_ASK,
-  DEPTHS,
 } from "@/lib/research/answer-options";
 import { cn } from "@/lib/utils";
 
@@ -86,28 +88,17 @@ const TASKS: Task[] = [
   },
 ];
 
-const EXAMPLES: Array<{ text: string; depth: AnswerDepth }> = [
-  {
-    text: "Dosen mana yang paling sering membimbing topik NLP sejak 2020?",
-    depth: "cepat",
-  },
-  {
-    text: "Dataset apa saja yang dipakai untuk analisis sentimen ulasan aplikasi?",
-    depth: "mendalam",
-  },
-  {
-    text: "Bandingkan CNN dan Vision Transformer untuk klasifikasi citra medis di TA Tel-U",
-    depth: "mendalam",
-  },
-];
-
-const depthLabel = (d: AnswerDepth) =>
-  DEPTHS.find((x) => x.value === d)?.label ?? d;
-
 export function HomePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
+  const { profile } = useProfile();
+  // From the student's own interests and stage; the general examples until there are any.
+  const examples = starterExamples(profile);
+  const personal = !!profile?.interests.length;
+  const studyContext = [profile?.programLabel, stageLabel(profile?.stage)]
+    .filter(Boolean)
+    .join(" · ");
   const [text, setText] = useState("");
   const [options, setOptions] = useState<AskOptions>(DEFAULT_ASK);
   const [sending, setSending] = useState(false);
@@ -228,29 +219,35 @@ export function HomePage() {
             </div>
           </Section>
 
-          <Section title="Contoh pertanyaan" className="gap-1 pt-2">
-            <ul className="flex flex-col">
-              {EXAMPLES.map((ex) => (
-                <li key={ex.text}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOptions((o) => ({ ...o, depth: ex.depth }));
-                      focusInput(ex.text);
-                    }}
-                    className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-md px-1 py-2.5 text-left transition-colors duration-150 ease-snappy hover:bg-well"
+          <Section
+            title={
+              personal ? "Contoh pertanyaan untuk topikmu" : "Contoh pertanyaan"
+            }
+            aside={
+              personal ? (
+                <span className="flex min-w-0 items-center gap-1.5 text-tag text-ink-10">
+                  {studyContext && (
+                    <span className="truncate">{studyContext}</span>
+                  )}
+                  {studyContext && <span aria-hidden>·</span>}
+                  <Link
+                    href="/akun#studi"
+                    className="focus-ring relative shrink-0 rounded-sm text-brand-ink underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 pointer-fine:hover:underline"
                   >
-                    <ArrowBendDownRightIcon className="size-4 shrink-0 text-ink-9" />
-                    <span className="min-w-0 flex-1 text-row text-ink-11">
-                      {ex.text}
-                    </span>
-                    <span className="shrink-0 text-tag text-ink-10">
-                      {depthLabel(ex.depth)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+                    Ubah
+                  </Link>
+                </span>
+              ) : null
+            }
+            className="gap-1 pt-2"
+          >
+            <StarterExamples
+              examples={examples}
+              onPick={(ex) => {
+                setOptions((o) => ({ ...o, depth: ex.depth }));
+                focusInput(ex.text);
+              }}
+            />
           </Section>
         </div>
       </div>
@@ -260,16 +257,28 @@ export function HomePage() {
 
 function Section({
   title,
+  aside,
   className,
   children,
 }: {
   title: string;
+  /** Quiet meta on the right of the heading. */
+  aside?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section className={cn("flex flex-col gap-3", className)}>
-      <h2 className="text-meta font-medium text-ink-10">{title}</h2>
+      {aside ? (
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="shrink-0 text-meta font-medium text-ink-10">
+            {title}
+          </h2>
+          {aside}
+        </div>
+      ) : (
+        <h2 className="text-meta font-medium text-ink-10">{title}</h2>
+      )}
       {children}
     </section>
   );

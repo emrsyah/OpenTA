@@ -81,6 +81,7 @@ async function answerWithReport(
     depth,
     format,
     signal: opts.signal,
+    student: opts.student,
     emit: (event) =>
       send(
         event.type === "answer_token" ? { ...event, source: "main" } : event,
@@ -147,6 +148,7 @@ async function answerWithTools(
   }
 
   const numbering: PaperNumbering = new Map();
+  const student = await opts.student;
   const result = streamText({
     model: getModel(),
     abortSignal: opts.signal,
@@ -159,6 +161,7 @@ async function answerWithTools(
         ? "The user set search filters; they are applied automatically to every search_papers call."
         : null,
       formatInstruction,
+      student ?? null,
     ]
       .filter(Boolean)
       .join("\n\n"),

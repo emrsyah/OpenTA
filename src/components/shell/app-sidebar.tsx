@@ -14,6 +14,7 @@ import {
   SidebarSimpleIcon,
   SignOutIcon,
   TrashIcon,
+  UserCircleIcon,
 } from "@/components/icons";
 import { useShell } from "@/components/shell/shell-context";
 import {
@@ -368,6 +369,13 @@ function UserRow() {
             align="start"
             className="w-(--radix-dropdown-menu-trigger-width)"
           >
+            <DropdownMenuItem asChild>
+              <Link href="/akun">
+                <UserCircleIcon />
+                Akun dan profil
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel>Tema</DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={theme ?? "system"}

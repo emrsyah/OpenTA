@@ -71,6 +71,23 @@ export interface PipelineInput {
   format: AnswerFormat;
   signal?: AbortSignal;
   emit: (event: PipelineEvent) => void;
+  /**
+   * The student's profile as one line (profile/suggestions.ts). Read by the writing steps
+   * only, never by planning or screening, so it cannot change which papers are found.
+   */
+  student?: Promise<string | null>;
+}
+
+/**
+ * Append the student line to a system prompt; unchanged when there is none. The line is a
+ * promise so its DB read runs during planning and search instead of before the stream starts.
+ */
+async function withStudent(
+  system: string,
+  input: PipelineInput,
+): Promise<string> {
+  const student = await input.student;
+  return student ? `${system}\n\n${student}` : system;
 }
 
 export type PipelineResult =
@@ -217,8 +234,10 @@ async function proposeGaps(
       ),
     ),
     output: Output.object({ schema: gapsSchema }),
-    system:
+    system: await withStudent(
       "You help an Indonesian student find a thesis topic. From the papers below, propose research gaps: specific angles that these papers rarely or never cover (a data type, a language, a method, an evaluation, an application). Base every gap on what the list shows. Plain Indonesian, no em dashes.",
+      input,
+    ),
     prompt: `Question: ${input.question}\n\nPapers on this topic:\n${lines.join("\n")}`,
   });
   const relevant = report.papers.length;
@@ -323,7 +342,10 @@ async function write(
     temperature: 0.3,
     // The facts are precomputed; hidden reasoning only delays the first word.
     providerOptions: STRUCTURED_CALL.providerOptions,
-    system: [WRITER_SYSTEM, formatRule].filter(Boolean).join("\n\n"),
+    system: await withStudent(
+      [WRITER_SYSTEM, formatRule].filter(Boolean).join("\n\n"),
+      input,
+    ),
     messages: [
       ...input.history
         .slice(-4)
@@ -389,7 +411,7 @@ async function compose(
     temperature: 0.3,
     providerOptions: STRUCTURED_CALL.providerOptions,
     output: Output.object({ schema: composeSchema }),
-    system: composeSystem(input.format, input.depth),
+    system: await withStudent(composeSystem(input.format, input.depth), input),
     messages: [
       ...input.history
         .slice(-4)
