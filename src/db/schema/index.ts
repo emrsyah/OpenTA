@@ -5,3 +5,4 @@ export * from "./paper-attributes";
 export * from "./review";
 export * from "./saved-papers";
 export * from "./topics";
+export * from "./mcp";
