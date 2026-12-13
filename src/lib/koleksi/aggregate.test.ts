@@ -35,7 +35,13 @@ describe("cleanTitle", () => {
     expect(cleanTitle("ANALISIS X - Dalam bentuk buku karya ilmiah")).toBe(
       "ANALISIS X",
     );
+    expect(cleanTitle("ANALISIS Y (Studi 2019-2023) - Dalam bentu")).toBe(
+      "ANALISIS Y (Studi 2019-2023)",
+    );
     expect(cleanTitle("Sistem A - B")).toBe("Sistem A - B");
+    expect(cleanTitle("Belajar - dalam rangka uji")).toBe(
+      "Belajar - dalam rangka uji",
+    );
   });
 });
 

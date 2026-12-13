@@ -7,9 +7,14 @@ import type { KeyFigure, KoleksiPaper } from "./types";
 
 export type Sort = "saved" | "newest" | "title";
 
-/** Catalog titles often end in " - Dalam bentuk buku karya ilmiah" (the item's format). */
+/**
+ * Catalog titles often end in " - Dalam bentuk buku karya ilmiah" (the item's format),
+ * sometimes cut short by the catalog's length limit (" - Dalam bentu").
+ */
 export function cleanTitle(title: string): string {
-  return title.replace(/\s+-\s+dalam bentuk\b.*$/i, "").trim() || title;
+  return (
+    title.replace(/\s+-\s+dalam\s+ben[a-z]*(?:\s.*)?$/i, "").trim() || title
+  );
 }
 
 /** `null` collection = every saved paper. */

@@ -67,7 +67,7 @@ export function InsightPanel({
         >
           Isi koleksi
         </h2>
-        <Card className="grid grid-cols-3 gap-0 p-0">
+        <Card className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-0 p-0">
           <Figure value={fmt(s.count)} label="Paper" />
           <Figure
             value={
@@ -174,12 +174,12 @@ function Figure({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-0.5 px-3.5 py-3",
+        "flex min-w-0 flex-col gap-0.5 px-2.5 py-3 whitespace-nowrap",
         divided && "border-l-[0.5px] border-line",
       )}
       title={title}
     >
-      <span className="text-[18px] leading-6 font-medium text-ink-12 tabular-nums">
+      <span className="text-card-title font-medium text-ink-12 tabular-nums">
         {value}
       </span>
       <span className="text-tag text-ink-10">{label}</span>

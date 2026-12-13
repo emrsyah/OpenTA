@@ -58,7 +58,9 @@ export const PaperItem = memo(function PaperItem({
   const meta = [p.authors.join(", "), p.year, p.program]
     .filter(Boolean)
     .join(" · ");
+  // The collection being viewed goes without saying.
   const labels = p.collectionIds
+    .filter((id) => id !== currentCollection)
     .map((id) => collectionNames.get(id))
     .filter((n): n is string => !!n);
   const titleId = `paper-${p.catalogId}`;

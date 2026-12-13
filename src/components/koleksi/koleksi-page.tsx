@@ -31,6 +31,9 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -193,7 +196,8 @@ export function KoleksiPage() {
       >
         <Breadcrumb
           items={
-            current
+            // Phones show the collection name as the page heading instead.
+            current && md
               ? [
                   { label: "Koleksi", href: "/koleksi" },
                   { label: current.name },
@@ -537,7 +541,7 @@ function Toolbar({
         aria-label={all ? "Batalkan semua pilihan" : "Pilih semua paper"}
       />
       {some ? (
-        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
           <span className="shrink-0 pr-1.5 pl-1 text-body font-medium text-ink-12 tabular-nums">
             {picked.length} dipilih
           </span>
@@ -549,37 +553,6 @@ function Toolbar({
             align="start"
             className="shrink-0 pointer-coarse:h-10"
           />
-          {current !== null && collections.length > 1 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="shrink-0 pointer-coarse:h-10"
-                >
-                  Pindahkan ke
-                  <CaretDownIcon className="text-ink-9" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {collections
-                  .filter((k) => k.id !== current)
-                  .map((k) => (
-                    <DropdownMenuItem
-                      key={k.id}
-                      onSelect={() => {
-                        onClear();
-                        koleksi
-                          .move(ids, current, k.id)
-                          .catch(() => failed("Memindahkan"));
-                      }}
-                    >
-                      <span className="truncate">{k.name}</span>
-                    </DropdownMenuItem>
-                  ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
           <Button
             variant="ghost"
             size="xs"
@@ -593,9 +566,6 @@ function Toolbar({
                 ? "Gagal menyalin"
                 : "Salin sitasi"}
           </Button>
-          {projects && projects.length > 0 && (
-            <ProjectMenu projects={projects} ids={ids} />
-          )}
           {current !== null ? (
             <Button
               variant="ghost"
@@ -622,6 +592,13 @@ function Toolbar({
               Hapus
             </Button>
           )}
+          <MoreBulk
+            ids={ids}
+            current={current}
+            collections={collections}
+            projects={projects}
+            onClear={onClear}
+          />
           <Button
             variant="ghost"
             size="icon-xs"
@@ -674,13 +651,24 @@ function Toolbar({
   );
 }
 
-function ProjectMenu({
-  projects,
+/** The less frequent bulk actions: move (inside a collection) and add to a review project. */
+function MoreBulk({
   ids,
+  current,
+  collections,
+  projects,
+  onClear,
 }: {
-  projects: ReviewProjectRef[];
   ids: number[];
+  current: number | null;
+  collections: Array<{ id: number; name: string }>;
+  projects: ReviewProjectRef[] | null;
+  onClear: () => void;
 }) {
+  const targets =
+    current !== null ? collections.filter((k) => k.id !== current) : [];
+  const hasProjects = !!projects && projects.length > 0;
+  if (!targets.length && !hasProjects) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -689,35 +677,66 @@ function ProjectMenu({
           size="xs"
           className="shrink-0 pointer-coarse:h-10"
         >
-          <FilesIcon />
-          Tambah ke proyek literatur review
+          Lainnya
           <CaretDownIcon className="text-ink-9" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72">
-        <DropdownMenuLabel>Proyek literatur review</DropdownMenuLabel>
-        {projects.map((p) => (
-          <DropdownMenuItem
-            key={p.id}
-            onSelect={async () => {
-              try {
-                const added = await koleksi.addToProject(ids, p.id);
-                toast.success(
-                  added
-                    ? `${added} paper masuk ke “${p.title}”`
-                    : `Semua paper ini sudah ada di “${p.title}”`,
-                );
-              } catch {
-                failed("Menambahkan ke proyek");
-              }
-            }}
-          >
-            <span className="min-w-0 flex-1 truncate">{p.title}</span>
-            <span className="text-tag text-ink-10 tabular-nums">
-              {p.papers}
-            </span>
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align="start" className="w-64">
+        {current !== null && targets.length > 0 && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <ArrowRightIcon />
+              Pindahkan ke koleksi
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-80 w-60 overflow-y-auto">
+              {targets.map((k) => (
+                <DropdownMenuItem
+                  key={k.id}
+                  onSelect={() => {
+                    onClear();
+                    koleksi
+                      .move(ids, current, k.id)
+                      .catch(() => failed("Memindahkan"));
+                  }}
+                >
+                  <span className="truncate">{k.name}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
+        {hasProjects && (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <FilesIcon />
+              Tambah ke proyek literatur review
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="max-h-80 w-72 overflow-y-auto">
+              {projects.map((p) => (
+                <DropdownMenuItem
+                  key={p.id}
+                  onSelect={async () => {
+                    try {
+                      const added = await koleksi.addToProject(ids, p.id);
+                      toast.success(
+                        added
+                          ? `${added} paper masuk ke “${p.title}”`
+                          : `Semua paper ini sudah ada di “${p.title}”`,
+                      );
+                    } catch {
+                      failed("Menambahkan ke proyek");
+                    }
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                  <span className="text-tag text-ink-10 tabular-nums">
+                    {p.papers}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
