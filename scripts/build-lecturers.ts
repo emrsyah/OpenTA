@@ -7,7 +7,10 @@
  * Undo: drop table paper_supervisors; drop table lecturers;
  */
 import postgres from "postgres";
-import { parseEditorField } from "../src/lib/lecturer-utils";
+import {
+  lecturerKey as norm,
+  parseEditorField,
+} from "../src/lib/lecturer-utils";
 
 const url = process.env.DIRECT_URL || process.env.DATABASE_URL;
 if (!url) throw new Error("DIRECT_URL or DATABASE_URL is not set");
@@ -21,14 +24,6 @@ const THESIS_TYPES = [
   "Disertasi - Reference",
   "skripsi",
 ];
-
-const norm = (name: string) =>
-  name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z\s]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 
 await sql`set statement_timeout = 0`;
 await sql`select '[1]'::vector`; // load pgvector for halfvec

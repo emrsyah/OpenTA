@@ -369,7 +369,7 @@ open-ta-telyu/ (Frontend)
 │   │   ├── browse/            # Browse page components
 │   │   ├── auth/              # Authentication components
 │   │   ├── ai-elements/       # AI response elements
-│   │   └── lecturer-card.tsx  # Lecturer display card
+│   │   └── dosen/             # Dosen pembimbing (search, profile)
 │   ├── hooks/                 # Custom React hooks
 │   │   ├── lib/                   # Utility libraries
 │   │   │   ├── auth/              # Auth utilities
@@ -440,14 +440,10 @@ open-ta-backend/ (DSPy Agents - Separate Repo)
 |----------|--------|-------------|---------------|
 | `/api/catalog` | POST | Search research papers | ❌ |
 
-### Lecturer Search (Cari Dosen)
+### Lecturer Search (Dosen pembimbing)
 
-| Endpoint | Method | Description | Auth Required |
-|----------|--------|-------------|---------------|
-| `/api/lecturers/list` | GET | List all lecturers | ❌ |
-| `/api/lecturers/search` | POST | Semantic search lecturers | ❌ |
-| `/api/lecturers/detail` | GET | Get lecturer details | ❌ |
-| `/api/lecturers/web-search` | GET | Exa web search for lecturer | ❌ |
+No API routes: `/dosen` and `/dosen/[name]` are server components over
+`src/lib/research/lecturers/*` (one SQL statement per screen, Next data cache).
 
 | `/api/feedback` | POST | Submit user feedback | ✅ |
 
