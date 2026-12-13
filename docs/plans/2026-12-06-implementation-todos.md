@@ -93,11 +93,14 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [x] Sintesis: satu panggilan atas kartu matriks; tema, temuan berbeda, kerangka BAB 2, kelompok metode dan sumber data; nomor paper dicek; peta celah dihitung kode. Berversi (`review_syntheses`), dibuat ulang hanya bila diminta.
   - [x] Tabel aditif: `review_projects`, `review_criteria`, `review_papers`, `criterion_checks`, `extraction_columns`, `extraction_cells`, `review_syntheses` (`scripts/add-review-tables.ts`).
   - [ ] Tulis (BAB 2): menunggu desain. Pilihan alasan saat Keluar, menambah paper ke proyek yang berjalan: belum.
-- [ ] 4.3 Jelajah katalog
-- [ ] 4.4 Dosen pembimbing
+- [x] 4.3 Jelajah katalog: `/jelajah` (state di URL, facet jenis/tahun/prodi/pembimbing, baris ringkas dengan "Kenapa muncul" dari sinyal nyata, pratinjau 400px, strip insight), `/jelajah/[id]` (angka kunci dengan sorotan di abstrak, Kutip APA/IEEE/BibTeX, Posisi di topik, TA mirip), dan Tanpa hasil (celah kata kunci dengan hitungan nyata, opsi melonggarkan filter). Tanpa LLM; semuanya SQL.
+  - [ ] Sisa: hitungan facet jenis/tahun masih memakai filternya sendiri; `report/build.ts` ikut ke bundle klien.
+- [x] 4.4 Dosen pembimbing: `/dosen` (cari per topik/topik kanon/prodi, alasan "Kenapa cocok" berangka, Bandingkan 2–3 dosen) dan `/dosen/[name]` (angka, TA per tahun, peta topik × tahun, pola metode, "Cocok denganmu" dari proyek literatur review). Rute `/api/lecturers/*` lama dihapus. Cache `unstable_cache`.
+  - [ ] Sisa: label topik masih bahasa Inggris (`name_id` kosong); mode topik mengagregasi semua kandidat.
 - [x] 4.5 Koleksi: `/koleksi` (rail koleksi, cari, urut, aksi massal, catatan, panel isi koleksi + daftar pustaka APA/BibTeX/CSV + "Mirip, belum disimpan"), satu kontrol "Simpan ke koleksi" dipakai di panel referensi Beranda dan kartu katalog. UI dan API lama `saved-papers`/`collections` dihapus. Indeks unik parsial `saved_papers` tanpa koleksi.
   - [ ] Sisa: dua penghapusan bersamaan bisa melepas paper; rank ganda saat menambah ke proyek review bersamaan (jarang).
-- [ ] 4.6 Integrasi MCP
+- [x] 4.6 Integrasi MCP: kunci per aplikasi (`mcp_keys`, hanya hash + prefiks disimpan, maks 10 aktif), endpoint `/api/mcp` (Streamable HTTP, stateless, batas 60/menit per kunci, 2000/hari per mahasiswa), 4 alat baca-saja (`search_theses`, `get_thesis`, `find_supervisors`, `topic_stats`), pemakaian per hari (`mcp_usage`), halaman `/integrasi-mcp` dengan panduan Claude Code/Desktop/Cursor.
+  - [ ] Sisa: batas per IP untuk kunci palsu; cek URL produksi (`NEXT_PUBLIC_APP_URL`).
 - [ ] 4.7 Akun & onboarding
 
 ## Catatan
