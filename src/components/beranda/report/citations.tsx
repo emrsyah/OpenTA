@@ -15,10 +15,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { apaCitation, citeLabel } from "@/lib/cite";
 
 /** What a chip needs to know about a cited paper. */
 export interface CitedRef {
   n: number;
+  /** Catalog id, when known: lets the reference panel save the paper. */
+  id?: number;
   title: string;
   authors: string[];
   year: number | null;
@@ -48,43 +51,8 @@ export function citedNumbers(
   return [...seen];
 }
 
-/** "Pratama, R. A." from a catalog name ("Rizky Aditya Pratama"). */
-function apaName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length < 2) return name.trim();
-  const family = parts.at(-1) ?? "";
-  const cap = (s: string) =>
-    s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-  const initials = parts
-    .slice(0, -1)
-    .map((p) => `${p.charAt(0).toUpperCase()}.`)
-    .join(" ");
-  return `${cap(family)}, ${initials}`;
-}
-
-/** APA 7 for a thesis in the Telkom University repository. */
-export function apaCitation(p: CitedRef): string {
-  const authors = p.authors.map(apaName);
-  const who =
-    authors.length > 1
-      ? `${authors.slice(0, -1).join(", ")}, & ${authors.at(-1)}`
-      : (authors[0] ?? "Tanpa nama");
-  const kind = p.kind ? ` [${p.kind}, Telkom University]` : "";
-  const link = p.accessLink ? ` ${p.accessLink}` : "";
-  return `${who} (${p.year ?? "t.t."}). ${p.title.trim()}${kind}.${link}`;
-}
-
-/** "Pratama 2023": the first author's family name (catalog names are "Given Family") + year. */
-export function citeLabel(p: CitedRef): string {
-  const first = (p.authors[0] ?? "").trim();
-  const family = first.includes(",")
-    ? first.split(",")[0].trim()
-    : (first.split(/\s+/).at(-1) ?? "");
-  const name = family
-    ? family.charAt(0).toUpperCase() + family.slice(1).toLowerCase()
-    : "Tanpa nama";
-  return p.year ? `${name} ${p.year}` : name;
-}
+// The formats live in a pure module so Koleksi (and tests) share them.
+export { apaCitation, citeLabel };
 
 const HOVER_OPEN_MS = 250;
 const HOVER_CLOSE_MS = 150;

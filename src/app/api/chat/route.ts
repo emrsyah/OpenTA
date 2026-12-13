@@ -1,4 +1,7 @@
+import { eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
+import { db } from "@/db";
+import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
 import { auth } from "@/lib/auth";
@@ -63,14 +66,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The id comes from the client: never append to (or retitle) someone else's conversation.
+    if (conversationId) {
+      const [owner] = await db
+        .select({ userId: conversations.userId })
+        .from(conversations)
+        .where(eq(conversations.id, conversationId))
+        .limit(1);
+      if (owner && owner.userId !== session.user.id) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+    }
+
     // Extract optional parameters
     const language =
       req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
-
-    // Determine if this is the first message in the conversation
-    // (messages array only contains the current conversation's messages)
-    const isFirstMessage =
-      messages.filter((m) => m.role === "user").length <= 1;
 
     // Check if conversation exists to determine first-message status more accurately
     // If conversationId is provided and there are existing messages, it's not the first

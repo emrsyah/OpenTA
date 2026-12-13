@@ -2,7 +2,7 @@
 
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type * as React from "react";
-import { CaretRightIcon, CheckIcon } from "@/components/icons";
+import { CaretRightIcon, CheckIcon, MinusIcon } from "@/components/icons";
 import {
   menuContent,
   menuInfo,
@@ -103,7 +103,7 @@ function DropdownMenuItem({
   );
 }
 
-/** Multi-choice: a 16px checkbox at the front (the Sumber menu). */
+/** Multi-choice: a 16px checkbox at the front (the Sumber menu). `checked="indeterminate"` = some. */
 function DropdownMenuCheckboxItem({
   className,
   children,
@@ -119,10 +119,14 @@ function DropdownMenuCheckboxItem({
     >
       <span
         aria-hidden
-        className="grid size-4 shrink-0 place-content-center rounded-sm bg-control-raised shadow-raised transition-colors duration-150 ease-snappy group-data-[state=checked]/check:bg-primary-bg group-data-[state=checked]/check:shadow-none"
+        className="grid size-4 shrink-0 place-content-center rounded-sm bg-control-raised shadow-raised transition-colors duration-150 ease-snappy group-data-[state=checked]/check:bg-primary-bg group-data-[state=checked]/check:shadow-none group-data-[state=indeterminate]/check:bg-primary-bg group-data-[state=indeterminate]/check:shadow-none"
       >
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-[11px] text-primary-fg" />
+          {checked === "indeterminate" ? (
+            <MinusIcon className="size-[11px] text-primary-fg" />
+          ) : (
+            <CheckIcon className="size-[11px] text-primary-fg" />
+          )}
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

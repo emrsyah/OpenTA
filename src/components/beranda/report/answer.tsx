@@ -445,6 +445,8 @@ function papersOf(turn: Turn): Map<number, CitedRef> {
       s.citation_number,
       {
         n: s.citation_number,
+        // Source ids are "catalog_123"; the number is the catalog id (lets the panel save it).
+        id: Number(/(\d+)$/.exec(s.id)?.[1]) || undefined,
         title: s.title,
         authors: s.authors,
         year: s.year || null,
