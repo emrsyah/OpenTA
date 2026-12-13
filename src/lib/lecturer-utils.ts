@@ -135,6 +135,20 @@ export function normalizeLecturerName(name: string): string | null {
 }
 
 /**
+ * Dedupe key for a lecturer: lowercase letters and single spaces only.
+ * `lecturers.name_norm` holds this value (scripts/build-lecturers.ts), so a display
+ * name from any page or old link resolves to the same row.
+ */
+export function lecturerKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Convert string to title case
  * "hendri tanjung" -> "Hendri Tanjung"
  */

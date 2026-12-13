@@ -20,6 +20,21 @@ export const RESEARCH_TYPES = [
   "lainnya",
 ] as const;
 
+/** Labels shown in the UI for `paper_attributes.research_type`. */
+export const RESEARCH_TYPE_LABEL: Record<
+  (typeof RESEARCH_TYPES)[number],
+  string
+> = {
+  eksperimen: "Eksperimen",
+  pengembangan_sistem: "Pengembangan sistem",
+  studi_kasus: "Studi kasus",
+  kuantitatif_survei: "Survei kuantitatif",
+  kualitatif: "Kualitatif",
+  tinjauan_pustaka: "Tinjauan pustaka",
+  perancangan_desain: "Perancangan desain",
+  lainnya: "Lainnya",
+};
+
 export const METRICS = [
   "akurasi",
   "presisi",
