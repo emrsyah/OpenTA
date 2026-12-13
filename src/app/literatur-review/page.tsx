@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { listProjects } from "@/lib/review/projects";
 
 export const metadata: Metadata = {
-  title: { absolute: "Literatur review · OpenTA" },
+  title: "Literatur review",
   description: "Proyek literatur review dari katalog TA Telkom University",
 };
 

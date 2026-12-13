@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
+import { SITE } from "@/lib/site";
 
+/** Public sections are crawlable; APIs, personal pages and dev tools are not. */
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://open-ta-telyu.vercel.app";
-
   return {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: "/private/",
+      disallow: ["/api/", "/akun", "/koleksi", "/dev/", "/literatur-review/"],
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: `${SITE.url}/sitemap.xml`,
+    host: SITE.url,
   };
 }

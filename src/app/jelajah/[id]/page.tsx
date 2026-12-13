@@ -16,8 +16,19 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const paper = await load((await params).id);
+  if (!paper) return { title: "TA tidak ditemukan" };
+  const byline = [paper.kindLabel, paper.authors.join(", "), paper.year]
+    .filter(Boolean)
+    .join(" · ");
+  const abstract = paper.abstract?.replace(/\s+/g, " ").trim();
   return {
-    title: paper ? `${paper.title} · OpenTA` : "TA tidak ditemukan · OpenTA",
+    title: paper.title,
+    description: abstract
+      ? abstract.length > 155
+        ? `${abstract.slice(0, 154).trimEnd()}…`
+        : abstract
+      : byline,
+    openGraph: { type: "article", title: paper.title, description: byline },
   };
 }
 

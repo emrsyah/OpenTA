@@ -23,9 +23,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { review } = await load((await params).id);
   return {
-    title: {
-      absolute: `${review?.title ?? "Proyek"} · Literatur review · OpenTA`,
-    },
+    title: `${review?.title ?? "Proyek"} · Literatur review`,
   };
 }
 

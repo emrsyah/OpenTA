@@ -35,7 +35,7 @@ export async function generateMetadata({
   const { conversation } = await load(id);
   const title = conversation?.title || q || "Percakapan";
   return {
-    title: { absolute: `${title} · OpenTA` },
+    title,
     description: "Jawaban bersitasi dari katalog TA Telkom University",
   };
 }

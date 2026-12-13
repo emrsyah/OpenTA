@@ -1,22 +1,11 @@
 import type { MetadataRoute } from "next";
+import { PUBLIC_SECTIONS, SITE } from "@/lib/site";
 
+/** The public sections of the menu. Personal pages (Koleksi, Akun, chats, projects) stay out. */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://openta.vercel.app";
-
-  return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1,
-    },
-    // Add more routes here as the application grows
-    // {
-    //   url: `${baseUrl}/about`,
-    //   lastModified: new Date(),
-    //   changeFrequency: 'monthly',
-    //   priority: 0.8,
-    // },
-  ];
+  return PUBLIC_SECTIONS.map((s) => ({
+    url: `${SITE.url}${s.path === "/" ? "" : s.path}`,
+    changeFrequency: s.path === "/integrasi-mcp" ? "monthly" : "weekly",
+    priority: s.path === "/" ? 1 : 0.8,
+  }));
 }

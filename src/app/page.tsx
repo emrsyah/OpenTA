@@ -1,12 +1,7 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HomePage } from "./home-client";
 
-export const metadata: Metadata = {
-  title: "OpenTA: cari referensi TA Telkom University",
-  description:
-    "Tanya katalog TA alumni Telkom University dan dapatkan jawaban bersitasi, dosen pembimbing yang cocok, dan celah riset.",
-};
+// Title and description are the site defaults (src/app/layout.tsx).
 
 export default function Home() {
   return (

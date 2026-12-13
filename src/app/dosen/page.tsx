@@ -32,9 +32,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const q = one((await searchParams).q);
   return {
-    title: q
-      ? `Dosen untuk “${q.slice(0, 60)}” · OpenTA`
-      : "Dosen pembimbing · OpenTA",
+    title: q ? `Dosen untuk “${q.slice(0, 60)}”` : "Dosen pembimbing",
+    description:
+      "Cari dosen pembimbing Telkom University dari TA yang pernah mereka bimbing, per topik dan program studi.",
   };
 }
 

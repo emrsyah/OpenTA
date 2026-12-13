@@ -5,7 +5,7 @@ import { NewReview } from "@/components/review/new-review";
 import { auth } from "@/lib/auth";
 
 export const metadata: Metadata = {
-  title: { absolute: "Proyek baru · Literatur review · OpenTA" },
+  title: "Proyek baru · Literatur review",
 };
 
 export default async function NewReviewPage({

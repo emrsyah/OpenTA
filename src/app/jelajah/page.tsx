@@ -15,7 +15,11 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { q } = parseBrowseParams(await searchParams);
-  return { title: q ? `${q} · Jelajah · OpenTA` : "Jelajah katalog · OpenTA" };
+  return {
+    title: q ? `${q} · Jelajah katalog` : "Jelajah katalog",
+    description:
+      "Telusuri katalog TA alumni Telkom University per jenis karya, tahun, program studi, dan pembimbing.",
+  };
 }
 
 /**

@@ -5,7 +5,7 @@ import { auth } from "@/lib/auth";
 import { listKeys, usageFor } from "@/lib/mcp/store";
 
 export const metadata: Metadata = {
-  title: { absolute: "Integrasi MCP · OpenTA" },
+  title: "Integrasi MCP",
   description:
     "Pakai katalog TA Telkom University dari Claude, Cursor, atau aplikasi lain yang mendukung MCP",
 };
