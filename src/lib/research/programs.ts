@@ -110,7 +110,8 @@ let thesisYears: { at: number; range: [number, number] | null } | null = null;
 
 /** First and last publication year among theses (for year range pickers). */
 export async function loadThesisYears(): Promise<[number, number] | null> {
-  if (thesisYears && Date.now() - thesisYears.at < TTL) return thesisYears.range;
+  if (thesisYears && Date.now() - thesisYears.at < TTL)
+    return thesisYears.range;
   const [row] = await db
     .select({
       lo: sql<number | null>`min(${catalog.publicationYear})::int`,
