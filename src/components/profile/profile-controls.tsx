@@ -137,6 +137,8 @@ export function ProgramCombobox({
   value,
   label,
   onChange,
+  allLabel,
+  onClear,
   className,
 }: {
   id?: string;
@@ -144,13 +146,16 @@ export function ProgramCombobox({
   /** Label from the saved profile, shown before the list has loaded. */
   label?: string | null;
   onChange: (program: Program) => void;
+  /** Adds a first row that clears the choice (a filter's "Semua program studi"). */
+  allLabel?: string;
+  onClear?: () => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const programs = usePrograms();
   const list = programs.data?.programs ?? [];
   const chosen = list.find((p) => p.value === value);
-  const shown = chosen?.label ?? label ?? null;
+  const shown = chosen?.label ?? label ?? allLabel ?? null;
 
   return (
     <Popover
@@ -205,6 +210,21 @@ export function ProgramCombobox({
               <CommandEmpty>
                 Tidak ada program studi dengan nama itu
               </CommandEmpty>
+            )}
+            {allLabel && onClear && !programs.isLoading && !programs.error && (
+              <CommandItem
+                value={allLabel}
+                onSelect={() => {
+                  onClear();
+                  setOpen(false);
+                }}
+                className={cn(
+                  "pointer-coarse:min-h-11",
+                  !value && "bg-well font-medium",
+                )}
+              >
+                {allLabel}
+              </CommandItem>
             )}
             {list.map((p) => (
               <CommandItem
