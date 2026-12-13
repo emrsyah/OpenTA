@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -68,6 +68,11 @@ export const savedPapers = pgTable(
       table.catalogId,
       table.collectionId,
     ),
+    // NULLs are distinct above: one "no collection" row per paper
+    // (scripts/add-saved-papers-null-unique.ts).
+    uniqueIndex("saved_papers_user_catalog_null_idx")
+      .on(table.userId, table.catalogId)
+      .where(sql`collection_id is null`),
   ],
 );
 
