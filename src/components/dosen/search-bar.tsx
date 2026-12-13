@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { MagnifyingGlassIcon, XIcon } from "@/components/icons";
+import { ProgramCombobox } from "@/components/profile/profile-controls";
 import { Button } from "@/components/ui/button";
 import {
   InputGroup,
@@ -10,19 +11,10 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { TAP } from "./bits";
 import { dosenUrl } from "./url";
-
-const ALL = "semua";
 
 export interface ProgramOption {
   value: string;
@@ -50,6 +42,8 @@ export function DosenSearchBar({
 
   const go = (next: Parameters<typeof dosenUrl>[0]) =>
     start(() => router.push(dosenUrl(next)));
+  const pick = (value: string | null) =>
+    go({ q: text || null, topik: text ? null : topic?.id, prodi: value });
 
   return (
     <form
@@ -106,31 +100,14 @@ export function DosenSearchBar({
         )}
       </InputGroup>
       <div className="flex gap-2">
-        <Select
-          value={prodi ?? ALL}
-          onValueChange={(v) =>
-            go({
-              q: text || null,
-              topik: text ? null : topic?.id,
-              prodi: v === ALL ? null : v,
-            })
-          }
-        >
-          <SelectTrigger
-            aria-label="Program studi"
-            className={cn("min-w-0 flex-1 sm:w-56 sm:flex-none", TAP)}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="max-h-80">
-            <SelectItem value={ALL}>Semua prodi</SelectItem>
-            {programs.map((p) => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ProgramCombobox
+          value={prodi}
+          label={programs.find((p) => p.value === prodi)?.label}
+          allLabel="Semua prodi"
+          onChange={(p) => pick(p.value)}
+          onClear={() => pick(null)}
+          className={cn("min-w-0 flex-1 sm:w-56 sm:flex-none", TAP)}
+        />
         <Button type="submit" className={TAP} disabled={pending}>
           {pending ? (
             <>
