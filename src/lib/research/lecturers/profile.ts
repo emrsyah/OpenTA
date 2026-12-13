@@ -15,6 +15,7 @@ import {
 import {
   type DirectoryRow,
   loadDirectory,
+  loadProjectLinks,
   loadTopic,
   profileContextRaw,
   profileRaw,
@@ -64,6 +65,19 @@ function mostCommon(values: Array<string | null>): string | null {
     }
   }
   return best;
+}
+
+/** "Cocok denganmu": the user's literature-review projects with theses this lecturer supervised. */
+export async function withProfileProjects(
+  profile: LecturerProfile,
+  userId: string | null,
+): Promise<LecturerProfile> {
+  if (!userId) return profile;
+  const links = await loadProjectLinks(userId);
+  const projects = links
+    .filter((l) => l.lecturerId === profile.id)
+    .map((l) => ({ title: l.title, theses: l.theses }));
+  return projects.length ? { ...profile, projects } : profile;
 }
 
 export async function getLecturerProfile(
@@ -127,6 +141,7 @@ export async function getLecturerProfile(
   const publisher = mostCommon(raw.theses.map((t) => t.publisher));
   const program = programOf(publisher);
   const firsts = theses.filter((t) => t.position === 1).length;
+  const onTopic = theses.filter((t) => t.relevant);
 
   return {
     id: raw.lecturer.id,
@@ -139,18 +154,22 @@ export async function getLecturerProfile(
     years,
     latestYear: facts.latestYear,
     perYear: countByYear(theses, years),
-    perYearTopic: ctx
-      ? countByYear(
-          theses.filter((t) => t.relevant),
-          years,
-        )
-      : null,
+    perYearTopic: ctx ? countByYear(onTopic, years) : null,
     heatmap: topicYearHeatmap(theses, years, HEATMAP_ROWS),
     methods: topMethods(
       theses.map((t) => t.methods),
       6,
     ),
     researchTypes: researchTypeCounts(theses.map((t) => t.researchType)),
+    methodsTopic: ctx
+      ? topMethods(
+          onTopic.map((t) => t.methods),
+          6,
+        )
+      : null,
+    researchTypesTopic: ctx
+      ? researchTypeCounts(onTopic.map((t) => t.researchType))
+      : null,
     firstPositionShare: theses.length
       ? Math.round((firsts / theses.length) * 100)
       : 0,

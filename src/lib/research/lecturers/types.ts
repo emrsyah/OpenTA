@@ -136,6 +136,9 @@ export interface LecturerProfile {
   heatmap: Heatmap;
   methods: CountRow[];
   researchTypes: CountRow[];
+  /** The same two, over the on-topic theses only; null without a topic in context. */
+  methodsTopic: CountRow[] | null;
+  researchTypesTopic: CountRow[] | null;
   /** Share of theses where they are the first name, 0–100. */
   firstPositionShare: number;
   colleagues: Colleague[];
