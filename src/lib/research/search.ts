@@ -29,6 +29,7 @@ import {
   programOf,
 } from "./catalog-meta";
 import { keywordTerms } from "./stopwords";
+import { displayTitle, thesisAuthors } from "./title";
 import type {
   FacetBucket,
   PaperCard,
@@ -106,8 +107,8 @@ function toCard(r: Row): PaperCard {
   if (r.in_fts) matchedBy.push("keyword");
   return {
     id: r.id,
-    title: r.title,
-    authors: r.author ? r.author.split(", ").filter(Boolean) : [],
+    title: displayTitle(r.title),
+    authors: thesisAuthors(r.author),
     year: r.publication_year,
     catalogType: r.catalog_type,
     kind: kindOf(r.catalog_type),

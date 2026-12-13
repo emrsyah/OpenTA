@@ -64,6 +64,38 @@ export function citeLabel(p: Pick<CiteInput, "authors" | "year">): string {
   return p.year ? `${name} ${p.year}` : name;
 }
 
+// ── IEEE ────────────────────────────────────────────────────────────
+
+const DEGREE: Record<string, string> = {
+  Skripsi: "Skripsi S1",
+  Tesis: "Tesis S2",
+  Disertasi: "Disertasi S3",
+  "TA (D3)": "Tugas Akhir D3",
+};
+
+/** "R. A. Pratama" */
+function ieeeName(name: string): string {
+  const { given, family } = nameParts(name);
+  const initials = given.map((g) => `${g.charAt(0).toUpperCase()}.`).join(" ");
+  return [initials, cap(family)].filter(Boolean).join(" ");
+}
+
+/** IEEE reference for a thesis: authors, "Title," degree, institution, year, link. */
+export function ieeeCitation(p: CiteInput): string {
+  const names = p.authors.map(ieeeName);
+  const who =
+    names.length > 2
+      ? `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`
+      : names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : (names[0] ?? "Tanpa nama");
+  const degree = p.kind ? `${DEGREE[p.kind] ?? p.kind}, ` : "";
+  const link = p.accessLink ? ` [Online]. Available: ${p.accessLink}` : "";
+  // "t.t." (tanpa tahun) already ends the sentence.
+  const year = p.year ? `${p.year}.` : "t.t.";
+  return `${who}, "${p.title.trim()}," ${degree}Telkom University, Bandung, ${year}${link}`;
+}
+
 // ── BibTeX ──────────────────────────────────────────────────────────
 
 const BIB_SPECIAL = /[\\{}&%$#_^~]/g;

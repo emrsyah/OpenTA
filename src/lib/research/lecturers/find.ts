@@ -7,6 +7,7 @@ import { lecturerKey } from "@/lib/lecturer-utils";
 import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 import { programLabel, programOf } from "../catalog-meta";
 import { loadPrograms } from "../programs";
+import { displayTitle } from "../title";
 import { countByYear, mergeMethodCounts, yearSpan } from "./aggregate";
 import {
   browseRaw,
@@ -96,6 +97,9 @@ export function matchNames(rows: DirectoryRow[], q: string): NameMatch[] {
     }));
 }
 
+const tidyLatest = <T extends { title: string }>(t: T | null) =>
+  t ? { ...t, title: displayTitle(t.title) } : null;
+
 function toRankRow(l: RawLecturer): RankRow & { raw: RawLecturer } {
   return {
     id: l.id,
@@ -141,7 +145,7 @@ function toCard(
     ),
     topics: l.topics,
     methods: mergeMethodCounts(l.methods, 4),
-    latest: browsing ? l.latest : (l.latestRelevant ?? l.latest),
+    latest: tidyLatest(browsing ? l.latest : (l.latestRelevant ?? l.latest)),
     closest: browsing ? [] : l.closest,
     reasons,
   };

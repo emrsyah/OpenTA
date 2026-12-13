@@ -2,23 +2,24 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { apaCitation } from "@/components/beranda/report/citations";
 import { CheckIcon, CopyIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import {
-  bibtexCitation,
+  apaCitation,
+  bibtexList,
   type CiteInput,
   ieeeCitation,
-} from "@/lib/research/cite";
+} from "@/lib/cite";
 import { cn } from "@/lib/utils";
 
 type Style = "apa" | "ieee" | "bibtex";
 
+/** The same formats as Koleksi's daftar pustaka and exports. */
 function citation(style: Style, p: CiteInput): string {
   if (style === "ieee") return ieeeCitation(p);
-  if (style === "bibtex") return bibtexCitation(p);
-  return apaCitation({ ...p, n: 0, abstract: null });
+  if (style === "bibtex") return bibtexList([p]);
+  return apaCitation(p);
 }
 
 /** DESIGN.md Detail TA, right column: "Kutip" with APA/IEEE/BibTeX and one copy action. */

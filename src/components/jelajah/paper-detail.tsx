@@ -218,7 +218,6 @@ export function PaperDetail({ paper }: { paper: Paper }) {
       <aside className="flex min-w-0 flex-col gap-5">
         <CiteCard
           paper={{
-            id: paper.id,
             title: paper.title,
             authors: paper.authors,
             year: paper.year,

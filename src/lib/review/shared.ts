@@ -69,10 +69,5 @@ export const NOTE_UNREADABLE =
 /** Sintesis reads at most this many included papers, in Saring order. */
 export const SYNTH_MAX_PAPERS = 60;
 
-/**
- * Catalog titles of other copies carry a suffix: "- Dalam bentuk buku karya ilmiah",
- * "- Dalam bentuk pengganti sidang - Artikel Jurnal".
- */
-export function displayTitle(title: string) {
-  return title.replace(/\s*-\s*dalam bentuk\b[\s\S]*$/i, "").trim();
-}
+/** Catalog titles without "- Dalam bentuk …" (the shared rule in research/title). */
+export { displayTitle } from "@/lib/research/title";

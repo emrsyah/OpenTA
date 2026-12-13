@@ -3,19 +3,13 @@
  * Everything here is computed from real rows; nothing is estimated.
  */
 import { normaliseMethod } from "@/lib/research/report/build";
+import { displayTitle } from "@/lib/research/title";
 import type { KeyFigure, KoleksiPaper } from "./types";
 
 export type Sort = "saved" | "newest" | "title";
 
-/**
- * Catalog titles often end in " - Dalam bentuk buku karya ilmiah" (the item's format),
- * sometimes cut short by the catalog's length limit (" - Dalam bentu").
- */
-export function cleanTitle(title: string): string {
-  return (
-    title.replace(/\s+-\s+dalam\s+ben[a-z]*(?:\s.*)?$/i, "").trim() || title
-  );
-}
+/** The catalog title without its submission form (one rule for every screen). */
+export const cleanTitle = displayTitle;
 
 /** `null` collection = every saved paper. */
 export function filterPapers(

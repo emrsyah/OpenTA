@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bibtexCitation, ieeeCitation } from "./cite";
+import { ieeeCitation } from "@/lib/cite";
 import { figureRanges, splitRanges } from "./highlight";
 import { splitTitle, thesisAuthors, tidyName } from "./title";
 
@@ -83,30 +83,6 @@ describe("ieeeCitation", () => {
     ).toBe(
       'A. Sari, B. Putra, and Citra, "Deteksi Hoaks 100% Akurat_v2 & {Uji}," Tesis S2, Telkom University, Bandung, t.t.',
     );
-  });
-});
-
-describe("bibtexCitation", () => {
-  test("escapes syntax characters, keeps the url raw", () => {
-    expect(bibtexCitation(paper)).toBe(
-      [
-        "@mastersthesis{pratama2023deteksi,",
-        "  author = {Pratama, Rizky Aditya},",
-        "  title = {{Deteksi Hoaks 100\\% Akurat\\_v2 \\& \\{Uji\\}}},",
-        "  school = {Telkom University},",
-        "  year = {2023},",
-        "  type = {Skripsi S1},",
-        "  url = {https://openlibrary.telkomuniversity.ac.id/home/catalog/id/204784}",
-        "}",
-      ].join("\n"),
-    );
-  });
-
-  test("a dissertation is a phdthesis without a type", () => {
-    const b = bibtexCitation({ ...paper, kind: "Disertasi", authors: [] });
-    expect(b.startsWith("@phdthesis{openta2023deteksi,")).toBe(true);
-    expect(b).not.toContain("type =");
-    expect(b).not.toContain("author =");
   });
 });
 

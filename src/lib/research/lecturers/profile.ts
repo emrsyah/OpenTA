@@ -6,6 +6,7 @@
 import { lecturerKey } from "@/lib/lecturer-utils";
 import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 import { KIND_LABEL, kindOf, programLabel, programOf } from "../catalog-meta";
+import { displayTitle } from "../title";
 import {
   countByYear,
   researchTypeCounts,
@@ -126,7 +127,7 @@ export async function getLecturerProfile(
   const relevantIds = new Set(ctx?.relevant ?? []);
   const theses = raw.theses.map((t) => ({
     id: t.id,
-    title: t.title,
+    title: displayTitle(t.title),
     author: t.author,
     year: t.year,
     kind: KIND_LABEL[kindOf(t.catalogType)],

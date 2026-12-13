@@ -32,7 +32,11 @@ export function thesisAuthors(raw: string | null | undefined): string[] {
   return (parts.length === 2 ? [value] : parts).map(tidyName);
 }
 
-const FORM_RE = /\s+-\s+Dalam bentuk\b(.*)$/i;
+// "- Dalam bentuk …", also when the catalog's length limit cut it ("- Dalam bentu").
+/** The title without the submission form: what every screen shows. */
+export const displayTitle = (raw: string) => splitTitle(raw).title;
+
+const FORM_RE = /\s*-\s*Dalam\s+ben(?:t(?:uk?)?)?(?=\s|$)(.*)$/i;
 
 export function splitTitle(raw: string): {
   title: string;
@@ -43,7 +47,7 @@ export function splitTitle(raw: string): {
   if (!m || m.index === undefined || m.index === 0)
     return { title: text, form: null };
   const form = m[1]
-    .split(/\s+-\s+Dalam bentuk\s*/i)[0]
+    .split(/\s*-\s*Dalam\s+bentuk\s*/i)[0]
     .replace(/^\s*-?\s*/, "")
     .trim();
   return {
