@@ -97,10 +97,11 @@ export function toFilters(
   state: Pick<
     BrowseState,
     "kinds" | "yearFrom" | "yearTo" | "programs" | "supervisor"
-  >,
+  > & { online?: boolean },
   programs: Program[],
 ): SearchFilters {
   const f: SearchFilters = { kinds: state.kinds };
+  if (state.online) f.hasLink = true;
   if (state.yearFrom) f.yearFrom = state.yearFrom;
   if (state.yearTo) f.yearTo = state.yearTo;
   if (state.supervisor) f.supervisor = state.supervisor;
@@ -349,6 +350,10 @@ async function browseFilterOnly(
 ): Promise<BrowseData> {
   const offset = (state.page - 1) * PAGE_SIZE;
   const filter = where(filterConditions(filters));
+  const order =
+    state.sort === "terlama"
+      ? sql`y asc nulls last, id asc`
+      : sql`y desc nulls last, id desc`;
   const [row] = (await db.execute(sql`
     with base as (
       select id, catalog_type::text as ct, publication_year as y, publisher
@@ -356,8 +361,8 @@ async function browseFilterOnly(
     ),
     s as (select id from base),
     page as (
-      select id, row_number() over (order by y desc nulls last, id desc) as ord
-      from base order by y desc nulls last, id desc
+      select id, row_number() over (order by ${order}) as ord
+      from base order by ${order}
       limit ${PAGE_SIZE} offset ${offset}
     )
     select
@@ -433,6 +438,12 @@ async function browseQuery(
     limit: PAGE_SIZE,
     offset: (state.page - 1) * PAGE_SIZE,
     withFacets: true,
+    order:
+      state.sort === "terbaru"
+        ? "newest"
+        : state.sort === "terlama"
+          ? "oldest"
+          : "relevance",
   });
   const candidateIds = res.candidateIds ?? [];
   const pageIds = res.items.map((c) => c.id);
@@ -667,6 +678,15 @@ async function gapOf(
       terms,
     });
   }
+  if (state.online) {
+    const patch = { online: false };
+    variants.push({
+      label: "Termasuk yang tidak bisa dibuka online",
+      patch,
+      filters: withState(patch),
+      terms,
+    });
+  }
   if (variants.length > 1) {
     const patch = {
       kinds: [...THESIS_KINDS],
@@ -674,6 +694,7 @@ async function gapOf(
       yearTo: null,
       programs: [],
       supervisor: null,
+      online: false,
     };
     variants.push({
       label: "Tanpa semua filter",

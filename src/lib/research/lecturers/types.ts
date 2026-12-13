@@ -3,6 +3,7 @@
  * Everything here is serialisable: it crosses the server/client boundary.
  */
 import type { CountRow, Heatmap } from "./aggregate";
+import type { LecturerFilters } from "./filters";
 
 export type FindMode = "query" | "keyword" | "topic" | "browse";
 
@@ -95,6 +96,8 @@ export interface FindResult {
   nearbyTopics: TopicCount[];
   nameMatches: NameMatch[];
   projects: ProjectMatch[];
+  /** The filters this result was found with (filters.ts). */
+  filters: LecturerFilters;
 }
 
 export interface ProfileThesis {

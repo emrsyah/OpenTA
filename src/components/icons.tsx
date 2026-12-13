@@ -19,6 +19,7 @@ import {
   ArrowRightIcon as PArrowRightIcon,
   ArrowSquareOutIcon as PArrowSquareOutIcon,
   ArrowsClockwiseIcon as PArrowsClockwiseIcon,
+  ArrowsDownUpIcon as PArrowsDownUpIcon,
   ArrowUpIcon as PArrowUpIcon,
   AtIcon as PAtIcon,
   BellIcon as PBellIcon,
@@ -147,6 +148,7 @@ export const ArrowsClockwiseIcon = bold(
   PArrowsClockwiseIcon,
   "ArrowsClockwiseIcon",
 );
+export const ArrowsDownUpIcon = bold(PArrowsDownUpIcon, "ArrowsDownUpIcon");
 export const BellIcon = bold(PBellIcon, "BellIcon");
 export const BookIcon = bold(PBookIcon, "BookIcon");
 export const BookOpenIcon = bold(PBookOpenIcon, "BookOpenIcon");

@@ -3,7 +3,7 @@
  * shared and the back button restores it. Client-safe (no server imports).
  *
  *   /jelajah?q=deteksi+hoaks&jenis=skripsi,tesis&dari=2022&sampai=2024
- *           &prodi=s1-informatika&dosen=Nama&hal=2&pilih=123&tetap=1
+ *           &prodi=s1-informatika&dosen=Nama&online=1&urut=terbaru&hal=2&pilih=123&tetap=1
  */
 import { THESIS_KINDS } from "../catalog-meta";
 import type { WorkKind } from "../types";
@@ -25,6 +25,24 @@ export interface BrowseState {
   page: number;
   /** Keep the similar-meaning results even when the query is a gap (see gap.ts). */
   showAll: boolean;
+  /** "relevan" = best match first with a query, newest first without one. */
+  sort: BrowseSort;
+  /** Only theses with a link to open them online. */
+  online: boolean;
+}
+
+export type BrowseSort = "relevan" | "terbaru" | "terlama";
+
+export const SORTS: Array<{ value: BrowseSort; label: string }> = [
+  { value: "relevan", label: "Paling relevan" },
+  { value: "terbaru", label: "Terbaru" },
+  { value: "terlama", label: "Terlama" },
+];
+
+/** The sort's label; without a query "relevan" is the same as newest first. */
+export function sortLabel(sort: BrowseSort, hasQuery: boolean): string {
+  if (sort === "relevan" && !hasQuery) return "Terbaru";
+  return SORTS.find((s) => s.value === sort)?.label ?? "Paling relevan";
 }
 
 export type RawParams =
@@ -62,6 +80,7 @@ export function parseBrowseParams(params: RawParams): BrowseState {
     [yearFrom, yearTo] = [yearTo, yearFrom];
   const page = Number(read(params, "hal"));
   const supervisor = (read(params, "dosen") ?? "").trim().slice(0, 80);
+  const urut = read(params, "urut");
   return {
     q: q.slice(0, MAX_QUERY),
     kinds: kinds.length ? kinds : [...THESIS_KINDS],
@@ -75,6 +94,8 @@ export function parseBrowseParams(params: RawParams): BrowseState {
     supervisor: supervisor || null,
     page: Number.isInteger(page) && page >= 1 && page <= 50 ? page : 1,
     showAll: read(params, "tetap") === "1",
+    sort: urut === "terbaru" || urut === "terlama" ? urut : "relevan",
+    online: read(params, "online") === "1",
   };
 }
 
@@ -99,6 +120,8 @@ export function browseQuery(state: BrowseState): string {
   if (state.yearTo) p.set("sampai", String(state.yearTo));
   if (state.programs.length) p.set("prodi", state.programs.join(","));
   if (state.supervisor) p.set("dosen", state.supervisor);
+  if (state.online) p.set("online", "1");
+  if (state.sort !== "relevan") p.set("urut", state.sort);
   if (state.page > 1) p.set("hal", String(state.page));
   if (state.showAll) p.set("tetap", "1");
   return p.toString();
@@ -129,5 +152,16 @@ export function activeFilters(state: BrowseState): number {
     state.yearFrom || state.yearTo,
     state.programs.length,
     state.supervisor,
+    state.online,
   ].filter(Boolean).length;
 }
+
+/** Every filter off (query, page and sort stay). */
+export const NO_BROWSE_FILTERS: Partial<BrowseState> = {
+  kinds: [...THESIS_KINDS],
+  yearFrom: null,
+  yearTo: null,
+  programs: [],
+  supervisor: null,
+  online: false,
+};

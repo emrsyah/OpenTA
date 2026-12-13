@@ -8,6 +8,7 @@
  */
 import {
   and,
+  asc,
   desc,
   gte,
   ilike,
@@ -36,6 +37,7 @@ import type {
   SearchFacets,
   SearchFilters,
   SearchInput,
+  SearchOrder,
   SearchResult,
   WorkKind,
 } from "./types";
@@ -171,6 +173,8 @@ async function hybridRows(
   embedding: number[] | null,
   /** 1-based ranks whose abstract is sent; null sends none. The rest only feed total/facets. */
   abstractRanks: { from: number; to: number } | null,
+  /** Order of the candidate set; ranks (and the abstract window) follow it. */
+  order: SearchOrder = "relevance",
 ): Promise<Row[]> {
   const filter = where.length ? and(...where) : sql`true`;
   const terms = keywordTerms(query);
@@ -207,7 +211,13 @@ async function hybridRows(
       ${fused}
       , ranked as (
         select f.*, c.publication_year as year,
-               row_number() over (order by f.score desc, c.publication_year desc nulls last) as rank
+               row_number() over (order by ${
+                 order === "newest"
+                   ? sql`c.publication_year desc nulls last, f.score desc`
+                   : order === "oldest"
+                     ? sql`c.publication_year asc nulls last, f.score desc`
+                     : sql`f.score desc, c.publication_year desc nulls last`
+               }) as rank
         from fused f join ${catalog} c on c.id = f.id
       )
       select c.id, c.title, c.author, c.editor, c.publisher, c.subject,
@@ -262,7 +272,12 @@ function semanticArgs(embedding: number[], f: SearchFilters = {}) {
   );
 }
 
-async function filterOnly(where: SQL[], limit: number, offset: number) {
+async function filterOnly(
+  where: SQL[],
+  limit: number,
+  offset: number,
+  order: SearchOrder = "relevance",
+) {
   const filter = where.length ? and(...where) : undefined;
   const [rows, [{ n }]] = await Promise.all([
     db
@@ -280,7 +295,11 @@ async function filterOnly(where: SQL[], limit: number, offset: number) {
       })
       .from(catalog)
       .where(filter)
-      .orderBy(desc(catalog.publicationYear), desc(catalog.id))
+      .orderBy(
+        ...(order === "oldest"
+          ? [sql`${catalog.publicationYear} asc nulls last`, asc(catalog.id)]
+          : [desc(catalog.publicationYear), desc(catalog.id)]),
+      )
       .limit(limit)
       .offset(offset),
     db.select({ n: sql<number>`count(*)::int` }).from(catalog).where(filter),
@@ -300,7 +319,12 @@ export async function search(input: SearchInput): Promise<SearchResult> {
   const query = input.query?.trim() ?? "";
 
   if (!query) {
-    const { items, total } = await filterOnly(where, limit, offset);
+    const { items, total } = await filterOnly(
+      where,
+      limit,
+      offset,
+      input.order,
+    );
     return { items, total, mode: "filter" };
   }
 
@@ -320,6 +344,7 @@ export async function search(input: SearchInput): Promise<SearchResult> {
       input.filters,
       embedding,
       input.withoutAbstracts ? null : { from: offset + 1, to: offset + limit },
+      input.order,
     )
   ).map(toCard);
   return {
