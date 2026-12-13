@@ -74,7 +74,8 @@ function anyWordQuery(text: string) {
   return sql`to_tsquery('indonesian', replace(plainto_tsquery('indonesian', ${text})::text, ' & ', ' | '))`;
 }
 
-function filterConditions(f: SearchFilters = {}): SQL[] {
+/** WHERE parts for structured filters (also used by Jelajah's own aggregate queries). */
+export function filterConditions(f: SearchFilters = {}): SQL[] {
   const where: SQL[] = [];
   if (f.kinds?.length) {
     where.push(
@@ -324,6 +325,7 @@ export async function search(input: SearchInput): Promise<SearchResult> {
     items: cards.slice(offset, offset + limit),
     total: cards.length,
     facets: input.withFacets ? facetsOf(cards) : undefined,
+    candidateIds: input.withFacets ? cards.map((c) => c.id) : undefined,
     mode: embedding ? "hybrid" : "keyword",
   };
 }
