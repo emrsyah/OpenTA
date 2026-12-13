@@ -49,7 +49,7 @@ export function yearLabel(from: number | null, to: number | null): string {
 }
 
 /** Workspace tabs, in order; the URL's ?tab= picks one. */
-export const TABS = ["ringkasan", "saring", "matriks"] as const;
+export const TABS = ["ringkasan", "saring", "matriks", "sintesis"] as const;
 export type Tab = (typeof TABS)[number];
 export const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
 

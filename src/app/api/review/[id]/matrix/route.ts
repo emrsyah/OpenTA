@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getMatrix, toCsv } from "@/lib/review/matrix";
-import { ownedProject } from "@/lib/review/projects";
 import { notFound, ownedProjectId } from "@/lib/review/route";
 
 /** The matrix as JSON, or as a CSV download with ?format=csv. */
@@ -14,8 +13,7 @@ export async function GET(
   if (new URL(req.url).searchParams.get("format") !== "csv") {
     return NextResponse.json(matrix);
   }
-  const project = await ownedProject(owned.id, owned.userId);
-  const name = (project?.title ?? "matriks")
+  const name = owned.project.title
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "")

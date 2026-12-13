@@ -6,6 +6,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../src/db";
 import { proposeCriteria } from "../src/lib/review/criteria";
+import { gapMap } from "../src/lib/review/gap";
 import {
   addColumn,
   enrichIncluded,
@@ -20,9 +21,15 @@ import {
   getReview,
 } from "../src/lib/review/projects";
 import { screenNext } from "../src/lib/review/screen";
+import { synthesise } from "../src/lib/review/synthesis";
 
+const VALUE_FLAGS = new Set(["--project", "--batches"]);
 const question =
-  process.argv.slice(2).find((a) => !a.startsWith("--")) ??
+  process.argv
+    .slice(2)
+    .find(
+      (a, i, all) => !a.startsWith("--") && !VALUE_FLAGS.has(all[i - 1] ?? ""),
+    ) ??
   "Bagaimana performa model transformer untuk analisis sentimen ulasan aplikasi berbahasa Indonesia?";
 const keep = process.argv.includes("--keep");
 
@@ -52,7 +59,10 @@ if (process.argv.includes("--project") && existing) {
   console.log(`create ${Date.now() - t}ms → project ${id}`);
 }
 
-for (let i = 0; i < 2; i++) {
+const batches = Number(
+  process.argv[process.argv.indexOf("--batches") + 1] ?? Number.NaN,
+);
+for (let i = 0; i < (process.argv.includes("--batches") ? batches : 2); i++) {
   t = Date.now();
   const r = await screenNext(id);
   console.log(`screen ${Date.now() - t}ms`, r);
@@ -81,7 +91,7 @@ console.log("\ncandidates", view?.items.length, counts);
 if (process.argv.includes("--matrix") && view) {
   const picks = view.items
     .filter((x) => x.suggestion === "include")
-    .slice(0, 6);
+    .slice(0, 20);
   for (const p of picks) await decide(id, userId, p.paper.id, "include", null);
   t = Date.now();
   let m = await getMatrix(id);
@@ -118,6 +128,23 @@ if (process.argv.includes("--matrix") && view) {
     }
   }
   console.log(`\n${toCsv(m).split("\r\n").slice(0, 3).join("\n")}`);
+}
+
+// --synth: themes, differences, outline and the gap map over the included papers.
+if (process.argv.includes("--synth")) {
+  t = Date.now();
+  const s = await synthesise(id, question);
+  console.log(`\nsynthesis ${Date.now() - t}ms`);
+  console.log(JSON.stringify(s.content, null, 1));
+  const { cells, gap } = gapMap(s.content);
+  console.log(
+    "gap map",
+    cells
+      .filter((c) => c.count)
+      .map((c) => `${c.method} × ${c.data}: ${c.count}`),
+    "gap",
+    gap,
+  );
 }
 
 if (!keep) {

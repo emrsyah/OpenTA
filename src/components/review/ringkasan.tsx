@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Spinner } from "@/components/ui/spinner";
 import type { Decision } from "@/db/schema/review";
 import type { ReviewView } from "@/lib/review/projects";
-import { KIND_TEXT } from "@/lib/review/shared";
+import { KIND_TEXT, type Tab } from "@/lib/review/shared";
 import { cn } from "@/lib/utils";
 import { countsOf, type ScreenState } from "./use-review";
 
@@ -16,11 +16,13 @@ export function Ringkasan({
   screen,
   onRetry,
   onOpen,
+  onTab,
 }: {
   review: ReviewView;
   screen: ScreenState;
   onRetry: () => void;
   onOpen: (filter?: Decision) => void;
+  onTab: (tab: Tab) => void;
 }) {
   const c = countsOf(review);
   const checked = c.total - c.unchecked;
@@ -34,6 +36,7 @@ export function Ringkasan({
             screen={screen}
             onRetry={onRetry}
             onOpen={onOpen}
+            onTab={onTab}
           />
 
           <Card>
@@ -108,11 +111,13 @@ function NextStep({
   screen,
   onRetry,
   onOpen,
+  onTab,
 }: {
   review: ReviewView;
   screen: ScreenState;
   onRetry: () => void;
   onOpen: (filter?: Decision) => void;
+  onTab: (tab: Tab) => void;
 }) {
   const c = countsOf(review);
   if (c.total === 0) {
@@ -144,12 +149,15 @@ function NextStep({
     c.pending === 0
       ? "Semua paper sudah kamu putuskan"
       : `${c.pending} paper menunggu keputusanmu`;
-  const text =
-    c.pending === 0
-      ? `${c.include} paper masuk ke tinjauan. Kamu bisa mengubah keputusan kapan saja di Saring.`
-      : suggested > 0
-        ? `${suggested} sudah punya saran dari pengecekan kriteria, lengkap dengan kutipan abstraknya.`
-        : "Saran muncul setelah abstraknya dicek dengan kriteria.";
+  const done = c.pending === 0;
+  const toMatrix = done && c.include > 0;
+  const text = done
+    ? toMatrix
+      ? `${c.include} paper masuk ke tinjauan. Periksa isinya di Matriks, lalu susun Sintesis.`
+      : "Belum ada paper yang masuk. Buka Saring untuk meninjau ulang yang ragu atau keluar."
+    : suggested > 0
+      ? `${suggested} sudah punya saran dari pengecekan kriteria, lengkap dengan kutipan abstraknya.`
+      : "Saran muncul setelah abstraknya dicek dengan kriteria.";
 
   return (
     <Card className="flex-row items-center justify-between gap-4 max-sm:flex-col max-sm:items-start">
@@ -165,9 +173,11 @@ function NextStep({
       </div>
       <Button
         className="shrink-0 max-sm:w-full"
-        onClick={() => onOpen(c.pending === 0 ? "include" : "pending")}
+        onClick={() =>
+          toMatrix ? onTab("matriks") : onOpen(done ? "maybe" : "pending")
+        }
       >
-        {c.pending === 0 ? "Lihat yang masuk" : "Lanjut menyaring"}
+        {toMatrix ? "Buka matriks" : done ? "Tinjau ulang" : "Lanjut menyaring"}
       </Button>
     </Card>
   );

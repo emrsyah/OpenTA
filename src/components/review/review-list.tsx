@@ -22,14 +22,25 @@ export interface ProjectRow {
   updatedAt: string;
   counts: Record<Decision, number>;
   unchecked: number;
+  synthesised: boolean;
 }
 
 const STAGES = ["Saring", "Matriks", "Sintesis", "Tulis"];
 
-/** Saring is the only stage built so far; it stays active until every paper is decided. */
+/**
+ * Saring until every paper is decided, then Matriks until a synthesis exists. Tulis is
+ * not built yet, so a synthesised project rests at Sintesis.
+ */
 function stageOf(p: ProjectRow) {
-  return p.counts.pending > 0 ? 0 : 1;
+  if (p.counts.pending > 0 || p.counts.include === 0) return 0;
+  return p.synthesised ? 2 : 1;
 }
+
+const STAGE_TEXT = [
+  "Sedang di Saring",
+  "Sedang di Matriks",
+  "Sintesis tersusun",
+];
 
 export function ReviewList({
   projects,
@@ -95,9 +106,7 @@ export function ReviewList({
                         </div>
                         <div className="flex flex-col gap-1.5">
                           <span className="text-meta text-ink-11">
-                            {stage === 0
-                              ? "Sedang di Saring"
-                              : "Saring selesai"}
+                            {STAGE_TEXT[stage]}
                           </span>
                           <div className="flex gap-1" aria-hidden>
                             {STAGES.map((s, i) => (

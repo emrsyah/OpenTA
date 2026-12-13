@@ -106,10 +106,23 @@ await db.execute(
   sql`create index if not exists extraction_cells_cache_idx on extraction_cells (cache_key)`,
 );
 
+await db.execute(sql`
+  create table if not exists review_syntheses (
+    id serial primary key,
+    project_id integer not null references review_projects(id) on delete cascade,
+    paper_ids integer[] not null,
+    content jsonb not null,
+    model text not null,
+    created_at timestamptz not null default now()
+  )`);
+await db.execute(
+  sql`create index if not exists review_syntheses_project_idx on review_syntheses (project_id, created_at)`,
+);
+
 const rows = await db.execute(sql`
   select table_name from information_schema.tables
   where table_name in ('review_projects', 'review_criteria', 'review_papers', 'criterion_checks',
-    'extraction_columns', 'extraction_cells')
+    'extraction_columns', 'extraction_cells', 'review_syntheses')
   order by table_name`);
 console.log(
   "tables:",

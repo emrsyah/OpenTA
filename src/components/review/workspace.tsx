@@ -30,6 +30,7 @@ import { savedAgo } from "./labels";
 import { Matriks } from "./matriks";
 import { Ringkasan } from "./ringkasan";
 import { Saring } from "./saring";
+import { Sintesis } from "./sintesis";
 import { countsOf, useReview } from "./use-review";
 
 export function ReviewWorkspace({
@@ -54,6 +55,12 @@ export function ReviewWorkspace({
     const url = new URL(window.location.href);
     url.searchParams.set("tab", next);
     window.history.replaceState(null, "", url);
+  };
+
+  // Matriks and Sintesis start empty: their way out is the queue still to decide.
+  const openQueue = () => {
+    setFilter("pending");
+    selectTab("saring");
   };
 
   const [now, setNow] = useState<number | null>(null);
@@ -111,6 +118,7 @@ export function ReviewWorkspace({
               >
                 Matriks
               </TabsTrigger>
+              <TabsTrigger value="sintesis">Sintesis</TabsTrigger>
             </TabsList>
           </div>
         </div>
@@ -127,6 +135,7 @@ export function ReviewWorkspace({
               if (next) setFilter(next);
               selectTab("saring");
             }}
+            onTab={selectTab}
           />
         </TabsContent>
         <TabsContent value="saring" className="flex min-h-0 flex-1">
@@ -145,10 +154,19 @@ export function ReviewWorkspace({
               projectId={review.id}
               includedKey={includedKey}
               includedCount={counts.include}
-              onOpenSaring={() => {
-                setFilter("include");
-                selectTab("saring");
-              }}
+              onOpenSaring={openQueue}
+            />
+          )}
+        </TabsContent>
+        <TabsContent
+          value="sintesis"
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
+          {tab === "sintesis" && (
+            <Sintesis
+              projectId={review.id}
+              includedKey={includedKey}
+              onOpenSaring={openQueue}
             />
           )}
         </TabsContent>

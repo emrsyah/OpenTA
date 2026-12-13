@@ -175,6 +175,38 @@ export const extractionCells = pgTable(
   ],
 );
 
+/** Groups of papers by catalog id; every list was checked against the project. */
+export interface SynthesisContent {
+  themes: Array<{ title: string; summary: string; papers: number[] }>;
+  conflicts: Array<{
+    question: string;
+    sides: Array<{ claim: string; papers: number[] }>;
+    cause: string | null;
+  }>;
+  outline: Array<{ title: string; note: string | null; papers: number[] }>;
+  methods: Array<{ label: string; papers: number[] }>;
+  data: Array<{ label: string; papers: number[] }>;
+}
+
+/** Sintesis, versioned: a new row each time the student asks for it again. */
+export const reviewSyntheses = pgTable(
+  "review_syntheses",
+  {
+    id: serial().primaryKey(),
+    projectId: integer("project_id")
+      .notNull()
+      .references(() => reviewProjects.id, { onDelete: "cascade" }),
+    /** The included papers it was made from, to tell when it is out of date. */
+    paperIds: integer("paper_ids").array().notNull(),
+    content: jsonb().$type<SynthesisContent>().notNull(),
+    model: text().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [index("review_syntheses_project_idx").on(t.projectId, t.createdAt)],
+);
+
 export type ReviewProject = typeof reviewProjects.$inferSelect;
 export type ReviewCriterion = typeof reviewCriteria.$inferSelect;
 export type ReviewPaper = typeof reviewPapers.$inferSelect;

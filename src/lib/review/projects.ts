@@ -136,6 +136,7 @@ export interface ProjectSummary {
   updatedAt: Date;
   counts: Record<Decision, number>;
   unchecked: number;
+  synthesised: boolean;
 }
 
 export async function listProjects(userId: string): Promise<ProjectSummary[]> {
@@ -150,6 +151,7 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
       maybe: sql<number>`count(${reviewPapers.catalogId}) filter (where ${reviewPapers.decision} = 'maybe')::int`,
       exclude: sql<number>`count(${reviewPapers.catalogId}) filter (where ${reviewPapers.decision} = 'exclude')::int`,
       unchecked: sql<number>`count(${reviewPapers.catalogId}) filter (where ${reviewPapers.suggestion} is null)::int`,
+      synthesised: sql<boolean>`exists (select 1 from review_syntheses s where s.project_id = ${reviewProjects.id})`,
     })
     .from(reviewProjects)
     .leftJoin(reviewPapers, eq(reviewPapers.projectId, reviewProjects.id))
@@ -168,6 +170,7 @@ export async function listProjects(userId: string): Promise<ProjectSummary[]> {
       exclude: r.exclude,
     },
     unchecked: r.unchecked,
+    synthesised: r.synthesised,
   }));
 }
 
