@@ -4,6 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { PlusIcon, TrashIcon } from "@/components/icons";
+import {
+  QuotaNote,
+  quotaRefusal,
+  refreshQuota,
+  useQuotaBlocked,
+} from "@/components/quota/quota";
 import { TopBar } from "@/components/shell/top-bar";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
@@ -49,6 +55,7 @@ export function NewReview({
   const [rows, setRows] = useState<Row[] | null>(null);
   const [queries, setQueries] = useState<string[]>([]);
   const [proposing, setProposing] = useState(false);
+  const kriteriaBlocked = useQuotaBlocked("kriteria");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const proposedFor = useRef("");
@@ -64,7 +71,13 @@ export function NewReview({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: q }),
       });
+      const refused = await quotaRefusal(res);
+      if (refused) {
+        setError(refused);
+        return;
+      }
       if (!res.ok) throw new Error();
+      refreshQuota();
       const data = (await res.json()) as {
         title: string;
         criteria: CriterionInput[];
@@ -189,21 +202,25 @@ export function NewReview({
             />
             {from && <p className="text-meta text-ink-10">Dari Beranda</p>}
             {!rows && (
-              <Button
-                variant="secondary"
-                className="mt-1 self-start"
-                onClick={propose}
-                disabled={question.trim().length < 8 || proposing}
-              >
-                {proposing ? (
-                  <>
-                    <Spinner />
-                    Menyusun kriteria…
-                  </>
-                ) : (
-                  "Susun kriteria"
-                )}
-              </Button>
+              <div className="mt-1 flex flex-wrap items-center gap-3">
+                <Button
+                  variant="secondary"
+                  onClick={propose}
+                  disabled={
+                    question.trim().length < 8 || proposing || kriteriaBlocked
+                  }
+                >
+                  {proposing ? (
+                    <>
+                      <Spinner />
+                      Menyusun kriteria…
+                    </>
+                  ) : (
+                    "Susun kriteria"
+                  )}
+                </Button>
+                <QuotaNote action="kriteria" />
+              </div>
             )}
           </div>
 

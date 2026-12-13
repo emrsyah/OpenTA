@@ -71,8 +71,8 @@ const TASKS: Task[] = [
     starter: "Apa yang masih jarang diteliti tentang ",
   },
   {
-    title: "Draf BAB 2",
-    description: "Tinjauan pustaka bersitasi",
+    title: "Tinjauan pustaka",
+    description: "Dikelompokkan per tema, bersitasi",
     icon: PencilSimpleLineIcon,
     format: "bab2",
     depth: "mendalam",

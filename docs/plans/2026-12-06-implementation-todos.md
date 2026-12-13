@@ -103,6 +103,12 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [ ] Sisa: batas per IP untuk kunci palsu; cek URL produksi (`NEXT_PUBLIC_APP_URL`).
 - [x] 4.7 Akun & onboarding: tabel `user_profiles` (fakultas, prodi dari daftar katalog, angkatan, tahap TA, maks 5 minat), `/api/profile`, onboarding 3 langkah dengan pratinjau langsung (sekali, bisa dilewati), contoh pertanyaan Beranda mengikuti minat, profil satu baris di langkah menulis jawaban (bukan di pencarian), halaman `/akun` (Profil, Studi, Tampilan, Sesi).
   - [ ] Sisa: filter prodi bawaan di pencarian (belum diminta DESIGN.md); `trustedOrigins` hanya :3000.
+- [x] 4.8 Biaya dan kuota AI
+  - [x] Model dipatok di kode (`DEFAULT_MODEL` di `src/lib/ai/model.ts`), bukan `AGENT_MODEL` (dihapus dari env). OpenRouter diarahkan ke DeepInfra dulu supaya cache prompt DeepSeek kena (±10× lebih murah untuk prefiks yang diulang).
+  - [x] Biaya per permintaan: middleware AI SDK mencatat token, token cache, dan `cost` OpenRouter ke `ai_usage` (per mahasiswa × aksi × hari WIB). Tabel aditif `ai_usage`, `ai_ip_usage` (`scripts/add-ai-usage-tables.ts`, sudah dijalankan di produksi).
+  - [x] Kuota per hari (reset 00.00 WIB): 10 pertanyaan (4/menit), 3 susun kriteria, 100 paper disaring, 200 sel matriks, 3 sintesis. Batas jaringan = 20× per IP (aman untuk NAT kampus). Anggaran aplikasi `AI_DAILY_BUDGET_USD` (bawaan $2): di 90% susun kriteria dan sintesis ditunda, di 100% semua AI berhenti. MCP tidak memakai LLM, jadi tidak ikut kuota ini (tetap 2000/hari).
+  - [x] UI: meter pertanyaan di sidebar, bagian "Kuota AI" di Akun, catatan sisa di composer (bila ≤3), Susun kriteria, Saring, Sintesis; penolakan 429 tampil sebagai pesan kuota (warning), bukan galat.
+  - [ ] Sisa: halaman admin biaya harian (sekarang lewat SQL `ai_usage`).
 
 ## Catatan
 

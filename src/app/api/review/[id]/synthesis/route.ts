@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { openGate, refundUnit } from "@/lib/ai/quota";
+import { withAiContext } from "@/lib/ai/usage";
 import { getPapers } from "@/lib/research/search";
 import { touch } from "@/lib/review/projects";
 import { notFound, ownedProjectId } from "@/lib/review/route";
@@ -57,13 +59,18 @@ export async function POST(
 ) {
   const owned = await ownedProjectId(req, (await params).id);
   if (!owned) return notFound();
+  const gate = await openGate(req, owned.userId, "sintesis");
+  if (!gate.ok) return gate.response;
   try {
-    const s = await synthesise(owned.id, owned.project.question, req.signal);
+    const s = await withAiContext(gate.ctx, () =>
+      synthesise(owned.id, owned.project.question, req.signal),
+    );
     await touch(owned.id);
     return NextResponse.json(
       await withPapers(owned.id, s, await includedIds(owned.id)),
     );
   } catch (error) {
+    await refundUnit(gate.ctx);
     if (error instanceof TooFewPapers) {
       return NextResponse.json(
         { error: `Masukkan minimal ${MIN_PAPERS} paper dulu` },

@@ -14,12 +14,14 @@ import { countsOf, type ScreenState } from "./use-review";
 export function Ringkasan({
   review,
   screen,
+  screenNote,
   onRetry,
   onOpen,
   onTab,
 }: {
   review: ReviewView;
   screen: ScreenState;
+  screenNote: string | null;
   onRetry: () => void;
   onOpen: (filter?: Decision) => void;
   onTab: (tab: Tab) => void;
@@ -34,6 +36,7 @@ export function Ringkasan({
           <NextStep
             review={review}
             screen={screen}
+            screenNote={screenNote}
             onRetry={onRetry}
             onOpen={onOpen}
             onTab={onTab}
@@ -113,12 +116,14 @@ export function Ringkasan({
 function NextStep({
   review,
   screen,
+  screenNote,
   onRetry,
   onOpen,
   onTab,
 }: {
   review: ReviewView;
   screen: ScreenState;
+  screenNote: string | null;
   onRetry: () => void;
   onOpen: (filter?: Decision) => void;
   onTab: (tab: Tab) => void;
@@ -129,6 +134,15 @@ function NextStep({
       <EmptyState
         title="Belum ada paper yang cocok"
         description="Pencarian dari pertanyaan dan kriteriamu tidak menemukan paper di katalog. Buat proyek baru dengan pertanyaan yang lebih umum."
+      />
+    );
+  }
+  if (screen === "limited") {
+    return (
+      <EmptyState
+        className="bg-warning-tint [&_p:first-of-type]:text-warning-ink"
+        title="Penyaringan otomatis dijeda"
+        description={`${screenNote ?? "Kuota penyaringan hari ini sudah habis."} ${c.unchecked} abstrak belum dicek; kamu tetap bisa memutuskan sendiri.`}
       />
     );
   }

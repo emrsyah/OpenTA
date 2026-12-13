@@ -279,22 +279,36 @@ function RunSummary({ turn }: { turn: Turn }) {
 /** DESIGN.md "Jawaban gagal": a danger-tint block in place of the answer, never a toast. */
 function FailedAnswer({
   message,
+  limited = false,
   onRetry,
 }: {
   message: string | null;
+  /** Refused by the daily AI quota: not an error, so warning, and the reason as given. */
+  limited?: boolean;
   onRetry: () => void;
 }) {
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-1.5 rounded-lg bg-danger-tint p-4"
+      className={cn(
+        "flex flex-col items-start gap-1.5 rounded-lg p-4",
+        limited ? "bg-warning-tint" : "bg-danger-tint",
+      )}
     >
-      <p className="text-body font-medium text-danger-ink">
-        Jawaban berhenti di tengah jalan
+      <p
+        className={cn(
+          "text-body font-medium",
+          limited ? "text-warning-ink" : "text-danger-ink",
+        )}
+      >
+        {limited
+          ? "Belum bisa dijawab sekarang"
+          : "Jawaban berhenti di tengah jalan"}
       </p>
       <p className="text-meta text-ink-11">
-        {message ?? "Koneksi ke katalog atau model terputus."} Pertanyaanmu
-        tetap tersimpan.
+        {limited
+          ? message
+          : `${message ?? "Koneksi ke katalog atau model terputus."} Pertanyaanmu tetap tersimpan.`}
       </p>
       <Button
         variant="secondary"
@@ -510,7 +524,11 @@ export const Answer = memo(function Answer({
             <StepList steps={turn.steps} />
           </div>
         )}
-        <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+        <FailedAnswer
+          message={turn.error}
+          limited={turn.limited}
+          onRetry={() => onRetry(turn.id)}
+        />
       </div>
     );
   }
@@ -535,7 +553,11 @@ export const Answer = memo(function Answer({
           onFill={onFill}
         />
         {turn.status === "failed" && (
-          <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+          <FailedAnswer
+            message={turn.error}
+            limited={turn.limited}
+            onRetry={() => onRetry(turn.id)}
+          />
         )}
         <AnswerFooter
           turn={turn}
@@ -605,7 +627,11 @@ export const Answer = memo(function Answer({
       )}
 
       {turn.status === "failed" && (
-        <FailedAnswer message={turn.error} onRetry={() => onRetry(turn.id)} />
+        <FailedAnswer
+          message={turn.error}
+          limited={turn.limited}
+          onRetry={() => onRetry(turn.id)}
+        />
       )}
 
       <AnswerFooter
@@ -619,7 +645,7 @@ export const Answer = memo(function Answer({
   );
 });
 
-/** Under every finished answer: its references, copy, BAB 2 draft, follow-up questions. */
+/** Under every finished answer: its references, copy, literature-review draft, follow-up questions. */
 function AnswerFooter({
   turn,
   papers,
@@ -649,10 +675,12 @@ function AnswerFooter({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => onAsk("Tulis draf BAB 2 dari jawaban ini", "bab2")}
+            onClick={() =>
+              onAsk("Susun tinjauan pustaka dari jawaban ini", "bab2")
+            }
           >
             <PencilSimpleLineIcon />
-            Draf BAB 2 dari jawaban ini
+            Jadikan tinjauan pustaka
           </Button>
         )}
       </div>

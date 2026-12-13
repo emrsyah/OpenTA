@@ -6,6 +6,12 @@ import {
   type CitedRef,
 } from "@/components/beranda/report/citations";
 import { CheckIcon, CopyIcon } from "@/components/icons";
+import {
+  QuotaNote,
+  quotaRefusal,
+  refreshQuota,
+  useQuotaBlocked,
+} from "@/components/quota/quota";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Segmented, SegmentedItem } from "@/components/ui/segmented";
@@ -64,6 +70,8 @@ export function Sintesis({
     void load();
   }, [load, includedKey]);
 
+  const blocked = useQuotaBlocked("sintesis");
+
   async function make() {
     setBusy(true);
     setError(null);
@@ -71,6 +79,12 @@ export function Sintesis({
       method: "POST",
     }).catch(() => null);
     setBusy(false);
+    const refused = await quotaRefusal(res);
+    if (refused) {
+      setError(refused);
+      return;
+    }
+    refreshQuota();
     if (!res?.ok) {
       const body = (await res?.json().catch(() => null)) as {
         error?: string;
@@ -139,7 +153,7 @@ export function Sintesis({
           }
           action={
             enough ? (
-              <Button size="sm" onClick={() => void make()}>
+              <Button size="sm" disabled={blocked} onClick={() => void make()}>
                 Buat sintesis
               </Button>
             ) : (
@@ -149,7 +163,11 @@ export function Sintesis({
             )
           }
         />
-        {error && <p className="text-meta text-danger-ink">{error}</p>}
+        {error ? (
+          <p className="text-meta text-danger-ink">{error}</p>
+        ) : (
+          enough && <QuotaNote action="sintesis" className="text-center" />
+        )}
       </Shell>
     );
   }
@@ -172,13 +190,17 @@ export function Sintesis({
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {error && <span className="text-meta text-danger-ink">{error}</span>}
+          {error ? (
+            <span className="text-meta text-danger-ink">{error}</span>
+          ) : (
+            data.stale && enough && <QuotaNote action="sintesis" compact />
+          )}
           {(data.stale || error) && enough && (
             <Button
               variant="secondary"
               size="sm"
               className="max-md:h-11"
-              disabled={busy}
+              disabled={busy || blocked}
               onClick={() => void make()}
             >
               {busy ? "Menyusun ulang…" : "Perbarui sintesis"}

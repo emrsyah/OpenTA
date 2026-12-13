@@ -3,7 +3,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
+import { openGate } from "@/lib/ai/quota";
 import type { ChatFilters } from "@/lib/ai/types";
+import { withAiContext } from "@/lib/ai/usage";
 import { auth } from "@/lib/auth";
 
 // Allow streaming responses up to 300 seconds (complex research queries can take 60s+)
@@ -66,6 +68,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const gate = await openGate(req, session.user.id, "tanya");
+    if (!gate.ok) return gate.response;
+
     // The id comes from the client: never append to (or retitle) someone else's conversation.
     if (conversationId) {
       const [owner] = await db
@@ -89,21 +94,23 @@ export async function POST(req: NextRequest) {
       : true;
 
     // Stream the agent response directly — no proxy to Python backend
-    const stream = await streamAgentResponse({
-      question: query,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-      conversationId,
-      userId: session.user.id,
-      language,
-      catalogType: filters?.catalogType,
-      yearFrom: filters?.yearFrom,
-      yearTo: filters?.yearTo,
-      author: filters?.author,
-      isFirstMessage: effectiveIsFirstMessage,
-    });
+    const stream = await withAiContext(gate.ctx, () =>
+      streamAgentResponse({
+        question: query,
+        messages: messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+        conversationId,
+        userId: session.user.id,
+        language,
+        catalogType: filters?.catalogType,
+        yearFrom: filters?.yearFrom,
+        yearTo: filters?.yearTo,
+        author: filters?.author,
+        isFirstMessage: effectiveIsFirstMessage,
+      }),
+    );
 
     return new Response(stream, {
       headers: {

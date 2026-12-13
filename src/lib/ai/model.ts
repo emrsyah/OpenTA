@@ -5,6 +5,8 @@
  * prices together, and re-checking the prompts.
  */
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import { wrapLanguageModel } from "ai";
+import { usageMiddleware } from "./usage";
 
 /** Fast and cheap, follows structured output and Indonesian prose well (checked 2026-12-12). */
 export const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash";
@@ -24,17 +26,19 @@ const ROUTING = {
 
 let openrouter: ReturnType<typeof createOpenRouter> | null = null;
 
+/** The chat model, wrapped so every call's tokens and cost are recorded (usage.ts). */
 export function getModel() {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
   }
   openrouter ??= createOpenRouter({ apiKey });
-  return openrouter(DEFAULT_MODEL, {
+  const base = openrouter(DEFAULT_MODEL, {
     // Cost and cached tokens come back in providerMetadata.openrouter.usage.
     usage: { include: true },
     provider: ROUTING,
   });
+  return wrapLanguageModel({ model: base, middleware: usageMiddleware });
 }
 
 /**

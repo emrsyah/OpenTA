@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { openGate, refundUnit } from "@/lib/ai/quota";
+import { withAiContext } from "@/lib/ai/usage";
 import { auth } from "@/lib/auth";
 import { proposeCriteria } from "@/lib/review/criteria";
 
@@ -18,11 +20,16 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+  const gate = await openGate(req, session.user.id, "kriteria");
+  if (!gate.ok) return gate.response;
   try {
     return NextResponse.json(
-      await proposeCriteria(parsed.data.question, req.signal),
+      await withAiContext(gate.ctx, () =>
+        proposeCriteria(parsed.data.question, req.signal),
+      ),
     );
   } catch (error) {
+    await refundUnit(gate.ctx);
     console.error("[api/review/propose] failed:", error);
     return NextResponse.json(
       { error: "Gagal menyusun kriteria" },

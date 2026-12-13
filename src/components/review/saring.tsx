@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowSquareOutIcon } from "@/components/icons";
+import { QuotaNote } from "@/components/quota/quota";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,7 @@ const CHOICES: Array<{ decision: Exclude<Decision, "pending">; key: string }> =
 export function Saring({
   review,
   screen,
+  screenNote,
   onRetry,
   onDecide,
   filter,
@@ -44,6 +46,8 @@ export function Saring({
 }: {
   review: ReviewView;
   screen: ScreenState;
+  /** Why screening paused (the daily quota), when `screen` is "limited". */
+  screenNote: string | null;
   onRetry: () => void;
   onDecide: (
     id: number,
@@ -116,11 +120,14 @@ export function Saring({
           <p className="text-meta text-ink-11 tabular-nums">
             {decided} dari {counts.total} diputuskan
           </p>
-          {screen === "running" && (
+          {screen === "running" ? (
             <p className="flex items-center gap-1.5 text-meta text-ink-10 tabular-nums">
               <Spinner className="size-3" />
               Mengecek {counts.total - counts.unchecked}/{counts.total}
             </p>
+          ) : (
+            counts.unchecked > 0 &&
+            screen !== "limited" && <QuotaNote action="saring" compact />
           )}
         </div>
         <div
@@ -152,6 +159,13 @@ export function Saring({
             </SegmentedItem>
           ))}
         </Segmented>
+        {screen === "limited" && (
+          <EmptyState
+            className="bg-warning-tint [&_p:first-of-type]:text-warning-ink"
+            title="Pengecekan otomatis dijeda"
+            description={`${screenNote ?? "Kuota penyaringan hari ini sudah habis."} ${counts.unchecked} abstrak belum dicek; kamu tetap bisa memutuskan sendiri.`}
+          />
+        )}
         {screen === "failed" && (
           <EmptyState
             className="bg-danger-tint"

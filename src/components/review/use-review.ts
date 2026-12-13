@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { quotaRefusal, refreshQuota } from "@/components/quota/quota";
 import type { Decision } from "@/db/schema/review";
 import type { ReviewView } from "@/lib/review/projects";
 import { NOTE_SKIPPED, NOTE_UNREADABLE, SLOTS } from "@/lib/review/shared";
 
-export type ScreenState = "idle" | "running" | "failed" | "done";
+/** "limited": the daily screening quota stopped it (see `screenNote`). */
+export type ScreenState = "idle" | "running" | "failed" | "limited" | "done";
 
 interface LocalDecision {
   decision: Decision;
@@ -23,6 +25,7 @@ export function useReview(initial: ReviewView) {
   const [screen, setScreen] = useState<ScreenState>(() =>
     initial.items.some((i) => !i.suggestion) ? "running" : "done",
   );
+  const [screenNote, setScreenNote] = useState<string | null>(null);
   const alive = useRef(true);
   // Decisions the server may not show yet: in flight (no `confirmedAt`), or confirmed
   // after a reload had already asked for the project.
@@ -65,12 +68,16 @@ export function useReview(initial: ReviewView) {
     if (screen !== "running") return;
     const ctrl = new AbortController();
 
+    // Set by the first lane the daily quota refuses; the others stop at their next batch.
+    let limit: string | null = null;
+
     // One lane: batches of its own ranks until it has none left.
     const lane = async (
       slot: number,
-    ): Promise<"done" | "failed" | "stopped"> => {
+    ): Promise<"done" | "failed" | "limited" | "stopped"> => {
       let failures = 0;
       while (!ctrl.signal.aborted) {
+        if (limit) return "limited";
         try {
           const res = await fetch(
             `/api/review/${initial.id}/screen?slot=${slot}`,
@@ -79,11 +86,17 @@ export function useReview(initial: ReviewView) {
               signal: ctrl.signal,
             },
           );
+          const refused = await quotaRefusal(res);
+          if (refused) {
+            limit = refused;
+            return "limited";
+          }
           if (!res.ok) throw new Error(String(res.status));
           const { checked } = (await res.json()) as { checked: number };
           failures = 0;
           if (checked === 0) return "done";
           void reload();
+          refreshQuota();
         } catch {
           if (ctrl.signal.aborted) return "stopped";
           // One retry after a pause; a second failure in a row stops this lane.
@@ -98,7 +111,14 @@ export function useReview(initial: ReviewView) {
       async (ends) => {
         if (ctrl.signal.aborted) return;
         await reload();
-        setScreen(ends.includes("failed") ? "failed" : "done");
+        setScreenNote(limit);
+        setScreen(
+          ends.includes("limited")
+            ? "limited"
+            : ends.includes("failed")
+              ? "failed"
+              : "done",
+        );
       },
     );
     return () => {
@@ -143,6 +163,7 @@ export function useReview(initial: ReviewView) {
   return {
     review,
     screen,
+    screenNote,
     retryScreen: () => setScreen("running"),
     decide,
   };

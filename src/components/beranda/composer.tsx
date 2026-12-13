@@ -20,6 +20,7 @@ import {
   StopIcon,
   TableIcon,
 } from "@/components/icons";
+import { QuotaNote } from "@/components/quota/quota";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -238,9 +239,17 @@ export const Composer = forwardRef<
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5">
-            <span className="hidden text-tag text-ink-10 pointer-fine:inline">
-              Enter untuk kirim
-            </span>
+            <QuotaNote
+              action="tanya"
+              quiet
+              compact
+              className="text-tag"
+              fallback={
+                <span className="hidden text-tag text-ink-10 pointer-fine:inline">
+                  Enter untuk kirim
+                </span>
+              }
+            />
             <button
               type={stoppable ? "button" : "submit"}
               disabled={!ready && !stoppable}
