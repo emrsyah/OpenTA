@@ -124,7 +124,7 @@ export async function enrichIncluded(
     (p) => readable(p.abstract),
   );
   const batch = papers.slice(0, ENRICH_BATCH);
-  const model = process.env.AGENT_MODEL ?? DEFAULT_MODEL;
+  const model = DEFAULT_MODEL;
   const results = await Promise.allSettled(
     batch.map((p) =>
       enrichAbstract({

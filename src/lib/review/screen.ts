@@ -228,7 +228,7 @@ export async function screenNext(
     }
   }
 
-  const model = process.env.AGENT_MODEL || DEFAULT_MODEL;
+  const model = DEFAULT_MODEL;
   const rows: Array<typeof criterionChecks.$inferInsert> = [];
   const suggestions: Array<{ catalogId: number; suggestion: string }> = [];
   for (const { catalogId } of batch) {

@@ -342,7 +342,7 @@ export async function synthesise(
       projectId,
       paperIds: allIds,
       content,
-      model: process.env.AGENT_MODEL || DEFAULT_MODEL,
+      model: DEFAULT_MODEL,
     })
     .returning();
   // Keep the last few versions only: the database is small and the page shows the latest.

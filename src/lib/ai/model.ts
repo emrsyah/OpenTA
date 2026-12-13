@@ -1,5 +1,8 @@
 /**
- * One place that builds the OpenRouter model (AGENT_MODEL).
+ * One place that builds the OpenRouter model. The model is chosen here, in code, not
+ * in an environment variable: a stale AGENT_MODEL on Vercel once pointed production at a
+ * deprecated model. Changing models means changing DEFAULT_MODEL, its routing and its
+ * prices together, and re-checking the prompts.
  */
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
@@ -7,35 +10,30 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 export const DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash";
 
 /**
- * USD per million tokens. DEFAULT_MODEL is served by ~35 providers at $0.02–0.58 in and
- * $0.20–2.40 out; this keeps the cheaper dozen. A ceiling instead of a fixed provider
- * order keeps OpenRouter's sticky routing, which is what makes DeepSeek's automatic
- * prompt cache hit (cached input costs a tenth). Only for DEFAULT_MODEL: another
- * AGENT_MODEL has other prices.
+ * Routing for DEFAULT_MODEL, which ~35 providers serve at $0.02–0.58 in and $0.20–2.40
+ * out per million tokens. DeepInfra first: the cheapest output, and one provider means
+ * DeepSeek's automatic prompt cache hits (cached input costs a tenth; measured 2026-12-13,
+ * a repeated 3k-token prompt went from $0.00045 to $0.000048). Fallbacks stay allowed,
+ * but only under the price ceiling (USD per million tokens).
  */
-const MAX_PRICE = { prompt: 0.15, completion: 0.6 };
+const ROUTING = {
+  order: ["deepinfra"],
+  allow_fallbacks: true,
+  max_price: { prompt: 0.15, completion: 0.6 },
+};
 
-let provider: ReturnType<typeof createOpenRouter> | null = null;
+let openrouter: ReturnType<typeof createOpenRouter> | null = null;
 
 export function getModel() {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) {
     throw new Error("OPENROUTER_API_KEY is not set. Add it to your .env file.");
   }
-  provider ??= createOpenRouter({ apiKey });
-  const id = process.env.AGENT_MODEL || DEFAULT_MODEL;
-  return provider(id, {
+  openrouter ??= createOpenRouter({ apiKey });
+  return openrouter(DEFAULT_MODEL, {
     // Cost and cached tokens come back in providerMetadata.openrouter.usage.
     usage: { include: true },
-    ...(id === DEFAULT_MODEL
-      ? {
-          provider: {
-            order: ["deepinfra"],
-            allow_fallbacks: true,
-            max_price: MAX_PRICE,
-          },
-        }
-      : {}),
+    provider: ROUTING,
   });
 }
 
