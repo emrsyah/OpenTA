@@ -15,14 +15,19 @@ import {
   reviewCriteria,
   reviewPapers,
 } from "@/db/schema/review";
-import { getModel, STRUCTURED_CALL } from "@/lib/ai/model";
+import { DEFAULT_MODEL, getModel, STRUCTURED_CALL } from "@/lib/ai/model";
 import { getPapers } from "@/lib/research/search";
-import { isCheckedKind, SLOTS } from "./shared";
+import {
+  isCheckedKind,
+  NOTE_SKIPPED,
+  NOTE_UNREADABLE,
+  readableAbstract,
+  SLOTS,
+} from "./shared";
 
 export const BATCH = 6;
 const CALL_TIMEOUT_MS = 60_000;
-const PROMPT_VERSION = 1;
-const MIN_ABSTRACT = 120;
+const PROMPT_VERSION = 2;
 
 const screenSchema = z.object({
   papers: z.array(
@@ -65,9 +70,12 @@ export function normalise(s: string) {
     .trim();
 }
 
+const MAX_QUOTE_WORDS = 40;
+
 /**
- * The quote when its words are in the abstract, in order. A quote cut with "…" counts
- * when every part is there.
+ * The quote when its words are in the abstract. A quote cut with "…" counts when every
+ * part is there, in the order given, and each part is at least two words: a single word
+ * is too weak to show anything, and is also too short for the page to highlight.
  */
 export function quoteIn(abstract: string, quote: string): string | null {
   const text = ` ${normalise(abstract)} `;
@@ -75,9 +83,17 @@ export function quoteIn(abstract: string, quote: string): string | null {
     .split(/\.{3}|…/)
     .map(normalise)
     .filter(Boolean);
-  // One word is too weak to show a criterion is met.
-  if (parts.join(" ").split(" ").length < 2) return null;
-  return parts.every((p) => text.includes(` ${p} `)) ? quote.trim() : null;
+  if (!parts.length) return null;
+  const words = parts.map((p) => p.split(" ").length);
+  if (words.some((n) => n < 2)) return null;
+  if (words.reduce((a, b) => a + b, 0) > MAX_QUOTE_WORDS) return null;
+  let from = 0;
+  for (const p of parts) {
+    const at = text.indexOf(` ${p} `, from);
+    if (at < 0) return null;
+    from = at + p.length + 1;
+  }
+  return quote.trim();
 }
 
 /**
@@ -135,9 +151,7 @@ export async function screenNext(
   if (!batch.length) return { checked: 0, remaining: 0 };
 
   const papers = await getPapers(batch.map((b) => b.catalogId));
-  const readable = papers.filter(
-    (p) => (p.abstract?.trim().length ?? 0) >= MIN_ABSTRACT,
-  );
+  const readable = papers.filter((p) => readableAbstract(p.abstract));
 
   const results = new Map<
     number,
@@ -149,10 +163,10 @@ export async function screenNext(
     }>
   >();
 
-  if (criteria.length && readable.length) {
+  // A stalled provider stream once held a call for minutes; the batch fails and stays
+  // unchecked instead, so the next call picks it up again.
+  const ask = async (list: typeof readable) => {
     const t0 = Date.now();
-    // A stalled provider stream once held a call for minutes; the batch fails and
-    // stays unchecked instead, so the next call picks it up again.
     const timeout = AbortSignal.timeout(CALL_TIMEOUT_MS);
     const { output, usage } = await generateText({
       model: getModel(),
@@ -166,17 +180,29 @@ export async function screenNext(
         ...criteria.map((c, i) => `C${i + 1}. ${c.label}`),
         "",
         "Papers:",
-        ...readable.map(
+        ...list.map(
           (p, i) => `P${i + 1}. ${p.title}\nAbstract: ${p.abstract?.trim()}`,
         ),
       ].join("\n"),
     });
     console.log(
-      `[review/screen] ${readable.length} papers × ${criteria.length} criteria in ${Date.now() - t0}ms, ${usage.outputTokens ?? "?"} tokens out`,
+      `[review/screen] ${list.length} papers × ${criteria.length} criteria in ${Date.now() - t0}ms, ${usage.outputTokens ?? "?"} tokens out`,
     );
-    for (const row of output.papers) {
-      const paper = readable[row.paper - 1];
-      if (!paper?.abstract) continue;
+    return output.papers.flatMap((row) => {
+      const paper = list[row.paper - 1];
+      return paper ? [{ paper, row }] : [];
+    });
+  };
+
+  if (criteria.length && readable.length) {
+    const answered = await ask(readable);
+    // Papers the model skipped get one more try on their own.
+    const skipped = readable.filter(
+      (p) => !answered.some((a) => a.paper.id === p.id),
+    );
+    if (skipped.length) answered.push(...(await ask(skipped)));
+    for (const { paper, row } of answered) {
+      if (!paper.abstract || results.has(paper.id)) continue;
       const checks = criteria.map((c, i) => {
         const given = row.checks.find((k) => k.criterion === i + 1);
         if (!given) {
@@ -184,7 +210,7 @@ export async function screenNext(
             criterionId: c.id,
             met: "partial" as Met,
             quote: null,
-            note: "Belum bisa dicek otomatis.",
+            note: NOTE_SKIPPED,
           };
         }
         const quote =
@@ -202,7 +228,7 @@ export async function screenNext(
     }
   }
 
-  const model = process.env.AGENT_MODEL || "default";
+  const model = process.env.AGENT_MODEL || DEFAULT_MODEL;
   const rows: Array<typeof criterionChecks.$inferInsert> = [];
   const suggestions: Array<{ catalogId: number; suggestion: string }> = [];
   for (const { catalogId } of batch) {
@@ -213,10 +239,9 @@ export async function screenNext(
         criterionId: c.id,
         met: "partial" as Met,
         quote: null,
-        note:
-          paper && (paper.abstract?.trim().length ?? 0) >= MIN_ABSTRACT
-            ? "Belum bisa dicek otomatis."
-            : "Abstraknya kosong atau terlalu pendek untuk dicek.",
+        note: readableAbstract(paper?.abstract)
+          ? NOTE_SKIPPED
+          : NOTE_UNREADABLE,
       }));
     for (const c of checks) {
       rows.push({

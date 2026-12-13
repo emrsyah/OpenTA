@@ -13,16 +13,19 @@ export async function GET(
   if (new URL(req.url).searchParams.get("format") !== "csv") {
     return NextResponse.json(matrix);
   }
-  const name = owned.project.title
+  const slug = owned.project.title
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 60);
+  const name = `matriks-${slug || "proyek"}.csv`;
+  // An ASCII fallback plus the UTF-8 name: a raw non-Latin-1 header value would throw.
+  const ascii = name.normalize("NFKD").replace(/[^\x20-\x7e]/g, "");
   // A BOM so spreadsheet apps read the accents as UTF-8.
   return new NextResponse(`﻿${toCsv(matrix)}`, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="matriks-${name || "proyek"}.csv"`,
+      "Content-Disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`,
     },
   });
 }

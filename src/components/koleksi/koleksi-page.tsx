@@ -23,6 +23,7 @@ import { TopBar } from "@/components/shell/top-bar";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,7 +54,6 @@ import type { KoleksiPaper, ReviewProjectRef } from "@/lib/koleksi/types";
 import { cn } from "@/lib/utils";
 import { CollectionNameDialog } from "./collection-name-dialog";
 import { CollectionRail } from "./collection-rail";
-import { ConfirmDialog } from "./confirm-dialog";
 import { EmptyKoleksi } from "./empty-koleksi";
 import { InsightPanel } from "./insight-panel";
 import { HIT_AREA, PaperItem, PaperItemSkeleton } from "./paper-item";

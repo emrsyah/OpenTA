@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-/** Board 05d confirm: names the object, says what goes and what stays. Solid danger only here. */
+/** A destructive confirm: names the object, says what goes and what stays. Solid danger only here. */
 export function ConfirmDialog({
   open,
   onOpenChange,

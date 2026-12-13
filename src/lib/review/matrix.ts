@@ -19,12 +19,13 @@ import {
   type ValueKind,
 } from "@/db/schema";
 import { DEFAULT_MODEL, getModel, STRUCTURED_CALL } from "@/lib/ai/model";
+import { csvTable } from "@/lib/cite";
 import { ENRICH_PROMPT_VERSION, enrichAbstract } from "@/lib/research/enrich";
 import { getPapers } from "@/lib/research/search";
 import { quoteIn } from "./screen";
-import { displayTitle } from "./shared";
+import { displayTitle, readableAbstract as readable } from "./shared";
 
-const PROMPT_VERSION = 1;
+const PROMPT_VERSION = 2;
 const FILL_BATCH = 6;
 const CALL_TIMEOUT_MS = 60_000;
 
@@ -94,10 +95,7 @@ async function ensurePresets(projectId: number) {
     on conflict do nothing`);
 }
 
-const MIN_ABSTRACT = 120;
 const ENRICH_BATCH = 4;
-const readable = (abstract: string | null | undefined) =>
-  (abstract?.trim().length ?? 0) >= MIN_ABSTRACT;
 
 /**
  * Half the catalog is not enriched yet. When such a paper enters the matrix, enrich it
@@ -345,14 +343,29 @@ export async function deleteColumn(projectId: number, columnId: number) {
   return deleted.length > 0;
 }
 
+/**
+ * One student's answers are reused only in that student's own projects: a column's
+ * label and instruction go into the prompt, so another student's text must never
+ * decide what this student sees.
+ */
 export function cacheKey(
+  userId: string,
+  label: string,
   instruction: string,
   valueKind: ValueKind,
   catalogId: number,
 ) {
+  const norm = (s: string) => s.trim().toLowerCase();
   return createHash("sha256")
     .update(
-      `${PROMPT_VERSION}\n${valueKind}\n${instruction.trim().toLowerCase()}\n${catalogId}`,
+      [
+        PROMPT_VERSION,
+        userId,
+        valueKind,
+        norm(label),
+        norm(instruction),
+        catalogId,
+      ].join("\n"),
     )
     .digest("hex")
     .slice(0, 32);
@@ -398,6 +411,7 @@ export interface FillResult {
 /** Fills the next batch of included papers that have no cell yet in this column. */
 export async function fillColumn(
   projectId: number,
+  userId: string,
   columnId: number,
   signal?: AbortSignal,
 ): Promise<FillResult> {
@@ -432,9 +446,12 @@ export async function fillColumn(
   if (!todo.length) return { filled: 0, remaining: 0 };
   const batch = todo.slice(0, FILL_BATCH).map((t) => t.catalogId);
 
-  // The same instruction on the same paper in any project: reuse, don't ask again.
+  // The same column on the same paper in another of this student's projects: reuse it.
   const keys = new Map(
-    batch.map((id) => [id, cacheKey(instruction, column.valueKind, id)]),
+    batch.map((id) => [
+      id,
+      cacheKey(userId, column.label, instruction, column.valueKind, id),
+    ]),
   );
   const cached = await db
     .selectDistinctOn([extractionCells.cacheKey])
@@ -520,7 +537,8 @@ export async function fillColumn(
               ? "Kutipannya tidak ditemukan di abstrak; cek isinya."
               : a.note.trim() || null,
         status: found ? "needs_check" : "not_in_abstract",
-        cacheKey: keys.get(id),
+        // Only a real answer is worth reusing; a skipped paper is asked again next time.
+        cacheKey: a && readable(paper?.abstract) ? keys.get(id) : null,
       });
     }
   }
@@ -531,21 +549,22 @@ export async function fillColumn(
   return { filled: batch.length, remaining: todo.length - batch.length };
 }
 
-/** "92,5%" → 92.5, "1.200 data" → 1200. */
+/** "92,5%" → 92.5, "1.200 data" → 1200, "p = 0,001" → 0.001. */
 export function parseNumber(s: string): number | null {
-  const m = s.match(/-?\d[\d.,]*/);
+  // A minus right after a letter is a hyphen ("COVID-19"), not a sign.
+  const m = s.match(/(?<![\p{L}\d])-?\d[\d.,]*/u);
   if (!m) return null;
-  let n = m[0];
-  n = n.replace(/[.,]$/, "");
+  let n = m[0].replace(/[.,]$/, "");
+  const zero = /^-?0[.,]/.test(n); // "0,875" and "0.875" are always decimals
   if (n.includes(",") && n.includes(".")) {
     // Both separators: the last one is the decimal mark.
     n =
       n.lastIndexOf(",") > n.lastIndexOf(".")
         ? n.replace(/\./g, "").replace(",", ".")
         : n.replace(/,/g, "");
-  } else if (/,\d{1,2}$/.test(n)) {
+  } else if (/^-?\d+,\d+$/.test(n) && (zero || !/,\d{3}$/.test(n))) {
     n = n.replace(",", ".");
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(n)) {
+  } else if (!zero && /^-?\d{1,3}(\.\d{3})+$/.test(n)) {
     n = n.replace(/\./g, "");
   } else {
     n = n.replace(/,/g, "");
@@ -645,26 +664,16 @@ export async function updateCell(
 
 /** CSV with a header row; values quoted per RFC 4180. */
 export function toCsv(m: Matrix): string {
-  const esc = (v: string | number | null) => {
-    const s = v == null ? "" : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const head = ["Judul", "Penulis", "Tahun", ...m.columns.map((c) => c.label)];
-  const lines = [head.map(esc).join(",")];
-  for (const r of m.rows) {
-    lines.push(
-      [
-        displayTitle(r.title),
-        r.authors.join("; "),
-        r.year,
-        ...m.columns.map((c) => {
-          const cell = r.cells[c.id];
-          return cell?.status === "not_in_abstract" ? "" : (cell?.value ?? "");
-        }),
-      ]
-        .map(esc)
-        .join(","),
-    );
-  }
-  return lines.join("\r\n");
+  return csvTable(
+    ["Judul", "Penulis", "Tahun", ...m.columns.map((c) => c.label)],
+    m.rows.map((r) => [
+      displayTitle(r.title),
+      r.authors.join("; "),
+      r.year,
+      ...m.columns.map((c) => {
+        const cell = r.cells[c.id];
+        return cell?.status === "not_in_abstract" ? "" : (cell?.value ?? "");
+      }),
+    ]),
+  );
 }

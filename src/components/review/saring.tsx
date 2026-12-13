@@ -158,7 +158,12 @@ export function Saring({
             title="Pengecekan otomatis berhenti"
             description={`${counts.unchecked} abstrak belum dicek. Kamu tetap bisa memutuskan sendiri.`}
             action={
-              <Button variant="secondary" size="xs" onClick={onRetry}>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="max-md:h-11"
+                onClick={onRetry}
+              >
                 Coba lagi
               </Button>
             }
@@ -343,7 +348,8 @@ function Detail({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e)) return;
+      // A held key would decide paper after paper as the selection moves on.
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
       const c = CHOICES.find((x) => x.key === e.key.toLowerCase());
       if (c) {
         e.preventDefault();
@@ -365,7 +371,7 @@ function Detail({
             <Button
               variant="ghost"
               size="sm"
-              className="-ml-2 self-start"
+              className="-ml-2 self-start max-md:h-11"
               onClick={onBack}
             >
               <ArrowLeftIcon />
@@ -391,7 +397,12 @@ function Detail({
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               {item.paper.accessLink && (
-                <Button variant="secondary" size="sm" asChild>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="max-md:h-11"
+                  asChild
+                >
                   <a
                     href={item.paper.accessLink}
                     target="_blank"
@@ -402,7 +413,7 @@ function Detail({
                   </a>
                 </Button>
               )}
-              <Button variant="ghost" size="sm" asChild>
+              <Button variant="ghost" size="sm" className="max-md:h-11" asChild>
                 <Link href={`/jelajah/${item.paper.id}`}>Detail TA</Link>
               </Button>
             </div>
@@ -500,7 +511,7 @@ function Detail({
               placeholder="Catatan (opsional)"
               aria-label="Catatan untuk paper ini"
               maxLength={1000}
-              className="sm:flex-1"
+              className="max-md:h-11 max-md:text-[16px] sm:flex-1"
             />
             <div className="grid grid-cols-3 gap-2 sm:flex">
               {CHOICES.map(({ decision }) => (
@@ -545,7 +556,7 @@ function Num({ n, small }: { n: number; small?: boolean }) {
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-full bg-well text-ink-11 tabular-nums",
         small
-          ? "ml-1 size-[15px] align-[1px] text-[10px] leading-none"
+          ? "ml-1 size-4 align-[1px] text-tag leading-none"
           : "mt-px size-5 text-tag",
       )}
     >

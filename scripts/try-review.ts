@@ -110,11 +110,11 @@ if (process.argv.includes("--matrix") && view) {
     valueKind: "number",
   });
   t = Date.now();
-  console.log("fill", await fillColumn(id, col), `${Date.now() - t}ms`);
+  console.log("fill", await fillColumn(id, userId, col), `${Date.now() - t}ms`);
   t = Date.now();
   console.log(
     "fill again (cache)",
-    await fillColumn(id, col),
+    await fillColumn(id, userId, col),
     `${Date.now() - t}ms`,
   );
   m = await getMatrix(id);

@@ -56,6 +56,19 @@ export const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
 /** Screening lanes the workspace runs side by side (each takes every SLOTS-th rank). */
 export const SLOTS = 3;
 
+/** Shorter than this, an abstract is too thin to check or extract from. */
+const MIN_ABSTRACT = 120;
+export const readableAbstract = (abstract: string | null | undefined) =>
+  (abstract?.trim().length ?? 0) >= MIN_ABSTRACT;
+
+/** Check notes for papers that were not actually read, so the page can count them. */
+export const NOTE_SKIPPED = "Belum bisa dicek otomatis.";
+export const NOTE_UNREADABLE =
+  "Abstraknya kosong atau terlalu pendek untuk dicek.";
+
+/** Sintesis reads at most this many included papers, in Saring order. */
+export const SYNTH_MAX_PAPERS = 60;
+
 /**
  * Catalog titles of other copies carry a suffix: "- Dalam bentuk buku karya ilmiah",
  * "- Dalam bentuk pengganti sidang - Artikel Jurnal".

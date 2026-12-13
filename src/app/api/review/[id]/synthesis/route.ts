@@ -6,24 +6,34 @@ import {
   includedIds,
   latestSynthesis,
   MIN_PAPERS,
+  matrixChangedSince,
   type SynthesisView,
   synthesise,
   TooFewPapers,
 } from "@/lib/review/synthesis";
 
 /** The papers a synthesis cites, for the chips (the matrix may have changed since). */
-async function withPapers(s: SynthesisView | null, included: number[]) {
-  const papers = s ? await getPapers(s.paperIds) : [];
+async function withPapers(
+  projectId: number,
+  s: SynthesisView | null,
+  included: number[],
+) {
   const now = new Set(included);
+  const setChanged =
+    !!s &&
+    (s.paperIds.length !== now.size || s.paperIds.some((id) => !now.has(id)));
+  const [papers, cellsChanged] = await Promise.all([
+    s ? getPapers(s.paperIds) : [],
+    s && !setChanged ? matrixChangedSince(projectId, s.createdAt) : false,
+  ]);
   return {
     synthesis: s,
     papers,
     included: included.length,
     minPapers: MIN_PAPERS,
-    // Out of date when the included set is no longer the one it was made from.
-    stale:
-      !!s &&
-      (s.paperIds.length !== now.size || s.paperIds.some((id) => !now.has(id))),
+    // Out of date when the included papers or what the matrix says about them changed.
+    stale: setChanged || cellsChanged,
+    staleReason: setChanged ? "papers" : cellsChanged ? "matrix" : null,
   };
 }
 
@@ -37,7 +47,7 @@ export async function GET(
     latestSynthesis(owned.id),
     includedIds(owned.id),
   ]);
-  return NextResponse.json(await withPapers(s, included));
+  return NextResponse.json(await withPapers(owned.id, s, included));
 }
 
 /** Makes a new version from the papers included now. */
@@ -50,7 +60,9 @@ export async function POST(
   try {
     const s = await synthesise(owned.id, owned.project.question, req.signal);
     await touch(owned.id);
-    return NextResponse.json(await withPapers(s, await includedIds(owned.id)));
+    return NextResponse.json(
+      await withPapers(owned.id, s, await includedIds(owned.id)),
+    );
   } catch (error) {
     if (error instanceof TooFewPapers) {
       return NextResponse.json(

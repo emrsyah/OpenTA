@@ -3,9 +3,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Decision } from "@/db/schema/review";
 import type { ReviewView } from "@/lib/review/projects";
-import { SLOTS } from "@/lib/review/shared";
+import { NOTE_SKIPPED, NOTE_UNREADABLE, SLOTS } from "@/lib/review/shared";
 
 export type ScreenState = "idle" | "running" | "failed" | "done";
+
+interface LocalDecision {
+  decision: Decision;
+  note: string | null;
+  confirmedAt?: number;
+}
 
 /**
  * The project as the workspace sees it, plus the screening loop: while the workspace is
@@ -18,9 +24,9 @@ export function useReview(initial: ReviewView) {
     initial.items.some((i) => !i.suggestion) ? "running" : "done",
   );
   const alive = useRef(true);
-  const inFlight = useRef(
-    new Map<number, { decision: Decision; note: string | null }>(),
-  );
+  // Decisions the server may not show yet: in flight (no `confirmedAt`), or confirmed
+  // after a reload had already asked for the project.
+  const local = useRef(new Map<number, LocalDecision>());
 
   // Lanes finish batches close together: one reload at a time, and one more after it
   // when another batch finished meanwhile.
@@ -34,12 +40,17 @@ export function useReview(initial: ReviewView) {
     reloading.current = (async () => {
       do {
         again.current = false;
+        const startedAt = performance.now();
         const res = await fetch(`/api/review/${initial.id}`, {
           cache: "no-store",
         });
         if (res.ok && alive.current) {
           let next = (await res.json()) as ReviewView;
-          for (const [id, d] of inFlight.current) next = setItem(next, id, d);
+          for (const [id, d] of local.current) {
+            if (d.confirmedAt !== undefined && d.confirmedAt < startedAt) {
+              local.current.delete(id); // this response already has it
+            } else next = setItem(next, id, d);
+          }
           setReview(next);
         }
       } while (again.current && alive.current);
@@ -97,30 +108,33 @@ export function useReview(initial: ReviewView) {
   }, [screen, initial.id, reload]);
 
   /**
-   * Optimistic. Until the server confirms, the decision also wins over any reload that
-   * lands meanwhile; a refusal puts back only this paper's previous decision.
+   * Optimistic. The decision wins over any reload that asked for the project before the
+   * server confirmed it. A refusal puts back the previous decision, unless a later
+   * decision on the same paper has taken over meanwhile.
    */
   const decide = useCallback(
     async (catalogId: number, decision: Decision, note: string | null) => {
       const prev = review.items.find((i) => i.paper.id === catalogId);
       if (!prev) return false;
-      const mine = { decision, note };
-      inFlight.current.set(catalogId, mine);
+      const mine: LocalDecision = { decision, note };
+      local.current.set(catalogId, mine);
       setReview((r) => setItem(r, catalogId, mine));
       const res = await fetch(`/api/review/${initial.id}/papers/${catalogId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision, note }),
       }).catch(() => null);
-      // A later decision on the same paper owns the slot now.
-      if (inFlight.current.get(catalogId) === mine)
-        inFlight.current.delete(catalogId);
+      const latest = local.current.get(catalogId) === mine;
       if (!res?.ok) {
-        setReview((r) =>
-          setItem(r, catalogId, { decision: prev.decision, note: prev.note }),
-        );
+        if (latest) {
+          local.current.delete(catalogId);
+          setReview((r) =>
+            setItem(r, catalogId, { decision: prev.decision, note: prev.note }),
+          );
+        }
         return false;
       }
+      mine.confirmedAt = performance.now();
       return true;
     },
     [review.items, initial.id],
@@ -166,9 +180,19 @@ export function countsOf(review: ReviewView) {
     exclude: 0,
   };
   let unchecked = 0;
+  // Checked, but nothing was read: an empty abstract, or one the model never answered.
+  let unread = 0;
   for (const i of review.items) {
     counts[i.decision]++;
     if (!i.suggestion) unchecked++;
+    else if (
+      i.checks.length &&
+      i.checks.every(
+        (c) => c.note === NOTE_SKIPPED || c.note === NOTE_UNREADABLE,
+      )
+    ) {
+      unread++;
+    }
   }
-  return { ...counts, unchecked, total: review.items.length };
+  return { ...counts, unchecked, unread, total: review.items.length };
 }

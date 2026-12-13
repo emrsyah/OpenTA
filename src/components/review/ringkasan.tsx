@@ -52,8 +52,12 @@ export function Ringkasan({
             <FlowRow counts={c} onOpen={onOpen} />
             <p className="text-meta text-ink-10 tabular-nums">
               {c.unchecked > 0
-                ? `${checked} dari ${c.total} abstrak sudah dicek dengan kriteria`
-                : `Semua ${c.total} abstrak sudah dicek dengan kriteria`}
+                ? `${checked - c.unread} dari ${c.total} abstrak sudah dicek dengan kriteria`
+                : c.unread > 0
+                  ? `${c.total - c.unread} dari ${c.total} abstrak sudah dicek dengan kriteria`
+                  : `Semua ${c.total} abstrak sudah dicek dengan kriteria`}
+              {c.unread > 0 &&
+                ` · ${c.unread} belum bisa dibaca otomatis, putuskan sendiri`}
             </p>
           </Card>
 
@@ -143,7 +147,7 @@ function NextStep({
     );
   }
   const suggested = review.items.filter(
-    (i) => i.decision === "pending" && i.suggestion,
+    (i) => i.decision === "pending" && i.checks.some((k) => k.quote),
   ).length;
   const title =
     c.pending === 0

@@ -10,6 +10,7 @@ import {
 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogBody,
@@ -95,6 +96,7 @@ export function Matriks({
   const [query, setQuery] = useState("");
   const [onlyCheck, setOnlyCheck] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<MatrixColumn | null>(null);
   const loading = useRef<Promise<void> | null>(null);
   const again = useRef(false);
 
@@ -141,43 +143,52 @@ export function Matriks({
     }
     return out;
   }, [matrix]);
-  const jobsKey = jobs.join("|");
-  const [fillFailed, setFillFailed] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: restart only when the set of jobs changes
+  // Each job runs on its own: a column finishing never cancels the others' paid calls.
+  // A job that fails twice or stops making progress is parked until "Coba lagi".
+  const running = useRef(new Map<string, AbortController>());
+  const [stuck, setStuck] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
-    if (!jobsKey) return;
-    const ctrl = new AbortController();
-    const run = async (path: string) => {
-      let failures = 0;
-      while (!ctrl.signal.aborted) {
-        try {
-          const res = await fetch(`/api/review/${projectId}/${path}`, {
-            method: "POST",
-            signal: ctrl.signal,
-          });
-          if (!res.ok) throw new Error(String(res.status));
-          const out = (await res.json()) as {
-            filled?: number;
-            enriched?: number;
-            remaining: number;
-          };
-          failures = 0;
-          await load();
-          if (!(out.filled ?? out.enriched) || !out.remaining) return;
-        } catch {
-          if (ctrl.signal.aborted) return;
-          if (++failures >= 2) {
-            setFillFailed(true);
-            return;
+    for (const path of jobs) {
+      if (running.current.has(path) || stuck.has(path)) continue;
+      const ctrl = new AbortController();
+      running.current.set(path, ctrl);
+      const park = () => setStuck((s) => new Set(s).add(path));
+      void (async () => {
+        let failures = 0;
+        while (!ctrl.signal.aborted) {
+          try {
+            const res = await fetch(`/api/review/${projectId}/${path}`, {
+              method: "POST",
+              signal: ctrl.signal,
+            });
+            if (!res.ok) throw new Error(String(res.status));
+            const out = (await res.json()) as {
+              filled?: number;
+              enriched?: number;
+              remaining: number;
+            };
+            failures = 0;
+            await load();
+            if (!out.remaining) return;
+            if (!(out.filled ?? out.enriched)) return park();
+          } catch {
+            if (ctrl.signal.aborted) return;
+            if (++failures >= 2) return park();
+            await new Promise((r) => setTimeout(r, 1500));
           }
-          await new Promise((r) => setTimeout(r, 1500));
         }
-      }
+      })().finally(() => running.current.delete(path));
+    }
+  }, [jobs, stuck, projectId, load]);
+  useEffect(() => {
+    const live = running.current;
+    return () => {
+      for (const c of live.values()) c.abort();
     };
-    setFillFailed(false);
-    for (const path of jobs) void run(path);
-    return () => ctrl.abort();
-  }, [jobsKey, projectId]);
+  }, []);
+  const fillFailed = jobs.some((j) => stuck.has(j));
+  const jobOf = (c: MatrixColumn) =>
+    c.preset ? "matrix/enrich" : `columns/${c.id}/fill`;
 
   const counts = useMemo(() => {
     const out: Record<Status, number> = {
@@ -352,7 +363,17 @@ export function Matriks({
         <EmptyState
           className="bg-danger-tint"
           title="Sebagian sel belum bisa diisi"
-          description="Coba muat ulang halaman ini untuk melanjutkan."
+          description="Sel yang lain tetap tersimpan. Kamu juga bisa mengisinya sendiri lewat Ubah isi."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              className="max-md:h-11"
+              onClick={() => setStuck(new Set())}
+            >
+              Coba lagi
+            </Button>
+          }
         />
       )}
       {failed && !matrix ? (
@@ -398,7 +419,7 @@ export function Matriks({
                               variant="ghost"
                               size="icon-xs"
                               aria-label={`Menu kolom ${c.label}`}
-                              className="text-ink-10"
+                              className="text-ink-10 max-md:size-11"
                             >
                               <DotsThreeIcon />
                             </Button>
@@ -406,7 +427,7 @@ export function Matriks({
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
                               className="text-danger-ink"
-                              onSelect={() => void removeColumn(c)}
+                              onSelect={() => setRemoving(c)}
                             >
                               <TrashIcon />
                               Hapus kolom
@@ -449,6 +470,7 @@ export function Matriks({
                     >
                       <Cell
                         cell={r.cells[c.id]}
+                        stuck={stuck.has(jobOf(c))}
                         column={c}
                         row={r}
                         onSave={(patch) => saveCell(r, c, patch)}
@@ -467,6 +489,17 @@ export function Matriks({
         </div>
       )}
 
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        title={`Hapus kolom "${removing?.label ?? ""}"?`}
+        description="Isi kolom ini, termasuk yang sudah kamu ubah, ikut terhapus. Kolom lain dan paper di matriks tetap ada."
+        confirmLabel="Hapus kolom"
+        onConfirm={() => {
+          if (removing) void removeColumn(removing);
+          setRemoving(null);
+        }}
+      />
       <AddColumnDialog
         open={adding}
         onOpenChange={setAdding}
@@ -479,11 +512,13 @@ export function Matriks({
 
 function Cell({
   cell,
+  stuck,
   column,
   row,
   onSave,
 }: {
   cell: MatrixCell | undefined;
+  stuck: boolean;
   column: MatrixColumn;
   row: MatrixRow;
   onSave: (patch: {
@@ -501,8 +536,14 @@ function Cell({
   if (cell.status === "filling") {
     return (
       <div className="flex min-h-15 items-start gap-1.5 px-2 py-2 text-meta text-ink-9">
-        <Spinner className="mt-0.5 size-3" />
-        Mengisi…
+        {stuck ? (
+          "Belum terbaca"
+        ) : (
+          <>
+            <Spinner className="mt-0.5 size-3" />
+            Mengisi…
+          </>
+        )}
       </div>
     );
   }

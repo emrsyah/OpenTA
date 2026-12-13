@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { SynthesisContent } from "@/db/schema/review";
 import type { PaperCard } from "@/lib/research/types";
 import { gapMap } from "@/lib/review/gap";
-import { displayTitle } from "@/lib/review/shared";
+import { displayTitle, SYNTH_MAX_PAPERS } from "@/lib/review/shared";
 import type { SynthesisView } from "@/lib/review/synthesis";
 import { cn } from "@/lib/utils";
 import { savedAgo } from "./labels";
@@ -24,6 +24,7 @@ interface Payload {
   included: number;
   minPapers: number;
   stale: boolean;
+  staleReason: "papers" | "matrix" | null;
 }
 
 type Refs = Map<number, CitedRef>;
@@ -117,7 +118,11 @@ export function Sintesis({
 
   const enough = data.included >= data.minPapers;
   if (!data.synthesis) {
-    if (busy) return <SynthesisSkeleton note={data.included} />;
+    if (busy) {
+      return (
+        <SynthesisSkeleton note={Math.min(data.included, SYNTH_MAX_PAPERS)} />
+      );
+    }
     return (
       <Shell>
         <EmptyState
@@ -154,12 +159,16 @@ export function Sintesis({
     <Shell>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="text-meta text-ink-10">
-          Dari {s.paperIds.length} paper yang masuk · dibuat{" "}
-          {savedAgo(s.createdAt, Date.now())}
+          {s.paperIds.length > SYNTH_MAX_PAPERS
+            ? `Dari ${SYNTH_MAX_PAPERS} paper teratas dari ${s.paperIds.length} yang masuk`
+            : `Dari ${s.paperIds.length} paper yang masuk`}{" "}
+          · dibuat {savedAgo(s.createdAt, Date.now())}
         </p>
         {data.stale && (
           <span className="rounded-full bg-warning-tint px-2.5 py-0.5 text-meta text-warning-ink">
-            Daftar paper masuk sudah berubah
+            {data.staleReason === "matrix"
+              ? "Isi matriks sudah berubah"
+              : "Daftar paper masuk sudah berubah"}
           </span>
         )}
         <div className="ml-auto flex items-center gap-2">

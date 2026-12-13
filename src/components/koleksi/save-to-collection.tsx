@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BookmarkSimpleIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -17,7 +18,6 @@ import { koleksi, useSavedIndex } from "@/hooks/use-koleksi";
 import { signInGoogle } from "@/lib/auth/client";
 import { cn } from "@/lib/utils";
 import { CollectionNameDialog } from "./collection-name-dialog";
-import { ConfirmDialog } from "./confirm-dialog";
 
 export function failed(what: string) {
   toast.error(`${what} gagal. Coba lagi.`);

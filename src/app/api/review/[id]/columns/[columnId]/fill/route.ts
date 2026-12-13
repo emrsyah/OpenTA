@@ -12,7 +12,9 @@ export async function POST(
   const columnId = intParam(p.columnId);
   if (!owned || !columnId) return notFound();
   try {
-    return NextResponse.json(await fillColumn(owned.id, columnId, req.signal));
+    return NextResponse.json(
+      await fillColumn(owned.id, owned.userId, columnId, req.signal),
+    );
   } catch (error) {
     console.error("[api/review/fill] failed:", error);
     return NextResponse.json({ error: "Gagal mengisi kolom" }, { status: 502 });
