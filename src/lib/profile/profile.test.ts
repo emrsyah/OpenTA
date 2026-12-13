@@ -176,7 +176,8 @@ describe("studentContext", () => {
     expect(text).not.toBeNull();
     expect(text).toContain("S1 Informatika, Fakultas Informatika");
     expect(text).toContain("writing the thesis proposal");
-    expect(text).toContain("NLP; analisis sentimen");
+    // Quoted as a JSON list, so the words read as data rather than instructions.
+    expect(text).toContain('["NLP","analisis sentimen"]');
     expect(text).not.toContain("2021");
     expect(text).not.toContain("\n");
   });

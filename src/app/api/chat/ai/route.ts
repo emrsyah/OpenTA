@@ -117,7 +117,9 @@ export async function POST(req: NextRequest) {
       depth: isDepth(filters?.depth) ? filters.depth : undefined,
       format: isFormat(filters?.format) ? filters.format : undefined,
       signal: req.signal,
-      student: await studentJob,
+      // Not awaited here: only the writing steps read it, so the stream starts without it.
+      // studentContextFor never rejects.
+      student: studentJob,
     });
 
     return new Response(stream, {

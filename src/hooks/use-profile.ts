@@ -7,9 +7,10 @@ import type { AccountStats } from "@/lib/profile/server";
 
 export const PROFILE_KEY = "/api/profile";
 
-type ProfileResponse = { profile: StudentProfile | null; stats?: AccountStats };
+type ProfileResponse = { profile: StudentProfile | null };
+type StatsResponse = { stats: AccountStats };
 
-async function getJson(url: string): Promise<ProfileResponse> {
+async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(String(res.status));
   return res.json();
@@ -22,9 +23,13 @@ async function getJson(url: string): Promise<ProfileResponse> {
 export function useProfile() {
   const { data: session, isPending } = authClient.useSession();
   const signedIn = !!session?.user;
-  const query = useSWR(signedIn ? PROFILE_KEY : null, getJson, {
-    revalidateOnFocus: false,
-  });
+  const query = useSWR(
+    signedIn ? PROFILE_KEY : null,
+    getJson<ProfileResponse>,
+    {
+      revalidateOnFocus: false,
+    },
+  );
 
   const save = async (update: ProfileUpdate): Promise<StudentProfile> => {
     const res = await fetch(PROFILE_KEY, {
@@ -34,9 +39,12 @@ export function useProfile() {
     });
     if (!res.ok) throw new Error(String(res.status));
     const { profile } = (await res.json()) as { profile: StudentProfile };
-    await query.mutate((prev) => ({ ...prev, profile }), {
-      revalidate: false,
-    });
+    await query.mutate(
+      { profile },
+      {
+        revalidate: false,
+      },
+    );
     return profile;
   };
 
@@ -55,7 +63,11 @@ export function useProfile() {
 
 /** Akun header counts; a separate key so Beranda never pays for them. */
 export function useAccountStats(enabled: boolean) {
-  return useSWR(enabled ? `${PROFILE_KEY}?stats=1` : null, getJson, {
-    revalidateOnFocus: false,
-  });
+  return useSWR(
+    enabled ? `${PROFILE_KEY}?stats=1` : null,
+    getJson<StatsResponse>,
+    {
+      revalidateOnFocus: false,
+    },
+  );
 }

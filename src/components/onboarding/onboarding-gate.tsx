@@ -17,12 +17,14 @@ export function OnboardingGate() {
   const { profile, loaded, error, save } = useProfile();
   const [closed, setClosed] = useState(false);
 
-  // /dev pages are design tools; the flow would only get in the way there.
+  // /dev pages are design tools; the flow would only get in the way there. Akun holds the
+  // same questions (and its own "Ulangi pengenalan"), so two dialogs never stack.
   const due =
     loaded &&
     !error &&
     !onboardingSettled(profile) &&
-    !pathname.startsWith("/dev");
+    !pathname.startsWith("/dev") &&
+    !pathname.startsWith("/akun");
 
   if (!due && !closed) return null;
 

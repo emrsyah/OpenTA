@@ -232,7 +232,7 @@ export function HomePage() {
                   {studyContext && <span aria-hidden>·</span>}
                   <Link
                     href="/akun#studi"
-                    className="focus-ring relative shrink-0 rounded-sm text-brand-ink underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 hover:underline"
+                    className="focus-ring relative shrink-0 rounded-sm text-brand-ink underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 pointer-fine:hover:underline"
                   >
                     Ubah
                   </Link>

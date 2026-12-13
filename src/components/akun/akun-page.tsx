@@ -284,7 +284,12 @@ function ProfileHeader({
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-3 border-t-[0.5px] border-line">
+        <div
+          className={cn(
+            "grid border-t-[0.5px] border-line",
+            cells.length === 2 ? "grid-cols-2" : "grid-cols-3",
+          )}
+        >
           {stats.isLoading ? (
             [0, 1, 2].map((i) => (
               <div
@@ -296,9 +301,19 @@ function ProfileHeader({
               </div>
             ))
           ) : stats.error ? (
-            <p className="col-span-3 px-5 py-4 text-meta text-ink-10">
-              Angka akun belum bisa dimuat.
-            </p>
+            <div className="col-span-3 flex flex-wrap items-center justify-between gap-2 px-5 py-3">
+              <p className="text-meta text-ink-10">
+                Angka akun belum bisa dimuat.
+              </p>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="pointer-coarse:h-11"
+                onClick={() => stats.mutate()}
+              >
+                Coba lagi
+              </Button>
+            </div>
           ) : (
             cells.map((c) => (
               <Link
@@ -359,6 +374,7 @@ function StudySection({
       toast.success("Isian Studi tersimpan");
     } catch {
       setFailed(true);
+    } finally {
       setSaving(false);
     }
   };
@@ -370,14 +386,29 @@ function StudySection({
       description="Dipakai untuk contoh pertanyaan dan cara jawaban ditulis. Semua boleh kosong."
     >
       <div className="flex flex-col rounded-lg bg-raised shadow-card">
-        <Row label="Fakultas" htmlFor="akun-faculty">
+        <Row
+          label="Fakultas"
+          htmlFor="akun-faculty"
+          onClear={draft.faculty ? () => set({ faculty: null }) : undefined}
+        >
           <FacultySelect
             id="akun-faculty"
             value={draft.faculty}
             onChange={(faculty) => set({ faculty })}
           />
         </Row>
-        <Row label="Program studi" htmlFor="akun-program">
+        <Row
+          label="Program studi"
+          htmlFor="akun-program"
+          onClear={
+            draft.program
+              ? () => {
+                  set({ program: null });
+                  setProgramLabel(null);
+                }
+              : undefined
+          }
+        >
           <ProgramCombobox
             id="akun-program"
             value={draft.program}
@@ -388,14 +419,24 @@ function StudySection({
             }}
           />
         </Row>
-        <Row label="Angkatan" htmlFor="akun-cohort">
+        <Row
+          label="Angkatan"
+          htmlFor="akun-cohort"
+          onClear={
+            draft.cohortYear ? () => set({ cohortYear: null }) : undefined
+          }
+        >
           <CohortSelect
             id="akun-cohort"
             value={draft.cohortYear}
             onChange={(cohortYear) => set({ cohortYear })}
           />
         </Row>
-        <Row label="Tahap TA" htmlFor="akun-stage">
+        <Row
+          label="Tahap TA"
+          htmlFor="akun-stage"
+          onClear={draft.stage ? () => set({ stage: null }) : undefined}
+        >
           <StageSelect
             id="akun-stage"
             value={draft.stage}
@@ -412,7 +453,11 @@ function StudySection({
         </Row>
       </div>
 
-      <FromStudy fields={draft} onAgain={() => setAgain(true)} />
+      {/* The intro starts from the saved answers, so unsaved edits block it. */}
+      <FromStudy
+        fields={draft}
+        onAgain={dirty || saving ? undefined : () => setAgain(true)}
+      />
       {again && reopen(() => setAgain(false))}
 
       {(dirty || saving) && (
@@ -466,11 +511,14 @@ function Row({
   label,
   htmlFor,
   top,
+  onClear,
   children,
 }: {
   label: string;
   htmlFor: string;
   top?: boolean;
+  /** Shown while the field has a value: every Studi field may be left empty. */
+  onClear?: () => void;
   children: ReactNode;
 }) {
   return (
@@ -486,7 +534,19 @@ function Row({
       >
         {label}
       </label>
-      <div className="min-w-0 md:max-w-90">{children}</div>
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1 md:max-w-90">{children}</div>
+        {onClear && (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="shrink-0 pointer-coarse:h-11"
+            onClick={onClear}
+          >
+            Kosongkan
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -500,7 +560,8 @@ function FromStudy({
   onAgain,
 }: {
   fields: ProfileFields;
-  onAgain: () => void;
+  /** Absent while there are unsaved edits. */
+  onAgain?: () => void;
 }) {
   const first = starterExamples(fields)[0];
   const lines: Array<{ done: boolean; text: ReactNode }> = [
@@ -552,15 +613,21 @@ function FromStudy({
           </li>
         ))}
       </ul>
-      <div>
+      <div className="flex flex-wrap items-center gap-x-2">
         <Button
           variant="ghost"
           size="xs"
           className="-ml-2.5 pointer-coarse:h-11"
+          disabled={!onAgain}
           onClick={onAgain}
         >
           Ulangi pengenalan
         </Button>
+        {!onAgain && (
+          <span className="text-meta text-ink-10">
+            Simpan atau batalkan perubahan dulu
+          </span>
+        )}
       </div>
     </div>
   );

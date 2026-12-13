@@ -22,10 +22,19 @@ export type Program = {
 };
 
 let cache: { at: number; list: Program[] } | null = null;
+/** One load at a time: concurrent misses share it instead of each running the GROUP BY. */
+let inflight: Promise<Program[]> | null = null;
 const TTL = 6 * 60 * 60 * 1000;
 
 export async function loadPrograms(): Promise<Program[]> {
   if (cache && Date.now() - cache.at < TTL) return cache.list;
+  inflight ??= queryPrograms().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+async function queryPrograms(): Promise<Program[]> {
   const rows = await db
     .select({ publisher: catalog.publisher, n: count() })
     .from(catalog)

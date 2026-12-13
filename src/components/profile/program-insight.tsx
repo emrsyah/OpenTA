@@ -1,6 +1,7 @@
 "use client";
 
 import useSWR from "swr";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProgramYears } from "@/lib/research/programs";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ export function ProgramInsight({
   program: string;
   className?: string;
 }) {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     `/api/research/program-years?program=${encodeURIComponent(program)}`,
     getYears,
     { revalidateOnFocus: false },
@@ -33,9 +34,24 @@ export function ProgramInsight({
 
   if (error) {
     return (
-      <p className={cn("text-meta text-ink-10", className)}>
-        Jumlah TA prodi ini belum bisa dimuat.
-      </p>
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-2",
+          className,
+        )}
+      >
+        <p className="text-meta text-ink-10">
+          Jumlah TA prodi ini belum bisa dimuat.
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="pointer-coarse:h-11"
+          onClick={() => mutate()}
+        >
+          Coba lagi
+        </Button>
+      </div>
     );
   }
 

@@ -60,7 +60,8 @@ export function FacultySelect({
 }) {
   return (
     <Select
-      value={value ?? undefined}
+      // "" (not undefined) keeps the select controlled, so clearing shows the placeholder.
+      value={value ?? ""}
       onValueChange={(v) => onChange(v as Faculty)}
     >
       <SelectTrigger id={id} className={cn("w-full", TOUCH, className)}>
@@ -90,7 +91,7 @@ export function CohortSelect({
 }) {
   return (
     <Select
-      value={value ? String(value) : undefined}
+      value={value ? String(value) : ""}
       onValueChange={(v) => onChange(Number(v))}
     >
       <SelectTrigger
@@ -322,7 +323,7 @@ export function InterestInput({
             <FilterChip
               key={idea}
               onClick={() => add(idea)}
-              className="pointer-coarse:h-9"
+              className="pointer-coarse:h-11"
             >
               <PlusIcon className="size-3 text-ink-10" />
               {idea}
@@ -392,7 +393,7 @@ export function StageSelect({
 }) {
   return (
     <Select
-      value={value ?? undefined}
+      value={value ?? ""}
       onValueChange={(v) => onChange(v as ProfileStage)}
     >
       <SelectTrigger id={id} className={cn("w-full", TOUCH, className)}>

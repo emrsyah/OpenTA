@@ -170,8 +170,14 @@ export function SessionsSection({ currentToken }: { currentToken?: string }) {
           className="pointer-coarse:h-11"
           onClick={async () => {
             setBusy("self");
-            await authClient.signOut();
-            window.location.href = "/";
+            try {
+              const res = await authClient.signOut();
+              if (res?.error) throw res.error;
+              window.location.href = "/";
+            } catch {
+              setBusy(null);
+              toast.error("Belum berhasil keluar, coba lagi");
+            }
           }}
         >
           {busy === "self" ? <Spinner /> : <SignOutIcon />}

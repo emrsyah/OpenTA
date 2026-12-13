@@ -148,6 +148,7 @@ async function answerWithTools(
   }
 
   const numbering: PaperNumbering = new Map();
+  const student = await opts.student;
   const result = streamText({
     model: getModel(),
     abortSignal: opts.signal,
@@ -160,7 +161,7 @@ async function answerWithTools(
         ? "The user set search filters; they are applied automatically to every search_papers call."
         : null,
       formatInstruction,
-      opts.student ?? null,
+      student ?? null,
     ]
       .filter(Boolean)
       .join("\n\n"),

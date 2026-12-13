@@ -26,7 +26,9 @@ function toProfile(row: UserProfileRow, programs: Program[]): StudentProfile {
     : undefined;
   return {
     faculty: row.faculty as StudentProfile["faculty"],
-    program: row.program,
+    // A programme that left the catalog reads as unset, so the next save does not fail on
+    // it. Kept when the list itself failed to load (empty), since nothing is known then.
+    program: program || programs.length === 0 ? row.program : null,
     programLabel: program?.label ?? null,
     programCount: program?.count ?? null,
     cohortYear: row.cohortYear,

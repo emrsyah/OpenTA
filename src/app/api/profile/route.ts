@@ -2,7 +2,7 @@
  * The signed-in student's own profile. The user id always comes from the session, never the
  * request, so a student can only read and write their own row.
  *   GET            → { profile }            (null until they save or skip once)
- *   GET ?stats=1   → { profile, stats }     (Akun header counts)
+ *   GET ?stats=1   → { stats }              (Akun header counts)
  *   PUT { fields?, onboarding? } → { profile }
  */
 import { NextResponse } from "next/server";
@@ -19,13 +19,14 @@ export async function GET(req: Request) {
   const user = await sessionUser(req);
   if (user instanceof NextResponse) return user;
   const withStats = new URL(req.url).searchParams.get("stats") === "1";
-  return guard("read profile", async () => {
-    const [profile, stats] = await Promise.all([
-      getProfile(user),
-      withStats ? accountStats(user) : undefined,
-    ]);
-    return json(withStats ? { profile, stats } : { profile });
-  });
+  return guard("read profile", async () =>
+    // Akun already holds the profile from the plain request; stats come alone.
+    json(
+      withStats
+        ? { stats: await accountStats(user) }
+        : { profile: await getProfile(user) },
+    ),
+  );
 }
 
 export async function PUT(req: Request) {
