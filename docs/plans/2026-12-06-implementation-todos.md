@@ -47,7 +47,7 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
 - [x] 3.8 Pembimbing (langkah D): tabel `lecturers` (1.496 dosen, centroid embedding) + `paper_supervisors` (36.124 tautan), `scripts/build-lecturers.ts`. Bug lama di `lecturer-utils` ikut diperbaiki: regex gelar memotong nama ("Muhammad" → "Muhad", "Meta Kallista" → "A Kallista"); halaman Dosen yang live juga terkena. DB 444 MB.
   - Ukuran dari laptop dev: ±2,5–3 dtk per pencarian (Voyage ±1,5 dtk + DB ±1 dtk). Di produksi tergantung region server: sebaiknya dekat Sydney.
   - `total` dengan query = jumlah kandidat gabungan (maks ±200), bukan "semua yang menyebut kata".
-- [x] 3.9 Topik (langkah C): `canon_topics` dari taksonomi OpenAlex (4.516 topik, snapshot CC0 di `data/openalex/`) + `paper_topics` (3 topik terdekat per skripsi, `scripts/classify-topics.ts`). 22.840 skripsi tertag, 2.338 topik terpakai, rata-rata skor top-1 0,504. Skripsi dengan abstrak sampah (<200 karakter) ditag dari judul + subjek. DB 471 MB.
+- [x] 3.9 Topik (langkah C): `canon_topics` dari taksonomi OpenAlex (4.516 topik, snapshot CC0 di `data/openalex/`) + `paper_topics` (3 topik terdekat per skripsi, `scripts/classify-topics.ts`). 22.840 skripsi tertag, 2.338 topik terpakai, rata-rata skor top-1 0,504. Skripsi dengan abstrak sampah (<200 karakter) ditag dari judul + subjek. DB 471 MB (490 MB per 2026-12-13, batas 500 MB).
 - [x] 3.10 Atribut skripsi (pengayaan): tabel `paper_attributes` (jenis riset, masalah, metode, data, temuan, angka kunci terverifikasi). Pilot 6 model: Haiku paling akurat (0 angka dibuang, jenis riset benar), solar-mini termurah ($0,54/21k) tapi temuan bertele-tele dan salah jenis.
   - Backfill lewat sub-agent Haiku di Claude Code (langganan user, bukan API): `bun scripts/enrich-batch.ts export|import|status`. Impor menolak record yang tak lolos skema zod; angka yang kutipannya tak ada di abstrak dibuang.
   - Gelombang 1: 1.000/21.087 selesai, 0 ditolak, 3 angka dibuang. ±1,1 jt token per 1.000 skripsi.
@@ -86,10 +86,17 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [x] Perbaikan: `get_paper_details` di jalur cepat selalu gagal (`id = ANY(list)`); sekarang `inArray`
   - [x] Langkah riset saat menjawab, jawaban gagal + "Coba lagi"
   - [ ] Latensi pencarian: tiap `search()` ±2–6 dtk, terikat pada perjalanan bolak-balik ke Supabase, bukan kueri (EXPLAIN: 100 ms). Kandidat: region DB/server yang sama, atau RPC satu fungsi.
-- [ ] 4.2 Literatur review
+- [x] 4.2 Literatur review (Ringkasan, Saring, Matriks, Sintesis; Tulis belum didesain)
+  - [x] Proyek = satu pertanyaan. Kriteria diusulkan model lalu dirapikan kode (tanpa awalan "Topik:", satu kriteria topik, tahun hanya bila pertanyaan menyebutnya). Hingga 80 kandidat dari semua query (RRF), salinan cetak digabung.
+  - [x] Saring: batch 6, tiga jalur paralel saat ruang kerja terbuka; met + kutipan per kriteria, kutipan dicek ada di abstrak; saran dari aturan, bukan model. Masuk/Ragu/Keluar (M, R, K).
+  - [x] Matriks: kolom preset dari `paper_attributes` (paper yang belum diperkaya diperkaya saat masuk, disimpan); kolom tambahan diisi model dengan kutipan, cache per instruksi × paper; popover bukti, "Ubah isi", "Tandai benar"; CSV.
+  - [x] Sintesis: satu panggilan atas kartu matriks; tema, temuan berbeda, kerangka BAB 2, kelompok metode dan sumber data; nomor paper dicek; peta celah dihitung kode. Berversi (`review_syntheses`), dibuat ulang hanya bila diminta.
+  - [x] Tabel aditif: `review_projects`, `review_criteria`, `review_papers`, `criterion_checks`, `extraction_columns`, `extraction_cells`, `review_syntheses` (`scripts/add-review-tables.ts`).
+  - [ ] Tulis (BAB 2): menunggu desain. Pilihan alasan saat Keluar, menambah paper ke proyek yang berjalan: belum.
 - [ ] 4.3 Jelajah katalog
 - [ ] 4.4 Dosen pembimbing
-- [ ] 4.5 Koleksi
+- [x] 4.5 Koleksi: `/koleksi` (rail koleksi, cari, urut, aksi massal, catatan, panel isi koleksi + daftar pustaka APA/BibTeX/CSV + "Mirip, belum disimpan"), satu kontrol "Simpan ke koleksi" dipakai di panel referensi Beranda dan kartu katalog. UI dan API lama `saved-papers`/`collections` dihapus. Indeks unik parsial `saved_papers` tanpa koleksi.
+  - [ ] Sisa: dua penghapusan bersamaan bisa melepas paper; rank ganda saat menambah ke proyek review bersamaan (jarang).
 - [ ] 4.6 Integrasi MCP
 - [ ] 4.7 Akun & onboarding
 
