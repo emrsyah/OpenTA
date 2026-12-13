@@ -141,7 +141,7 @@ export function LecturerCard({
   onToggleCompare,
 }: {
   lecturer: LecturerCardData;
-  result: Pick<FindResult, "mode" | "years" | "latestYear">;
+  result: Pick<FindResult, "mode" | "years" | "latestYear" | "nearestOnly">;
   hrefContext: HrefContext;
   selected: boolean;
   compared: boolean;
@@ -150,11 +150,19 @@ export function LecturerCard({
   onToggleCompare: () => void;
 }) {
   const browsing = result.mode === "browse";
-  const count = browsing ? l.recent : l.relevant;
+  // Nearest-only: nobody has an on-topic thesis, so show their own totals instead of 0.
+  const overall = browsing || result.nearestOnly;
+  const count = browsing
+    ? l.recent
+    : result.nearestOnly
+      ? l.thesisCount
+      : l.relevant;
   const countLabel = browsing
     ? `TA di ${result.latestYear - 1}–${result.latestYear}`
-    : "TA di topik ini";
-  const latestLabel = browsing ? "TA terbaru" : "TA terbaru di topik ini";
+    : result.nearestOnly
+      ? "TA dibimbing"
+      : "TA di topik ini";
+  const latestLabel = overall ? "TA terbaru" : "TA terbaru di topik ini";
 
   return (
     <article
@@ -205,12 +213,14 @@ export function LecturerCard({
               {countLabel}
             </span>
           </div>
-          <Sparkline
-            values={l.series}
-            years={result.years}
-            label={countLabel}
-            className="max-sm:hidden"
-          />
+          {l.series.some((v) => v > 0) && (
+            <Sparkline
+              values={l.series}
+              years={result.years}
+              label={countLabel}
+              className="max-sm:hidden"
+            />
+          )}
         </div>
       </div>
 

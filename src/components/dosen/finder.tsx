@@ -158,7 +158,7 @@ export function DosenFinder({
       <div className="flex min-w-0 flex-col gap-4">
         {result.nameMatches.length > 0 && <NameMatches result={result} />}
 
-        <InsightStrip result={result} />
+        {!result.nearestOnly && <InsightStrip result={result} />}
 
         <div className="mt-2 flex flex-col gap-0.5">
           <h2 className="text-section font-medium text-ink-12">

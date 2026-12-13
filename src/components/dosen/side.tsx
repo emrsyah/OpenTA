@@ -62,7 +62,7 @@ export function LecturerSection({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        {!browsing && (
+        {!browsing && l.relevant > 0 && (
           <NumberChip>{fmt(l.relevant)} TA di topik ini</NumberChip>
         )}
         <NumberChip>{fmt(l.thesisCount)} TA dibimbing</NumberChip>
