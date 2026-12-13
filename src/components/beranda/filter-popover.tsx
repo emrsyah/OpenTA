@@ -4,6 +4,10 @@ import { type KeyboardEvent, useEffect, useState } from "react";
 import useSWR from "swr";
 import { useDebounce } from "use-debounce";
 import { MagnifyingGlassIcon } from "@/components/icons";
+import {
+  ProgramCombobox,
+  usePrograms,
+} from "@/components/profile/profile-controls";
 import { Button } from "@/components/ui/button";
 import { FilterChip, TagChip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
@@ -12,13 +16,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   activeFilterCount,
@@ -27,21 +24,6 @@ import {
 } from "@/lib/research/answer-options";
 import type { SearchFilters, WorkKind } from "@/lib/research/types";
 import { cn } from "@/lib/utils";
-
-type Program = {
-  value: string;
-  label: string;
-  publishers: string[];
-  count: number;
-};
-
-const ALL_PROGRAMS = "semua";
-
-const jsonFetcher = async (url: string) => {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Gagal memuat");
-  return res.json();
-};
 
 async function countMatches(filters: SearchFilters): Promise<number> {
   const res = await fetch("/api/research/filter", {
@@ -87,12 +69,7 @@ export function FilterPopover({
     setTerm("");
   }, [open, value]);
 
-  const programs = useSWR<{ programs: Program[] }>(
-    open ? "/api/research/filter" : null,
-    jsonFetcher,
-    { revalidateOnFocus: false },
-  );
-  const programList = programs.data?.programs ?? [];
+  const programList = usePrograms().data?.programs ?? [];
   const chosenProgram = draft.publishers?.length
     ? programList.find((p) =>
         p.publishers.includes(draft.publishers?.[0] ?? ""),
@@ -213,28 +190,12 @@ export function FilterPopover({
         </Field>
 
         <Field label="Program studi">
-          <Select
-            value={chosenProgram?.value ?? ALL_PROGRAMS}
-            onValueChange={(v) => {
-              const p = programList.find((x) => x.value === v);
-              setDraft({ ...draft, publishers: p ? p.publishers : undefined });
-            }}
-            disabled={!programs.data}
-          >
-            <SelectTrigger className="w-full" aria-label="Program studi">
-              <SelectValue
-                placeholder={programs.error ? "Gagal memuat" : "Memuat…"}
-              />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              <SelectItem value={ALL_PROGRAMS}>Semua program studi</SelectItem>
-              {programList.map((p) => (
-                <SelectItem key={p.value} value={p.value}>
-                  {p.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <ProgramCombobox
+            value={chosenProgram?.value ?? null}
+            allLabel="Semua program studi"
+            onChange={(p) => setDraft({ ...draft, publishers: p.publishers })}
+            onClear={() => setDraft({ ...draft, publishers: undefined })}
+          />
         </Field>
 
         <Field label="Pembimbing" htmlFor="filter-supervisor">

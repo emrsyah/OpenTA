@@ -7,6 +7,7 @@
  * - without a query: one statement for everything.
  */
 import { and, type SQL, sql } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
 import { db } from "@/db";
 import { parseEditorField } from "@/lib/lecturer-utils";
 import {
@@ -785,6 +786,17 @@ async function gapOf(
 
 // ── Entry point ──────────────────────────────────────────────────────
 
+/**
+ * Every state's answer is the same for every student and the catalog changes rarely, so
+ * answers are kept in Next's data cache, which outlives a serverless instance: a link or a
+ * page someone opened in the last hour comes back without touching the database. The
+ * arguments are part of the key; bump the key part when BrowseData's shape changes.
+ */
+const browseShared = unstable_cache(browseUncached, ["jelajah-browse-v1"], {
+  revalidate: 60 * 60,
+  tags: ["catalog"],
+});
+
 /** The landing state (no query, no filter, page 1) aggregates the whole catalog. */
 const LANDING_TTL_MS = 10 * 60 * 1000;
 let landing: { at: number; data: Promise<BrowseData> } | null = null;
@@ -792,7 +804,7 @@ let landing: { at: number; data: Promise<BrowseData> } | null = null;
 export async function browseCatalog(state: BrowseState): Promise<BrowseData> {
   if (!state.q && state.page === 1 && activeFilters(state) === 0) {
     if (!landing || Date.now() - landing.at > LANDING_TTL_MS) {
-      const data = browseUncached(state);
+      const data = browseShared(state);
       landing = { at: Date.now(), data };
       data.catch(() => {
         landing = null;
@@ -800,7 +812,7 @@ export async function browseCatalog(state: BrowseState): Promise<BrowseData> {
     }
     return { ...(await landing.data), state };
   }
-  return browseUncached(state);
+  return browseShared(state);
 }
 
 async function browseUncached(state: BrowseState): Promise<BrowseData> {
