@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 /**
  * Each page owns its top bar (Beranda screens: 64px, padding 0/24, actions on the right).
  * The leading slot holds the shell's own control: "open menu" on phone/tablet,
- * "show sidebar" on desktop when the sidebar is hidden. Sticks to the top of the panel.
+ * "show sidebar" on desktop when the sidebar is hidden. Sticks to the top of the panel,
+ * with a hairline under it so content scrolling beneath has an edge.
  */
 export function TopBar({
   children,
@@ -28,7 +29,7 @@ export function TopBar({
     <header
       data-slot="top-bar"
       className={cn(
-        "sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 bg-panel px-5 md:px-6",
+        "sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b-[0.5px] border-line bg-panel px-5 md:px-6",
         className,
       )}
     >

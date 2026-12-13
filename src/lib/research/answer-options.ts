@@ -59,8 +59,8 @@ export const FORMATS: Array<{
   { value: "tabel", label: "Tabel perbandingan" },
   {
     value: "bab2",
-    label: "Draf BAB 2",
-    description: "Tinjauan pustaka bersitasi",
+    label: "Tinjauan pustaka",
+    description: "Dikelompokkan per tema, bersitasi",
   },
   { value: "sitasi", label: "Daftar sitasi", info: "APA · IEEE" },
 ];
