@@ -24,6 +24,7 @@ const ROOT_SEGMENTS = new Set([
   "koleksi",
   "literatur-review",
   "integrasi-mcp",
+  "akun",
   "dev",
 ]);
 
