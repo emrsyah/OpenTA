@@ -89,10 +89,12 @@ export async function saveProfile(
     ...(fields ?? {}),
     updatedAt: now,
   };
+  // The first stamp wins; `excluded` is the row this insert proposed (a raw Date cannot be
+  // bound inside sql``, the driver only takes strings there).
   if (onboarding === "done")
-    set.onboardedAt = sql`coalesce(${userProfiles.onboardedAt}, ${now})`;
+    set.onboardedAt = sql`coalesce(${userProfiles.onboardedAt}, excluded.onboarded_at)`;
   if (onboarding === "skipped")
-    set.skippedAt = sql`coalesce(${userProfiles.skippedAt}, ${now})`;
+    set.skippedAt = sql`coalesce(${userProfiles.skippedAt}, excluded.skipped_at)`;
   const [row] = await db
     .insert(userProfiles)
     .values(values)
