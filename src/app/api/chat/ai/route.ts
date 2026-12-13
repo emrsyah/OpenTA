@@ -5,6 +5,7 @@ import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
 import { auth } from "@/lib/auth";
+import { studentContextFor } from "@/lib/profile/server";
 import { cleanFilters, isDepth, isFormat } from "@/lib/research/answer-options";
 
 // Allow long-running research agent streams.
@@ -64,6 +65,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // The profile line loads alongside the ownership check (one round trip, not two).
+    const studentJob = studentContextFor(session.user.id);
+
     // The id comes from the client: never append to someone else's conversation.
     if (conversationId) {
       const [owner] = await db
@@ -113,6 +117,7 @@ export async function POST(req: NextRequest) {
       depth: isDepth(filters?.depth) ? filters.depth : undefined,
       format: isFormat(filters?.format) ? filters.format : undefined,
       signal: req.signal,
+      student: await studentJob,
     });
 
     return new Response(stream, {

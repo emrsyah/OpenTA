@@ -81,6 +81,7 @@ async function answerWithReport(
     depth,
     format,
     signal: opts.signal,
+    student: opts.student,
     emit: (event) =>
       send(
         event.type === "answer_token" ? { ...event, source: "main" } : event,
@@ -159,6 +160,7 @@ async function answerWithTools(
         ? "The user set search filters; they are applied automatically to every search_papers call."
         : null,
       formatInstruction,
+      opts.student ?? null,
     ]
       .filter(Boolean)
       .join("\n\n"),

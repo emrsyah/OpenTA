@@ -77,6 +77,8 @@ export interface StreamChatOptions {
   format?: AnswerFormat;
   /** The request's signal: a closed tab stops the model calls and searches. */
   signal?: AbortSignal;
+  /** The student's profile as one line for the answer prompts (profile/suggestions.ts). */
+  student?: string | null;
 }
 
 // ── Chat filters (from frontend) ─────────────────────────────────────
