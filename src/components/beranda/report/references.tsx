@@ -11,6 +11,7 @@ import {
   DownloadSimpleIcon,
   XIcon,
 } from "@/components/icons";
+import { SaveToCollection } from "@/components/koleksi/save-to-collection";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -49,6 +50,11 @@ export function ReferencesRow({
 
 type Tab = "cited" | "all";
 type Sort = "match" | "newest";
+
+/** Papers that can be saved (catalog id known), in list order. */
+function catalogIdsOf(list: CitedRef[]): number[] {
+  return [...new Set(list.flatMap((p) => (p.id ? [p.id] : [])))];
+}
 
 function downloadText(name: string, text: string) {
   const url = URL.createObjectURL(
@@ -156,26 +162,34 @@ export const ReferencePanel = memo(function ReferencePanel({
         ))}
       </ol>
 
-      <footer className="flex shrink-0 items-center justify-between border-t-[0.5px] border-line px-6 py-3">
-        <span className="text-body text-ink-10">
+      <footer className="flex shrink-0 items-center justify-between gap-2 border-t-[0.5px] border-line px-6 py-3">
+        <span className="min-w-0 truncate text-body text-ink-10">
           {tab === "cited" ? `${list.length} dikutip` : `${list.length} paper`}
         </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() =>
-            downloadText(
-              "referensi-openta.txt",
-              [...list]
-                .map(apaCitation)
-                .sort((a, b) => a.localeCompare(b, "id"))
-                .join("\n\n"),
-            )
-          }
-        >
-          <DownloadSimpleIcon />
-          Ekspor sitasi
-        </Button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              downloadText(
+                "referensi-openta.txt",
+                [...list]
+                  .map(apaCitation)
+                  .sort((a, b) => a.localeCompare(b, "id"))
+                  .join("\n\n"),
+              )
+            }
+          >
+            <DownloadSimpleIcon />
+            Ekspor sitasi
+          </Button>
+          <SaveToCollection
+            catalogIds={catalogIdsOf(list)}
+            variant="secondary"
+            size="sm"
+            align="end"
+          />
+        </div>
       </footer>
     </aside>
   );
@@ -235,6 +249,7 @@ const ReferenceItem = memo(function ReferenceItem({
             </Button>
           )}
           <CopyCitation paper={p} />
+          {p.id ? <SaveToCollection catalogIds={[p.id]} align="start" /> : null}
         </div>
       </div>
     </li>

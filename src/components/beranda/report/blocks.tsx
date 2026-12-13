@@ -149,14 +149,18 @@ export const KeyFigures = memo(function KeyFigures({
 
 export const MethodBars = memo(function MethodBars({
   methods,
+  title = "Metode yang dipakai",
+  description = "Jumlah paper; satu paper bisa lebih dari satu metode",
 }: {
   methods: NonNullable<Report["methods"]>;
+  title?: string;
+  description?: ReactNode;
 }) {
   const max = Math.max(...methods.items.map((m) => m.count));
   return (
     <ChartCard
-      title="Metode yang dipakai"
-      description="Jumlah paper; satu paper bisa lebih dari satu metode"
+      title={title}
+      description={description}
       chart={
         <ul className="flex flex-col gap-2.5">
           {methods.items.map((m) => (
@@ -214,8 +218,12 @@ function Legend({
 
 export const TrendColumns = memo(function TrendColumns({
   trend,
+  title = "Tren per tahun",
+  description,
 }: {
   trend: NonNullable<Report["trend"]>;
+  title?: string;
+  description?: ReactNode;
 }) {
   const max = Math.max(1, ...trend.years.map((y) => y.a + y.b));
   const HEIGHT = 120;
@@ -223,11 +231,12 @@ export const TrendColumns = memo(function TrendColumns({
   const split = trend.seriesB !== "";
   return (
     <ChartCard
-      title="Tren per tahun"
+      title={title}
       description={
-        split
+        description ??
+        (split
           ? `Paper per tahun, ${trend.seriesA.charAt(0).toLowerCase()}${trend.seriesA.slice(1)} dibanding yang lain`
-          : "Jumlah paper per tahun"
+          : "Jumlah paper per tahun")
       }
       chart={
         <div className="flex flex-col gap-3">
@@ -567,7 +576,7 @@ export const ComparisonTable = memo(function ComparisonTable({
 
 // ── People and research types ────────────────────────────────────────
 
-function initials(name: string) {
+export function initials(name: string) {
   const words = name
     .replace(/[,.]/g, " ")
     .split(/\s+/)
