@@ -77,6 +77,10 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: SITE.ground.light },
     { media: "(prefers-color-scheme: dark)", color: SITE.ground.dark },
   ],
+  width: "device-width",
+  initialScale: 1,
+  // The Android keyboard shrinks the layout, as on iOS, so the composer stays above it.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({

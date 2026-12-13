@@ -10,6 +10,16 @@ import {
 } from "@/components/profile/profile-controls";
 import { Button } from "@/components/ui/button";
 import { FilterChip, TagChip } from "@/components/ui/chip";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -17,6 +27,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   activeFilterCount,
   cleanFilters,
@@ -139,146 +150,231 @@ export function FilterPopover({
     setTerm("");
   };
 
+  const phone = useMediaQuery("(max-width: 767px)");
+  const fields = (
+    <FilterFields
+      draft={draft}
+      setDraft={setDraft}
+      yearFrom={yearFrom}
+      setYearFrom={setYearFrom}
+      yearTo={yearTo}
+      setYearTo={setYearTo}
+      yearsInvalid={yearsInvalid}
+      chosenProgram={chosenProgram}
+      term={term}
+      setTerm={setTerm}
+      onTermKey={onTermKey}
+      addTerm={addTerm}
+      toggleKind={toggleKind}
+    />
+  );
+
+  const countLine = (
+    <p
+      className={cn(
+        "min-w-0 flex-1 text-meta text-ink-10 tabular-nums transition-opacity duration-150 ease-snappy",
+        count.isValidating && "opacity-60",
+      )}
+      aria-live="polite"
+    >
+      {count.error
+        ? "Jumlah belum bisa dihitung"
+        : count.data === undefined
+          ? "Menghitung…"
+          : `${count.data.toLocaleString("id-ID")} paper cocok`}
+    </p>
+  );
+  const resetButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={reset}
+      disabled={activeFilterCount(effective) === 0 && !term}
+    >
+      Reset
+    </Button>
+  );
+  const applyButton = (
+    <Button size="sm" onClick={apply} disabled={yearsInvalid}>
+      Terapkan
+    </Button>
+  );
+
+  // Phones: a bottom sheet with the count under the title and full-width actions,
+  // instead of a popover squeezed between the composer and the keyboard.
+  if (phone) {
+    return (
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>{children}</DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Filter</DialogTitle>
+            <DialogDescription asChild>{countLine}</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="gap-5">{fields}</DialogBody>
+          <DialogFooter>
+            {resetButton}
+            {applyButton}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent className="w-95 gap-4" side="top" align="start">
-        <Field label="Jenis karya">
-          <div className="flex flex-wrap gap-1.5">
-            {FILTER_KINDS.map((k) => (
-              <FilterChip
-                key={k.value}
-                selected={draft.kinds?.includes(k.value) ?? false}
-                onClick={() => toggleKind(k.value)}
-              >
-                {k.label}
-              </FilterChip>
-            ))}
-          </div>
-        </Field>
-
-        <Field label="Tahun" htmlFor="filter-year-from">
-          <div className="flex items-center gap-2">
-            <Input
-              id="filter-year-from"
-              inputMode="numeric"
-              placeholder="Dari"
-              aria-label="Tahun dari"
-              value={yearFrom}
-              onChange={(e) => setYearFrom(e.target.value.replace(/\D/g, ""))}
-              maxLength={4}
-              aria-invalid={yearsInvalid || undefined}
-            />
-            <span className="text-body text-ink-10" aria-hidden>
-              –
-            </span>
-            <Input
-              inputMode="numeric"
-              placeholder="Sampai"
-              aria-label="Tahun sampai"
-              value={yearTo}
-              onChange={(e) => setYearTo(e.target.value.replace(/\D/g, ""))}
-              maxLength={4}
-              aria-invalid={yearsInvalid || undefined}
-            />
-          </div>
-          {yearsInvalid && (
-            <p className="text-tag text-danger-ink">
-              Tahun awal lebih besar dari tahun akhir.
-            </p>
-          )}
-        </Field>
-
-        <Field label="Program studi">
-          <ProgramCombobox
-            value={chosenProgram?.value ?? null}
-            allLabel="Semua program studi"
-            onChange={(p) => setDraft({ ...draft, publishers: p.publishers })}
-            onClear={() => setDraft({ ...draft, publishers: undefined })}
-          />
-        </Field>
-
-        <Field label="Pembimbing" htmlFor="filter-supervisor">
-          <div className="relative">
-            <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-10" />
-            <Input
-              id="filter-supervisor"
-              className="pl-8"
-              placeholder="Cari nama dosen"
-              value={draft.supervisor ?? ""}
-              onChange={(e) =>
-                setDraft({ ...draft, supervisor: e.target.value || undefined })
-              }
-            />
-          </div>
-        </Field>
-
-        <Field label="Harus menyebut" htmlFor="filter-terms">
-          <div className="field flex min-h-9 flex-wrap items-center gap-1.5 px-1.5 py-1.5 focus-within:bg-well-deep">
-            {draft.mustMention?.map((t) => (
-              <TagChip
-                key={t}
-                removeLabel={`Hapus ${t}`}
-                onRemove={() =>
-                  setDraft({
-                    ...draft,
-                    mustMention: draft.mustMention?.filter((x) => x !== t),
-                  })
-                }
-              >
-                {t}
-              </TagChip>
-            ))}
-            <input
-              id="filter-terms"
-              className="h-6 min-w-24 flex-1 bg-transparent px-1.5 text-base text-ink-12 outline-none placeholder:text-ink-10 pointer-fine:text-body"
-              placeholder={draft.mustMention?.length ? "" : "Tambah kata kunci"}
-              value={term}
-              onChange={(e) => setTerm(e.target.value)}
-              onKeyDown={onTermKey}
-              onBlur={addTerm}
-            />
-          </div>
-        </Field>
-
-        <label className="flex items-center justify-between gap-3 text-body text-ink-12">
-          Hanya yang bisa dibuka online
-          <Switch
-            checked={draft.hasLink ?? false}
-            onCheckedChange={(on) =>
-              setDraft({ ...draft, hasLink: on || undefined })
-            }
-          />
-        </label>
-
+        {fields}
         <div className="-mx-4 -mb-4 flex items-center gap-2 border-line border-t-[0.5px] px-4 py-3">
-          <p
-            className={cn(
-              "min-w-0 flex-1 text-meta text-ink-10 tabular-nums transition-opacity duration-150 ease-snappy",
-              count.isValidating && "opacity-60",
-            )}
-            aria-live="polite"
-          >
-            {count.error
-              ? "Jumlah belum bisa dihitung"
-              : count.data === undefined
-                ? "Menghitung…"
-                : `${count.data.toLocaleString("id-ID")} paper cocok`}
-          </p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={reset}
-            disabled={activeFilterCount(effective) === 0 && !term}
-          >
-            Reset
-          </Button>
-          <Button size="sm" onClick={apply} disabled={yearsInvalid}>
-            Terapkan
-          </Button>
+          {countLine}
+          {resetButton}
+          {applyButton}
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function FilterFields({
+  draft,
+  setDraft,
+  yearFrom,
+  setYearFrom,
+  yearTo,
+  setYearTo,
+  yearsInvalid,
+  chosenProgram,
+  term,
+  setTerm,
+  onTermKey,
+  addTerm,
+  toggleKind,
+}: {
+  draft: SearchFilters;
+  setDraft: (f: SearchFilters) => void;
+  yearFrom: string;
+  setYearFrom: (v: string) => void;
+  yearTo: string;
+  setYearTo: (v: string) => void;
+  yearsInvalid: boolean;
+  chosenProgram: { value: string } | undefined;
+  term: string;
+  setTerm: (v: string) => void;
+  onTermKey: (e: KeyboardEvent<HTMLInputElement>) => void;
+  addTerm: () => void;
+  toggleKind: (kind: WorkKind) => void;
+}) {
+  return (
+    <>
+      <Field label="Jenis karya">
+        <div className="flex flex-wrap gap-1.5">
+          {FILTER_KINDS.map((k) => (
+            <FilterChip
+              key={k.value}
+              selected={draft.kinds?.includes(k.value) ?? false}
+              onClick={() => toggleKind(k.value)}
+            >
+              {k.label}
+            </FilterChip>
+          ))}
+        </div>
+      </Field>
+
+      <Field label="Tahun" htmlFor="filter-year-from">
+        <div className="flex items-center gap-2">
+          <Input
+            id="filter-year-from"
+            inputMode="numeric"
+            placeholder="Dari"
+            aria-label="Tahun dari"
+            value={yearFrom}
+            onChange={(e) => setYearFrom(e.target.value.replace(/\D/g, ""))}
+            maxLength={4}
+            aria-invalid={yearsInvalid || undefined}
+          />
+          <span className="text-body text-ink-10" aria-hidden>
+            –
+          </span>
+          <Input
+            inputMode="numeric"
+            placeholder="Sampai"
+            aria-label="Tahun sampai"
+            value={yearTo}
+            onChange={(e) => setYearTo(e.target.value.replace(/\D/g, ""))}
+            maxLength={4}
+            aria-invalid={yearsInvalid || undefined}
+          />
+        </div>
+        {yearsInvalid && (
+          <p className="text-tag text-danger-ink">
+            Tahun awal lebih besar dari tahun akhir.
+          </p>
+        )}
+      </Field>
+
+      <Field label="Program studi">
+        <ProgramCombobox
+          value={chosenProgram?.value ?? null}
+          allLabel="Semua program studi"
+          onChange={(p) => setDraft({ ...draft, publishers: p.publishers })}
+          onClear={() => setDraft({ ...draft, publishers: undefined })}
+        />
+      </Field>
+
+      <Field label="Pembimbing" htmlFor="filter-supervisor">
+        <div className="relative">
+          <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-ink-10" />
+          <Input
+            id="filter-supervisor"
+            className="pl-8"
+            placeholder="Cari nama dosen"
+            value={draft.supervisor ?? ""}
+            onChange={(e) =>
+              setDraft({ ...draft, supervisor: e.target.value || undefined })
+            }
+          />
+        </div>
+      </Field>
+
+      <Field label="Harus menyebut" htmlFor="filter-terms">
+        <div className="field flex min-h-9 flex-wrap items-center gap-1.5 px-1.5 py-1.5 focus-within:bg-well-deep">
+          {draft.mustMention?.map((t) => (
+            <TagChip
+              key={t}
+              removeLabel={`Hapus ${t}`}
+              onRemove={() =>
+                setDraft({
+                  ...draft,
+                  mustMention: draft.mustMention?.filter((x) => x !== t),
+                })
+              }
+            >
+              {t}
+            </TagChip>
+          ))}
+          <input
+            id="filter-terms"
+            className="h-6 min-w-24 flex-1 bg-transparent px-1.5 text-base text-ink-12 outline-none placeholder:text-ink-10 pointer-fine:text-body"
+            placeholder={draft.mustMention?.length ? "" : "Tambah kata kunci"}
+            value={term}
+            onChange={(e) => setTerm(e.target.value)}
+            onKeyDown={onTermKey}
+            onBlur={addTerm}
+          />
+        </div>
+      </Field>
+
+      <label className="flex items-center justify-between gap-3 text-body text-ink-12">
+        Hanya yang bisa dibuka online
+        <Switch
+          checked={draft.hasLink ?? false}
+          onCheckedChange={(on) =>
+            setDraft({ ...draft, hasLink: on || undefined })
+          }
+        />
+      </label>
+    </>
   );
 }
 
