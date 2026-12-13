@@ -80,6 +80,8 @@ export interface SearchResult {
    */
   total: number;
   facets?: SearchFacets;
+  /** Every fused candidate id, best first (only with `withFacets`): for aggregates over the set. */
+  candidateIds?: number[];
   /** "hybrid" normally; "keyword" when embeddings were unavailable. */
   mode: "hybrid" | "keyword" | "filter";
 }
