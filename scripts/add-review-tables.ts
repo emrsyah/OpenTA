@@ -70,9 +70,46 @@ await db.execute(
   sql`create index if not exists criterion_checks_paper_idx on criterion_checks (project_id, catalog_id)`,
 );
 
+await db.execute(sql`
+  create table if not exists extraction_columns (
+    id serial primary key,
+    project_id integer not null references review_projects(id) on delete cascade,
+    position smallint not null,
+    label text not null,
+    instruction text,
+    value_kind text not null,
+    preset text
+  )`);
+await db.execute(
+  sql`create index if not exists extraction_columns_project_idx on extraction_columns (project_id)`,
+);
+
+await db.execute(
+  sql`create unique index if not exists extraction_columns_preset_uq on extraction_columns (project_id, preset) where preset is not null`,
+);
+
+await db.execute(sql`
+  create table if not exists extraction_cells (
+    column_id integer not null references extraction_columns(id) on delete cascade,
+    catalog_id integer not null,
+    value text,
+    value_num real,
+    quote text,
+    note text,
+    status text not null,
+    edited_by_user boolean not null default false,
+    cache_key text,
+    updated_at timestamptz not null default now(),
+    primary key (column_id, catalog_id)
+  )`);
+await db.execute(
+  sql`create index if not exists extraction_cells_cache_idx on extraction_cells (cache_key)`,
+);
+
 const rows = await db.execute(sql`
   select table_name from information_schema.tables
-  where table_name in ('review_projects', 'review_criteria', 'review_papers', 'criterion_checks')
+  where table_name in ('review_projects', 'review_criteria', 'review_papers', 'criterion_checks',
+    'extraction_columns', 'extraction_cells')
   order by table_name`);
 console.log(
   "tables:",

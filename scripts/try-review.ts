@@ -1,13 +1,21 @@
 /**
  * Literatur review backend, end to end: propose criteria → create → screen two batches.
  * Uses the first user in the database and deletes the project afterwards (unless --keep).
- *   bun scripts/try-review.ts "pertanyaan riset" [--keep]
+ *   bun scripts/try-review.ts "pertanyaan riset" [--keep] [--project N] [--matrix]
  */
 import { sql } from "drizzle-orm";
 import { db } from "../src/db";
 import { proposeCriteria } from "../src/lib/review/criteria";
 import {
+  addColumn,
+  enrichIncluded,
+  fillColumn,
+  getMatrix,
+  toCsv,
+} from "../src/lib/review/matrix";
+import {
   createProject,
+  decide,
   deleteProject,
   getReview,
 } from "../src/lib/review/projects";
@@ -68,6 +76,49 @@ const counts = view?.items.reduce<Record<string, number>>((acc, x) => {
   return acc;
 }, {});
 console.log("\ncandidates", view?.items.length, counts);
+
+// --matrix: include the suggested papers, then read the preset columns and fill one more.
+if (process.argv.includes("--matrix") && view) {
+  const picks = view.items
+    .filter((x) => x.suggestion === "include")
+    .slice(0, 6);
+  for (const p of picks) await decide(id, userId, p.paper.id, "include", null);
+  t = Date.now();
+  let m = await getMatrix(id);
+  console.log(
+    `\nmatrix ${Date.now() - t}ms: ${m.rows.length} rows × ${m.columns.length} columns`,
+  );
+  for (;;) {
+    t = Date.now();
+    const e = await enrichIncluded(id);
+    console.log("enrich", e, `${Date.now() - t}ms`);
+    if (!e.enriched || !e.remaining) break;
+  }
+  const col = await addColumn(id, {
+    label: "Ukuran data",
+    instruction: "Berapa banyak data (ulasan, tweet, sampel) yang dipakai",
+    valueKind: "number",
+  });
+  t = Date.now();
+  console.log("fill", await fillColumn(id, col), `${Date.now() - t}ms`);
+  t = Date.now();
+  console.log(
+    "fill again (cache)",
+    await fillColumn(id, col),
+    `${Date.now() - t}ms`,
+  );
+  m = await getMatrix(id);
+  for (const r of m.rows) {
+    console.log(`\n${r.title.slice(0, 80)}`);
+    for (const c of m.columns) {
+      const cell = r.cells[c.id];
+      console.log(
+        `   ${c.label.padEnd(12)} [${cell.status}] ${cell.value?.slice(0, 70) ?? "-"} | ${cell.quote?.slice(0, 60) ?? ""} ${cell.note ?? ""}`,
+      );
+    }
+  }
+  console.log(`\n${toCsv(m).split("\r\n").slice(0, 3).join("\n")}`);
+}
 
 if (!keep) {
   await deleteProject(id, userId);

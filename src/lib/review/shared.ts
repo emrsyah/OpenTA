@@ -48,12 +48,18 @@ export function yearLabel(from: number | null, to: number | null): string {
   return "Semua tahun";
 }
 
+/** Workspace tabs, in order; the URL's ?tab= picks one. */
+export const TABS = ["ringkasan", "saring", "matriks"] as const;
+export type Tab = (typeof TABS)[number];
+export const isTab = (v: unknown): v is Tab => TABS.includes(v as Tab);
+
 /** Screening lanes the workspace runs side by side (each takes every SLOTS-th rank). */
 export const SLOTS = 3;
 
-/** Catalog titles of printed copies end in "- Dalam bentuk buku karya ilmiah". */
+/**
+ * Catalog titles of other copies carry a suffix: "- Dalam bentuk buku karya ilmiah",
+ * "- Dalam bentuk pengganti sidang - Artikel Jurnal".
+ */
 export function displayTitle(title: string) {
-  return title
-    .replace(/\s*-\s*dalam bentuk (buku|cd|softcopy)[\s\S]*$/i, "")
-    .trim();
+  return title.replace(/\s*-\s*dalam bentuk\b[\s\S]*$/i, "").trim();
 }

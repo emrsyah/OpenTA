@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { ReviewWorkspace, type Tab } from "@/components/review/workspace";
+import { ReviewWorkspace } from "@/components/review/workspace";
 import { auth } from "@/lib/auth";
 import { getReview } from "@/lib/review/projects";
+import { isTab } from "@/lib/review/shared";
 
 type Params = Promise<{ id: string }>;
 
@@ -28,8 +29,6 @@ export async function generateMetadata({
   };
 }
 
-const TABS: Tab[] = ["ringkasan", "saring"];
-
 export default async function ReviewPage({
   params,
   searchParams,
@@ -45,7 +44,7 @@ export default async function ReviewPage({
     <ReviewWorkspace
       key={review.id}
       initial={review}
-      initialTab={TABS.includes(tab as Tab) ? (tab as Tab) : "ringkasan"}
+      initialTab={isTab(tab) ? tab : "ringkasan"}
     />
   );
 }

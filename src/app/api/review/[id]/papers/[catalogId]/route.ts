@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
 import { decide } from "@/lib/review/projects";
+import {
+  badRequest,
+  intParam,
+  notFound,
+  ownedProjectId,
+} from "@/lib/review/route";
 
 const body = z.object({
   decision: z.enum(["pending", "include", "maybe", "exclude"]),
@@ -13,28 +18,18 @@ export async function PATCH(
   req: Request,
   { params }: { params: Promise<{ id: string; catalogId: string }> },
 ) {
-  const session = await auth.api.getSession({ headers: req.headers });
   const p = await params;
-  const id = Number(p.id);
-  const catalogId = Number(p.catalogId);
+  const owned = await ownedProjectId(req, p.id);
+  const catalogId = intParam(p.catalogId);
+  if (!owned || !catalogId) return notFound();
   const parsed = body.safeParse(await req.json().catch(() => null));
-  if (!session || !Number.isInteger(id) || !Number.isInteger(catalogId)) {
-    return NextResponse.json({ error: "Tidak ditemukan" }, { status: 404 });
-  }
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Keputusan tidak dikenal" },
-      { status: 400 },
-    );
-  }
+  if (!parsed.success) return badRequest("Keputusan tidak dikenal");
   const ok = await decide(
-    id,
-    session.user.id,
+    owned.id,
+    owned.userId,
     catalogId,
     parsed.data.decision,
     parsed.data.note || null,
   );
-  return ok
-    ? NextResponse.json({ success: true })
-    : NextResponse.json({ error: "Tidak ditemukan" }, { status: 404 });
+  return ok ? NextResponse.json({ success: true }) : notFound();
 }

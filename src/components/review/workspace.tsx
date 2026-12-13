@@ -25,12 +25,12 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Decision } from "@/db/schema/review";
 import type { ReviewView } from "@/lib/review/projects";
+import type { Tab } from "@/lib/review/shared";
 import { savedAgo } from "./labels";
+import { Matriks } from "./matriks";
 import { Ringkasan } from "./ringkasan";
 import { Saring } from "./saring";
 import { countsOf, useReview } from "./use-review";
-
-export type Tab = "ringkasan" | "saring";
 
 export function ReviewWorkspace({
   initial,
@@ -43,6 +43,10 @@ export function ReviewWorkspace({
   const [tab, setTab] = useState<Tab>(initialTab);
   const [filter, setFilter] = useState<Decision>("pending");
   const counts = countsOf(review);
+  const includedKey = review.items
+    .filter((i) => i.decision === "include")
+    .map((i) => i.paper.id)
+    .join(",");
 
   // The tab lives in the URL so reload and back keep it, without a navigation.
   const selectTab = (next: Tab) => {
@@ -101,6 +105,12 @@ export function ReviewWorkspace({
               >
                 Saring
               </TabsTrigger>
+              <TabsTrigger
+                value="matriks"
+                count={counts.include > 0 ? counts.include : undefined}
+              >
+                Matriks
+              </TabsTrigger>
             </TabsList>
           </div>
         </div>
@@ -128,6 +138,19 @@ export function ReviewWorkspace({
             filter={filter}
             onFilter={setFilter}
           />
+        </TabsContent>
+        <TabsContent value="matriks" className="flex min-h-0 flex-1 flex-col">
+          {tab === "matriks" && (
+            <Matriks
+              projectId={review.id}
+              includedKey={includedKey}
+              includedCount={counts.include}
+              onOpenSaring={() => {
+                setFilter("include");
+                selectTab("saring");
+              }}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </>
