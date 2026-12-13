@@ -106,7 +106,7 @@ export function cleanInterests(list: readonly string[]): string[] {
 }
 
 /** Programme keys come from programOf() slugs, e.g. "s1-informatika-purwokerto". */
-const PROGRAM_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PROGRAM_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** The editable fields. Every one may be empty. */
 export const profileFieldsSchema = z.object({
