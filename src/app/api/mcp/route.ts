@@ -41,6 +41,14 @@ async function handle(req: Request): Promise<Response> {
     });
   }
 
+  // Stateless: no server-to-client SSE stream (GET) and no session to end (DELETE).
+  // The spec allows 405 for both; holding a GET open would tie up a function for nothing.
+  if (req.method !== "POST") {
+    return rpcError(405, -32000, "Method not allowed. Use POST.", {
+      Allow: "POST",
+    });
+  }
+
   const key = auth.key;
   const server = createMcpServer(key, (tool, ok) => {
     after(() =>

@@ -63,7 +63,7 @@ export const secondaryNav: NavItem[] = [
     label: "Integrasi MCP",
     href: "/integrasi-mcp",
     icon: PlugsConnectedIcon,
-    ready: false,
+    ready: true,
   },
 ];
 
