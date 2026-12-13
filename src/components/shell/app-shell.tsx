@@ -2,6 +2,7 @@
 
 import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
+import { OnboardingGate } from "@/components/onboarding/onboarding-gate";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { ShellProvider, useShell } from "@/components/shell/shell-context";
 import { overlayClass } from "@/components/ui/dialog";
@@ -17,6 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <ShellProvider>
       <ShellFrame>{children}</ShellFrame>
+      <OnboardingGate />
     </ShellProvider>
   );
 }
