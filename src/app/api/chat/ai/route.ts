@@ -3,7 +3,9 @@ import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
+import { openGate } from "@/lib/ai/quota";
 import type { ChatFilters } from "@/lib/ai/types";
+import { withAiContext } from "@/lib/ai/usage";
 import { auth } from "@/lib/auth";
 import { studentContextFor } from "@/lib/profile/server";
 import { cleanFilters, isDepth, isFormat } from "@/lib/research/answer-options";
@@ -65,6 +67,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Before anything is stored: a refused question creates no conversation.
+    const gate = await openGate(req, session.user.id, "tanya");
+    if (!gate.ok) return gate.response;
+
     // The profile line loads alongside the ownership check (one round trip, not two).
     const studentJob = studentContextFor(session.user.id);
 
@@ -99,28 +105,31 @@ export async function POST(req: NextRequest) {
       : true;
 
     // Stream the research agent response directly — no proxy to Python backend
-    const stream = await streamAgentResponse({
-      question: query,
-      messages: messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      })),
-      conversationId,
-      userId: session.user.id,
-      language,
-      catalogType: filters?.catalogType,
-      yearFrom: filters?.yearFrom,
-      yearTo: filters?.yearTo,
-      author: filters?.author,
-      isFirstMessage: effectiveIsFirstMessage,
-      scope: filters?.scope ? cleanFilters(filters.scope) : undefined,
-      depth: isDepth(filters?.depth) ? filters.depth : undefined,
-      format: isFormat(filters?.format) ? filters.format : undefined,
-      signal: req.signal,
-      // Not awaited here: only the writing steps read it, so the stream starts without it.
-      // studentContextFor never rejects.
-      student: studentJob,
-    });
+    // The stream starts its work as it is created, so its model calls run in this context.
+    const stream = await withAiContext(gate.ctx, () =>
+      streamAgentResponse({
+        question: query,
+        messages: messages.map((m) => ({
+          role: m.role,
+          content: m.content,
+        })),
+        conversationId,
+        userId: session.user.id,
+        language,
+        catalogType: filters?.catalogType,
+        yearFrom: filters?.yearFrom,
+        yearTo: filters?.yearTo,
+        author: filters?.author,
+        isFirstMessage: effectiveIsFirstMessage,
+        scope: filters?.scope ? cleanFilters(filters.scope) : undefined,
+        depth: isDepth(filters?.depth) ? filters.depth : undefined,
+        format: isFormat(filters?.format) ? filters.format : undefined,
+        signal: req.signal,
+        // Not awaited here: only the writing steps read it, so the stream starts without it.
+        // studentContextFor never rejects.
+        student: studentJob,
+      }),
+    );
 
     return new Response(stream, {
       headers: {

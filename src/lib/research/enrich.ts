@@ -4,8 +4,9 @@
  * quote; anything that fails is dropped, never repaired (DESIGN: never fake data).
  */
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { generateText, Output } from "ai";
+import { generateText, Output, wrapLanguageModel } from "ai";
 import { z } from "zod";
+import { usageMiddleware } from "@/lib/ai/usage";
 
 export const ENRICH_PROMPT_VERSION = 1;
 
@@ -163,7 +164,11 @@ export async function enrichAbstract(input: {
   const openrouter = createOpenRouter({ apiKey });
   const t = Date.now();
   const result = await generateText({
-    model: openrouter(input.model, { usage: { include: true } }),
+    // Wrapped so a student's matrix enrichment counts toward their usage (ai/usage.ts).
+    model: wrapLanguageModel({
+      model: openrouter(input.model, { usage: { include: true } }),
+      middleware: usageMiddleware,
+    }),
     system: SYSTEM,
     prompt: `Title: ${input.title}\n\nAbstract:\n${input.abstract}`,
     output: Output.object({ schema: enrichSchema }),
