@@ -44,6 +44,7 @@ import {
   CopyIcon as PCopyIcon,
   DatabaseIcon as PDatabaseIcon,
   DesktopIcon as PDesktopIcon,
+  DeviceMobileIcon as PDeviceMobileIcon,
   DotOutlineIcon as PDotOutlineIcon,
   DotsThreeIcon as PDotsThreeIcon,
   DotsThreeVerticalIcon as PDotsThreeVerticalIcon,
@@ -96,6 +97,7 @@ import {
   TrashIcon as PTrashIcon,
   TrayIcon as PTrayIcon,
   TreeStructureIcon as PTreeStructureIcon,
+  UserCircleIcon as PUserCircleIcon,
   UserIcon as PUserIcon,
   UsersIcon as PUsersIcon,
   VideoCameraIcon as PVideoCameraIcon,
@@ -248,3 +250,7 @@ export const WarningIcon = bold(PWarningIcon, "WarningIcon");
 export const WrenchIcon = bold(PWrenchIcon, "WrenchIcon");
 export const XCircleIcon = bold(PXCircleIcon, "XCircleIcon");
 export const XIcon = bold(PXIcon, "XIcon");
+
+// Akun and onboarding.
+export const DeviceMobileIcon = bold(PDeviceMobileIcon, "DeviceMobileIcon");
+export const UserCircleIcon = bold(PUserCircleIcon, "UserCircleIcon");

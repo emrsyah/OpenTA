@@ -70,7 +70,8 @@ function DialogContent({
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  size?: "default" | "confirm";
+  /** `wide`: the 900px, radius 12 onboarding modal; full screen on a phone. */
+  size?: "default" | "confirm" | "wide";
   showCloseButton?: boolean;
 }) {
   return (
@@ -81,7 +82,10 @@ function DialogContent({
         data-size={size}
         className={cn(
           modalSurfaceClass,
-          size === "confirm" ? "md:max-w-115" : "md:max-w-155",
+          size === "confirm" && "md:max-w-115",
+          size === "default" && "md:max-w-155",
+          size === "wide" &&
+            "md:max-w-225 md:rounded-xl max-md:top-0 max-md:max-h-none max-md:rounded-none",
           className,
         )}
         {...props}
