@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { user, account, session, conversations, messages } from "./schema";
+import { account, conversations, messages, session, user } from "./schema";
 
 export const accountRelations = relations(account, ({ one }) => ({
   user: one(user, {

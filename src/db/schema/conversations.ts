@@ -1,5 +1,4 @@
 import { relations } from "drizzle-orm";
-import { user } from "@/lib/auth/schema";
 import {
   boolean,
   index,
@@ -10,6 +9,7 @@ import {
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
+import { user } from "@/lib/auth/schema";
 
 // Conversations table - id is the client-generated nanoid (matches BE schema)
 export const conversations = pgTable(
@@ -57,6 +57,11 @@ export const messages = pgTable(
         }>
       >(),
     searchQuery: text("search_query"),
+    /**
+     * The research report (src/lib/research/report/schema.ts) when the answer came from the
+     * report pipeline. Validated with parseReport() on read; older shapes are dropped.
+     */
+    report: jsonb("report"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

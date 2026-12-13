@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2Icon, SparklesIcon } from "lucide-react";
+import { ArrowsClockwiseIcon, CircleNotchIcon } from "@/components/icons";
 import type { RefinementState } from "@/hooks/use-streaming-chat";
 
 interface MessageRefinementIndicatorProps {
@@ -51,10 +51,10 @@ export function MessageRefinementIndicator({
       `}
     >
       <div className="flex items-center gap-1.5 text-primary">
-        <SparklesIcon className="size-4 shrink-0" />
+        <ArrowsClockwiseIcon className="size-4 shrink-0" />
         <span className="font-medium">Refining Answer</span>
         {refinementState === "streaming" && (
-          <Loader2Icon className="size-3.5 animate-spin" />
+          <CircleNotchIcon className="size-3.5 animate-spin" />
         )}
       </div>
       <span className="text-muted-foreground">|</span>

@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 import {
-  getConversationById,
   getMessagesByConversationId,
+  getOwnedConversation,
 } from "@/lib/db/conversations";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
+    const session = await auth.api.getSession({ headers: req.headers });
     const { id } = await params;
-
-    const conversation = await getConversationById(id);
+    const conversation = session
+      ? await getOwnedConversation(id, session.user.id)
+      : null;
     if (!conversation) {
       return NextResponse.json(
         { error: "Conversation not found" },

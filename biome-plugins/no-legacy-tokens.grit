@@ -1,0 +1,15 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// Old shadcn colour aliases still exist in globals.css so un-migrated pages keep rendering.
+// New code uses the OpenTA tokens directly. Warning only: clear these as each page is rebuilt.
+// Class boundaries are explicit (start, whitespace, quote, `:` variant / end, quote, `/` opacity)
+// because \b would also match the new tokens (bg-primary-bg, text-primary-fg).
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsTemplateChunkElement()
+} as $s where {
+  $s <: r"(?s)(?:.*[\s'`:]|^[\x22]?)(?:text-muted-foreground|bg-muted|text-muted|bg-accent|text-accent-foreground|bg-background|text-foreground|bg-card|text-card-foreground|bg-popover|text-popover-foreground|bg-secondary|text-secondary-foreground|text-destructive|bg-destructive|border-input|border-border|text-primary|bg-primary|border-primary|ring-primary|ring-ring|from-primary|to-background)(?:[\s'`/\x22].*|$)",
+  register_diagnostic(span=$s, message="Legacy shadcn token. Use OpenTA tokens: text-ink-10/11/12, bg-well, bg-raised, bg-panel, bg-control, text-danger-ink, bg-primary-bg/text-primary-fg. See DESIGN.md §2.1.", severity="warn")
+}

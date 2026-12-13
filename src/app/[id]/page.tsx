@@ -1,98 +1,87 @@
-// ───────────────────────────────────────────────────────────────────────────────
-// Chat Page: Thin composition layer using compound components
-// ───────────────────────────────────────────────────────────────────────────────
-
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
+import { ResearchThread } from "@/components/beranda/report/thread";
+import type { ChatFilters } from "@/components/chat/chat-filter-types";
+import type { ThreadSource } from "@/hooks/use-research-thread";
+import { auth } from "@/lib/auth";
 import {
-  ChatConversationArea,
-  type ChatFilters,
-  ChatFrame,
-  ChatInputArea,
-  ChatProvider,
-  type SourceType,
-} from "@/components/chat";
-import { getConversationById } from "@/lib/db/conversations";
+  getMessagesByConversationId,
+  getOwnedConversation,
+} from "@/lib/db/conversations";
+
+type Params = Promise<{ id: string }>;
+type Search = Promise<{ q?: string; filters?: string }>;
+
+/** Shared by the metadata and the page within one request. */
+const load = cache(async (id: string) => {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return { session: null, conversation: null };
+  return {
+    session,
+    conversation: await getOwnedConversation(id, session.user.id),
+  };
+});
 
 export async function generateMetadata({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ q?: string }>;
+  params: Params;
+  searchParams: Search;
 }): Promise<Metadata> {
-  const { id } = await params;
-  const { q } = await searchParams;
-
-  const title = q || `Chat ${id}`;
-
+  const [{ id }, { q }] = await Promise.all([params, searchParams]);
+  const { conversation } = await load(id);
+  const title = conversation?.title || q || "Percakapan";
   return {
-    title: {
-      absolute: `${title} - OpenTa`,
-    },
-    description:
-      "AI-powered research assistant for Telkom University alumni papers",
+    title: { absolute: `${title} · OpenTA` },
+    description: "Jawaban bersitasi dari katalog TA Telkom University",
   };
 }
 
-export default async function ChatPage({
+/**
+ * A Beranda conversation. Stored turns are read here, on the server, with the owner check,
+ * so the page arrives filled (no client fetch). `?q` is a question sent from Beranda that
+ * has not been answered yet; the client sends it once and removes it from the URL.
+ */
+export default async function ConversationPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{
-    q?: string;
-    sources?: string;
-    filters?: string;
-    mode?: "default" | "ai";
-  }>;
+  params: Params;
+  searchParams: Search;
 }) {
-  const { id } = await params;
-  const { q, sources, filters, mode } = await searchParams;
+  const [{ id }, { q, filters }] = await Promise.all([params, searchParams]);
+  const { session, conversation } = await load(id);
+  if (!session) redirect("/");
 
-  // Parse filters from URL if present
+  const stored = conversation ? await getMessagesByConversationId(id) : [];
+  // Someone else's id, or an unknown one without a question: nothing to show.
+  if (!stored.length && !q) redirect("/?error=conversation_not_found");
+
   let initialFilters: ChatFilters | undefined;
   if (filters) {
     try {
       initialFilters = JSON.parse(filters) as ChatFilters;
     } catch {
-      // Invalid JSON, ignore filters
       initialFilters = undefined;
     }
   }
 
-  // Validate conversation exists
-  // Note: New conversations with an initial query (q) are allowed
-  // The conversation is created in the database when the first message is processed
-  const conversation = await getConversationById(id);
-
-  // If conversation doesn't exist and there's no initial query,
-  // this is an invalid conversation ID (e.g., user typed random URL)
-  if (!conversation && !q) {
-    redirect("/?error=conversation_not_found");
-  }
-
-  // Parse source types from URL parameter
-  const initialSourceTypes: SourceType[] = sources
-    ? (sources.split(",") as SourceType[])
-    : ["all"];
-  const chatApi = mode === "ai" ? "/api/chat/ai" : "/api/chat";
-
   return (
-    <div className="px-4 h-full">
-      <ChatProvider
-        api={chatApi}
-        conversationId={id}
-        initialWebSearch={false}
-        initialQuery={q}
-        initialSourceTypes={initialSourceTypes}
-        initialFilters={initialFilters}
-      >
-        <ChatFrame>
-          <ChatConversationArea />
-          <ChatInputArea />
-        </ChatFrame>
-      </ChatProvider>
-    </div>
+    <ResearchThread
+      key={id}
+      conversationId={id}
+      initialTitle={conversation?.title ?? null}
+      storedTurns={stored.map((m) => ({
+        question: m.question,
+        answer: m.answer,
+        sources: (m.sources as ThreadSource[] | null) ?? null,
+        report: m.report,
+      }))}
+      initialQuery={stored.length ? undefined : q}
+      initialFilters={initialFilters}
+    />
   );
 }

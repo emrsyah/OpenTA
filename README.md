@@ -369,7 +369,7 @@ open-ta-telyu/ (Frontend)
 │   │   ├── browse/            # Browse page components
 │   │   ├── auth/              # Authentication components
 │   │   ├── ai-elements/       # AI response elements
-│   │   └── lecturer-card.tsx  # Lecturer display card
+│   │   └── dosen/             # Dosen pembimbing (search, profile)
 │   ├── hooks/                 # Custom React hooks
 │   │   ├── lib/                   # Utility libraries
 │   │   │   ├── auth/              # Auth utilities
@@ -440,14 +440,10 @@ open-ta-backend/ (DSPy Agents - Separate Repo)
 |----------|--------|-------------|---------------|
 | `/api/catalog` | POST | Search research papers | ❌ |
 
-### Lecturer Search (Cari Dosen)
+### Lecturer Search (Dosen pembimbing)
 
-| Endpoint | Method | Description | Auth Required |
-|----------|--------|-------------|---------------|
-| `/api/lecturers/list` | GET | List all lecturers | ❌ |
-| `/api/lecturers/search` | POST | Semantic search lecturers | ❌ |
-| `/api/lecturers/detail` | GET | Get lecturer details | ❌ |
-| `/api/lecturers/web-search` | GET | Exa web search for lecturer | ❌ |
+No API routes: `/dosen` and `/dosen/[name]` are server components over
+`src/lib/research/lecturers/*` (one SQL statement per screen, Next data cache).
 
 | `/api/feedback` | POST | Submit user feedback | ✅ |
 
@@ -455,14 +451,12 @@ open-ta-backend/ (DSPy Agents - Separate Repo)
 
 | Endpoint | Method | Description | Auth Required |
 |----------|--------|-------------|---------------|
-| `/api/saved-papers` | GET | List saved papers | ✅ |
-| `/api/saved-papers` | POST | Save a paper to collection | ✅ |
-| `/api/saved-papers/[id]` | DELETE | Remove saved paper | ✅ |
-| `/api/saved-papers/[id]` | PATCH | Update saved paper (note, collection) | ✅ |
-| `/api/saved-papers/status/[catalogId]` | GET | Check if paper is saved | ✅ |
-| `/api/collections` | GET | List user collections | ✅ |
-| `/api/collections` | POST | Create new collection | ✅ |
-| `/api/collections/[id]` | DELETE | Delete collection | ✅ |
+| `/api/koleksi` | GET | Collections, saved papers (with figures, methods, supervisors) and review projects | ✅ |
+| `/api/koleksi/saved` | GET | Which papers are saved, in which collections | ✅ |
+| `/api/koleksi/suggestions` | GET | `?kind=similar[&collection=]` nearest unsaved papers, `?kind=starters` from recent Beranda answers | ✅ |
+| `/api/koleksi/papers` | POST | `save`, `remove`, `move`, `note`, `project` (add to a literature review) | ✅ |
+| `/api/koleksi/collections` | POST | Create a collection | ✅ |
+| `/api/koleksi/collections/[id]` | PATCH / DELETE | Rename / delete (papers stay saved) | ✅ |
 
 ## 🔒 Authentication & Agent Security
 

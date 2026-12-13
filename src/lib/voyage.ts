@@ -80,6 +80,15 @@ async function voyageEmbedRequest(
  * @returns Array of embedding values (1024 dimensions)
  */
 export async function embedQuery(query: string): Promise<number[]> {
+  const key = query.trim();
+  const cached = queryCache.get(key);
+  if (cached) {
+    // Refresh recency: Map keeps insertion order, the oldest entry is evicted first.
+    queryCache.delete(key);
+    queryCache.set(key, cached);
+    return cached;
+  }
+
   const response = await voyageEmbedRequest(query, "query");
 
   if (
@@ -90,8 +99,22 @@ export async function embedQuery(query: string): Promise<number[]> {
     throw new Error("No embedding returned from Voyage API");
   }
 
-  return response.data[0].embedding;
+  const embedding = response.data[0].embedding;
+  queryCache.set(key, embedding);
+  if (queryCache.size > QUERY_CACHE_SIZE) {
+    const oldest = queryCache.keys().next().value;
+    if (oldest !== undefined) queryCache.delete(oldest);
+  }
+  return embedding;
 }
+
+/**
+ * Recent query embeddings. Paging or toggling a facet on Jelajah re-runs the same query;
+ * without this each step paid another Voyage call (~1.5 s and part of a $2/month budget).
+ * Per server instance, best effort: a miss only costs the normal call.
+ */
+const QUERY_CACHE_SIZE = 200;
+const queryCache = new Map<string, number[]>();
 
 /**
  * Embed multiple texts (for batch indexing documents)

@@ -1,0 +1,15 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+// Raw colour values in arbitrary classes, and Tailwind's default palette. Both bypass the tokens.
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsTemplateChunkElement()
+} as $s where {
+  or {
+    $s <: r"(?s).*-\[(?:#|rgb|hsl|oklch)[^\]]*\].*",
+    $s <: r"(?s).*\b(?:bg|text|border|ring|fill|stroke|from|via|to|outline|divide|decoration|placeholder|caret|accent|shadow)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-[0-9]{2,3}\b.*"
+  },
+  register_diagnostic(span=$s, message="Off-system colour. Use an OpenTA token (ink-*, well, raised, brand-ink, success/warning/danger-*, viz-*). Add a token in globals.css if one is missing.")
+}

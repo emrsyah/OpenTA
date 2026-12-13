@@ -2,6 +2,9 @@
 // Chat Filter Types for Metadata Filtering in RAG Chat
 // ───────────────────────────────────────────────────────────────────────────────
 
+import type { AnswerDepth, AnswerFormat } from "@/lib/research/answer-options";
+import type { SearchFilters } from "@/lib/research/types";
+
 /**
  * Available catalog types for filtering papers
  * User-friendly names map to API values automatically
@@ -88,6 +91,10 @@ export interface ChatFilters {
   yearTo?: number;
   author?: string;
   hasElectronicAccess?: boolean;
+  /** Beranda composer (src/lib/research/answer-options.ts); validated again on the server. */
+  scope?: SearchFilters;
+  depth?: AnswerDepth;
+  format?: AnswerFormat;
 }
 
 /**

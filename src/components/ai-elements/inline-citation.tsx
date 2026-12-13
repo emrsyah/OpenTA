@@ -1,9 +1,16 @@
 "use client";
 
-import type { CarouselApi } from "@/components/ui/carousel";
 import type { ComponentProps } from "react";
-
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import type { CarouselApi } from "@/components/ui/carousel";
 import {
   Carousel,
   CarouselContent,
@@ -15,14 +22,6 @@ import {
   HoverCardTrigger,
 } from "@/components/ui/hover-card";
 import { cn } from "@/lib/utils";
-import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
 
 export type InlineCitationProps = ComponentProps<"span">;
 
@@ -259,20 +258,25 @@ export const InlineCitationSource = ({
   children,
   ...props
 }: InlineCitationSourceProps) => (
-  <div className={cn("space-y-1 min-w-0 w-full overflow-hidden", className)} {...props}>
-    {title && (
-      url ? (
+  <div
+    className={cn("space-y-1 min-w-0 w-full overflow-hidden", className)}
+    {...props}
+  >
+    {title &&
+      (url ? (
         <a
           target="_blank"
           href={url}
           className="block truncate underline font-medium text-sm leading-tight hover:underline"
+          rel="noopener"
         >
           {title}
         </a>
       ) : (
-        <h4 className="block truncate font-medium text-sm leading-tight">{title}</h4>
-      )
-    )}
+        <h4 className="block truncate font-medium text-sm leading-tight">
+          {title}
+        </h4>
+      ))}
     {description && (
       <p className="line-clamp-2 text-muted-foreground text-xs leading-relaxed">
         {description}

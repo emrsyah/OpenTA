@@ -1,4 +1,3 @@
-import { AlertTriangle } from "lucide-react";
 import {
   InlineCitation,
   InlineCitationCard,
@@ -12,6 +11,7 @@ import {
   InlineCitationCarouselPrev,
   InlineCitationSource,
 } from "@/components/ai-elements/inline-citation";
+import { WarningIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { HoverCardTrigger } from "@/components/ui/hover-card";
 import type { CitationAuditResult, Source } from "@/hooks/use-streaming-chat";
@@ -51,7 +51,7 @@ export function CitationHoverCard({
           >
             {nums.join(", ")}
             {isInvalid && (
-              <AlertTriangle className="ml-1 size-3 text-amber-500" />
+              <WarningIcon className="ml-1 size-3 text-warning-ink" />
             )}
           </Badge>
         </HoverCardTrigger>

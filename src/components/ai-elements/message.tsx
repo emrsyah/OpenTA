@@ -1,9 +1,28 @@
 "use client";
 
+import { cjk } from "@streamdown/cjk";
+import { code } from "@streamdown/code";
+import { math } from "@streamdown/math";
+import { mermaid } from "@streamdown/mermaid";
 import type { UIMessage } from "ai";
-import type { RefinementState } from "@/hooks/use-streaming-chat";
 import type { ComponentProps, HTMLAttributes, ReactElement } from "react";
-
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Streamdown } from "streamdown";
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  CopyIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "@/components/ui/button-group";
 import {
@@ -12,28 +31,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { RefinementState } from "@/hooks/use-streaming-chat";
 import { cn } from "@/lib/utils";
-import { cjk } from "@streamdown/cjk";
-import { code } from "@streamdown/code";
-import { math } from "@streamdown/math";
-import { mermaid } from "@streamdown/mermaid";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CheckIcon,
-  CopyIcon,
-} from "lucide-react";
-import {
-  createContext,
-  memo,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  useRef,
-} from "react";
-import { Streamdown } from "streamdown";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
   from: UIMessage["role"];
@@ -275,7 +274,7 @@ export const MessageBranchPrevious = ({
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronLeftIcon size={14} />}
+      {children ?? <CaretLeftIcon size={14} />}
     </Button>
   );
 };
@@ -298,7 +297,7 @@ export const MessageBranchNext = ({
       variant="ghost"
       {...props}
     >
-      {children ?? <ChevronRightIcon size={14} />}
+      {children ?? <CaretRightIcon size={14} />}
     </Button>
   );
 };
@@ -428,7 +427,7 @@ export function MessageCopyButton({
       size="icon-sm"
       className={cn(
         "opacity-0 group-hover:opacity-100 transition-opacity",
-        copied && "opacity-100 text-green-600 dark:text-green-400",
+        copied && "opacity-100 text-success-ink ",
         className,
       )}
     >

@@ -1,21 +1,21 @@
+import { sql } from "drizzle-orm";
 import {
-  pgTable,
-  index,
-  serial,
-  text,
-  varchar,
-  smallint,
-  integer,
-  vector,
-  timestamp,
-  unique,
+  bigint,
   boolean,
   foreignKey,
-  bigint,
+  index,
+  integer,
   jsonb,
   pgEnum,
+  pgTable,
+  serial,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  varchar,
+  vector,
 } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
 
 export const catalogType = pgEnum("catalog_type", [
   "Artikel - Restricted Use",

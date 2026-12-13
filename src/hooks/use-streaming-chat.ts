@@ -315,6 +315,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
     setStatus("ready");
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: legacy streaming hook (rebuilt with Beranda); deps kept as authored
   const sendMessage = useCallback(
     async (text: string, options?: SendMessageOptions) => {
       if (!text.trim()) return;
@@ -435,9 +436,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                 // ── Plan (write_todos result) ───────────────────────
                 case "plan":
                   updateAssistant((msg) => {
-                    const steps = Array.isArray(event.steps)
-                      ? event.steps
-                      : [];
+                    const steps = Array.isArray(event.steps) ? event.steps : [];
                     return {
                       ...msg,
                       isThinking: false,
@@ -519,16 +518,12 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                       },
                       activityFeed: [
                         ...msg.activityFeed,
-                        makeEvent(
-                          "tool_call_start",
-                          event.source || "main",
-                          {
-                            tool: event.tool,
-                            tool_call_id: event.tool_call_id,
-                            step_id: event.step_id,
-                            is_subagent: event.is_subagent,
-                          },
-                        ),
+                        makeEvent("tool_call_start", event.source || "main", {
+                          tool: event.tool,
+                          tool_call_id: event.tool_call_id,
+                          step_id: event.step_id,
+                          is_subagent: event.is_subagent,
+                        }),
                       ],
                     };
                   });
@@ -540,8 +535,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                     const existing = msg.toolCalls[callId];
                     if (!existing) return msg;
 
-                    const newRaw =
-                      existing.argsRaw + (event.args_chunk || "");
+                    const newRaw = existing.argsRaw + (event.args_chunk || "");
                     const parsed = safeParse(newRaw);
 
                     return {
@@ -582,16 +576,12 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                       },
                       activityFeed: [
                         ...msg.activityFeed,
-                        makeEvent(
-                          "tool_call_done",
-                          event.source || "main",
-                          {
-                            tool: event.tool,
-                            tool_call_id: callId,
-                            success: event.success,
-                            summary: event.summary,
-                          },
-                        ),
+                        makeEvent("tool_call_done", event.source || "main", {
+                          tool: event.tool,
+                          tool_call_id: callId,
+                          success: event.success,
+                          summary: event.summary,
+                        }),
                       ],
                     };
                   });
@@ -630,17 +620,13 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                       toolCalls: updatedToolCalls,
                       activityFeed: [
                         ...msg.activityFeed,
-                        makeEvent(
-                          "search_result",
-                          event.source || "main",
-                          {
-                            tool_call_id: callId,
-                            query: event.query,
-                            status: event.status,
-                            paper_count: event.paper_count,
-                            papers: papers,
-                          },
-                        ),
+                        makeEvent("search_result", event.source || "main", {
+                          tool_call_id: callId,
+                          query: event.query,
+                          status: event.status,
+                          paper_count: event.paper_count,
+                          papers: papers,
+                        }),
                       ],
                     };
                   });
@@ -692,16 +678,12 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                       },
                       activityFeed: [
                         ...msg.activityFeed,
-                        makeEvent(
-                          "subagent_spawn",
-                          "main",
-                          {
-                            subagent_id: event.subagent_id,
-                            subagent_type: event.subagent_type,
-                            description: event.description,
-                            step_id: event.step_id,
-                          },
-                        ),
+                        makeEvent("subagent_spawn", "main", {
+                          subagent_id: event.subagent_id,
+                          subagent_type: event.subagent_type,
+                          description: event.description,
+                          step_id: event.step_id,
+                        }),
                       ],
                     };
                   });
@@ -713,15 +695,11 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                     const sub = msg.subagents[subId];
                     if (!sub) return msg;
 
-                    const newEvent = makeEvent(
-                      "subagent_event",
-                      subId,
-                      {
-                        event_type: event.event,
-                        tool: event.tool,
-                        tool_call_id: event.tool_call_id,
-                      },
-                    );
+                    const newEvent = makeEvent("subagent_event", subId, {
+                      event_type: event.event,
+                      tool: event.tool,
+                      tool_call_id: event.tool_call_id,
+                    });
 
                     const updatedSub = {
                       ...sub,
@@ -745,10 +723,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                         ...msg.subagents,
                         [subId]: updatedSub,
                       },
-                      activityFeed: [
-                        ...msg.activityFeed,
-                        newEvent,
-                      ],
+                      activityFeed: [...msg.activityFeed, newEvent],
                     };
                   });
                   break;
@@ -795,8 +770,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                           [subId]: {
                             ...sub,
                             status: "running" as const,
-                            streamText:
-                              sub.streamText + (event.content || ""),
+                            streamText: sub.streamText + (event.content || ""),
                           },
                         },
                       };
@@ -940,8 +914,7 @@ export function useStreamingChat(options?: UseStreamingChatOptions) {
                     ...msg,
                     citationAudit: {
                       isClean: event.is_clean,
-                      hallucinatedNumbers:
-                        event.hallucinated_citation_numbers,
+                      hallucinatedNumbers: event.hallucinated_citation_numbers,
                     },
                   }));
                   break;

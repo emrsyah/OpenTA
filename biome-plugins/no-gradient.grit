@@ -1,0 +1,11 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsTemplateChunkElement()
+} as $s where {
+  $s <: r"(?s).*\b(?:bg-gradient-|bg-linear-|bg-radial|bg-conic).*",
+  register_diagnostic(span=$s, message="No gradients or glows. Surfaces are flat tokens (bg-panel, bg-raised, bg-well…). See DESIGN.md never-ship list.")
+}

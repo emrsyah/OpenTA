@@ -1,12 +1,22 @@
+import { eq } from "drizzle-orm";
 import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { db } from "@/db";
+import { conversations } from "@/db/schema/conversations";
 import { streamAgentResponse } from "@/lib/ai/agent";
 import type { ChatFilters } from "@/lib/ai/types";
+import { auth } from "@/lib/auth";
+import { studentContextFor } from "@/lib/profile/server";
+import { cleanFilters, isDepth, isFormat } from "@/lib/research/answer-options";
 
 // Allow long-running research agent streams.
 export const maxDuration = 300;
 
-function extractQuery(messages: Array<{ content?: string; parts?: Array<{ type: string; text?: string }> }>): string {
+function extractQuery(
+  messages: Array<{
+    content?: string;
+    parts?: Array<{ type: string; text?: string }>;
+  }>,
+): string {
   const lastMessage = messages?.[messages.length - 1];
   if (!lastMessage) return "";
 
@@ -36,7 +46,12 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { messages, conversationId, filters } = body as {
-      messages: Array<{ id: string; role: "user" | "assistant"; content: string; parts?: Array<{ type: string; text?: string }> }>;
+      messages: Array<{
+        id: string;
+        role: "user" | "assistant";
+        content: string;
+        parts?: Array<{ type: string; text?: string }>;
+      }>;
       conversationId?: string;
       filters?: ChatFilters;
     };
@@ -50,7 +65,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const language = req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
+    // The profile line loads alongside the ownership check (one round trip, not two).
+    const studentJob = studentContextFor(session.user.id);
+
+    // The id comes from the client: never append to someone else's conversation.
+    if (conversationId) {
+      const [owner] = await db
+        .select({ userId: conversations.userId })
+        .from(conversations)
+        .where(eq(conversations.id, conversationId))
+        .limit(1);
+      if (owner && owner.userId !== session.user.id) {
+        return NextResponse.json({ error: "Not found" }, { status: 404 });
+      }
+      // Create it now, not after the answer: a reload mid-answer then finds the conversation
+      // instead of re-sending the question from the URL. The title is replaced when generated.
+      if (!owner) {
+        await db
+          .insert(conversations)
+          .values({
+            id: conversationId,
+            userId: session.user.id,
+            title: query.length > 60 ? `${query.slice(0, 59)}…` : query,
+          })
+          .onConflictDoNothing();
+      }
+    }
+
+    const language =
+      req.headers.get("Accept-Language")?.split(",")[0] || "id-ID";
     const effectiveIsFirstMessage = conversationId
       ? messages.filter((m) => m.role === "user").length <= 1
       : true;
@@ -70,6 +113,13 @@ export async function POST(req: NextRequest) {
       yearTo: filters?.yearTo,
       author: filters?.author,
       isFirstMessage: effectiveIsFirstMessage,
+      scope: filters?.scope ? cleanFilters(filters.scope) : undefined,
+      depth: isDepth(filters?.depth) ? filters.depth : undefined,
+      format: isFormat(filters?.format) ? filters.format : undefined,
+      signal: req.signal,
+      // Not awaited here: only the writing steps read it, so the stream starts without it.
+      // studentContextFor never rejects.
+      student: studentJob,
     });
 
     return new Response(stream, {

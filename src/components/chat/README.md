@@ -62,7 +62,11 @@ import {
   ChatInputArea,
 } from "@/components/chat";
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
   const { id } = await params;
   return {
     title: `Chat ${id} - Open TA Tel-U`,
@@ -81,11 +85,7 @@ export default async function ChatPage({
   const { q } = await searchParams;
 
   return (
-    <ChatProvider
-      conversationId={id}
-      initialWebSearch={false}
-      initialQuery={q}
-    >
+    <ChatProvider conversationId={id} initialWebSearch={false} initialQuery={q}>
       <ChatFrame>
         <ChatConversationArea />
         <ChatInputArea />
@@ -136,7 +136,11 @@ import {
 } from "@/components/chat";
 import { SidebarPreview } from "./sidebar-preview";
 
-export default async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ChatPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
 
   return (
@@ -195,7 +199,11 @@ function CustomConversationUI() {
   );
 }
 
-export default function CustomChatPage({ params }: { params: Promise<{ id: string }> }) {
+export default function CustomChatPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id: conversationId } = use(params);
 
   return (
@@ -256,4 +264,3 @@ import { ChatLoadingState } from "@/components/chat";
 import { ChatEmptyState } from "@/components/chat";
 import { ChatWebSearchToggle } from "@/components/chat";
 ```
-

@@ -20,7 +20,7 @@ let lastAuthState: boolean | null = null; // Track auth state changes
 const listeners: Set<() => void> = new Set();
 
 function notifyListeners() {
-  listeners.forEach((listener) => listener());
+  for (const listener of listeners) listener();
 }
 
 function mergeConversations(
@@ -99,7 +99,7 @@ export function useConversations() {
     // This prevents reset during auth revalidation flickers
     const wasAuthenticated = lastAuthState === true;
     lastAuthState = isAuthenticated;
-    
+
     if (!isAuthenticated && wasAuthenticated) {
       // User actually signed out
       globalConversations = [];
@@ -114,7 +114,7 @@ export function useConversations() {
   // Fetch conversations on mount - only if we haven't loaded yet
   useEffect(() => {
     if (!isAuthenticated) return;
-    
+
     // Skip fetch if we already have data (prevents re-fetch on auth revalidation)
     if (hasLoadedOnce) return;
 

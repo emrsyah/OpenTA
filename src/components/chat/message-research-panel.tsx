@@ -1,6 +1,5 @@
 "use client";
 
-import { BrainIcon, CheckIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Task,
@@ -8,6 +7,12 @@ import {
   TaskItem,
   TaskTrigger,
 } from "@/components/ai-elements/task";
+import {
+  CheckIcon,
+  CircleNotchIcon,
+  ListChecksIcon,
+  MagnifyingGlassIcon,
+} from "@/components/icons";
 import type { ChatMessage, PlanStep } from "@/hooks/use-streaming-chat";
 import { AgentActivityFeed } from "./agent-activity-feed";
 import { MessageThinking } from "./message-thinking";
@@ -25,7 +30,7 @@ const StepIcon = ({ status }: { status: PlanStep["status"] }) => {
     return <CheckIcon className="size-3.5 text-primary" />;
   }
   if (status === "active") {
-    return <Loader2Icon className="size-3.5 animate-spin" />;
+    return <CircleNotchIcon className="size-3.5 animate-spin" />;
   }
   return (
     <span className="inline-block size-3.5 rounded-full border border-muted-foreground/30" />
@@ -57,6 +62,15 @@ export function MessageResearchPanel({
     agentStarted,
   } = message;
 
+  // Hooks first: they must run in the same order on every render, whichever path renders.
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (answerStarted) {
+      setOpen(false);
+    }
+  }, [answerStarted]);
+
   // ── DeepAgents path: rich activity feed ──────────────────────────
   // If we have any activity feed events or tool call entries, use the
   // Manus-like AgentActivityFeed component.
@@ -68,20 +82,10 @@ export function MessageResearchPanel({
     agentStarted;
 
   if (hasDeepAgentsActivity) {
-    return (
-      <AgentActivityFeed message={message} isStreaming={isStreaming} />
-    );
+    return <AgentActivityFeed message={message} isStreaming={isStreaming} />;
   }
 
   // ── Legacy DSPy path: plan steps + thinking ──────────────────────
-
-  const [open, setOpen] = useState(true);
-
-  useEffect(() => {
-    if (answerStarted) {
-      setOpen(false);
-    }
-  }, [answerStarted]);
 
   // Show shimmer during thinking state
   if (isThinking && !acknowledgment) {
@@ -115,7 +119,7 @@ export function MessageResearchPanel({
           <TaskTrigger title={label}>
             <div className="flex w-full cursor-pointer items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground group">
               {isPlanRunning ? (
-                <Loader2Icon className="size-4 animate-spin shrink-0" />
+                <CircleNotchIcon className="size-4 animate-spin shrink-0" />
               ) : (
                 <CheckIcon className="size-4 shrink-0 text-primary" />
               )}
@@ -157,7 +161,7 @@ export function MessageResearchPanel({
                   <TaskContent>
                     {step.searchQuery && (
                       <TaskItem className="flex items-center gap-1.5 text-xs">
-                        <SearchIcon className="size-3 shrink-0" />
+                        <MagnifyingGlassIcon className="size-3 shrink-0" />
                         <span className="italic truncate">
                           {step.searchQuery}
                         </span>
@@ -170,7 +174,7 @@ export function MessageResearchPanel({
                     )}
                     {step.reformulatedQuery && (
                       <TaskItem className="flex items-center gap-1.5 text-xs">
-                        <SearchIcon className="size-3 shrink-0" />
+                        <MagnifyingGlassIcon className="size-3 shrink-0" />
                         <span className="italic text-muted-foreground">
                           Search broadened to: {step.reformulatedQuery.query}
                         </span>
@@ -199,7 +203,7 @@ export function MessageResearchPanel({
         <Task className="mb-3" defaultOpen={false}>
           <TaskTrigger title="Reasoning">
             <div className="flex w-full cursor-pointer items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground group">
-              <BrainIcon className="size-4 shrink-0" />
+              <ListChecksIcon className="size-4 shrink-0" />
               <p className="flex-1 text-sm">Reasoning</p>
               <span className="size-4 transition-transform group-data-[state=open]:rotate-180 shrink-0">
                 ▾

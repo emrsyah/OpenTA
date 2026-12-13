@@ -1,4 +1,9 @@
 // Chat compound components
+
+// Re-export from ai-elements for convenience
+export { MessageCopyButton } from "@/components/ai-elements/message";
+export { ActiveFilterTags } from "./active-filter-tags";
+export { AgentActivityFeed } from "./agent-activity-feed";
 export {
   ChatConversationArea,
   ChatEmptyState,
@@ -8,22 +13,6 @@ export {
   ChatWebSearchToggle,
   default as Chat,
 } from "./chat-compound";
-export { ActiveFilterTags } from "./active-filter-tags";
-export { AgentActivityFeed } from "./agent-activity-feed";
-export { ChatProvider, type SourceType, useChatContext } from "./chat-provider";
-export { CitationHoverCard } from "./citation-hover-card";
-export { FilterPanel } from "./filter-panel";
-export { MessageEntry } from "./message-entry";
-export { MessageRefinementIndicator } from "./message-refinement-indicator";
-export { MessageResearchPanel } from "./message-research-panel";
-export { MessageSources } from "./message-sources";
-export { PromptInputAttachmentsDisplay } from "./prompt-input-attachments-display";
-export { QuickFilterChips } from "./quick-filter-chips";
-export { SourceSelector } from "./source-selector";
-
-// Re-export from ai-elements for convenience
-export { MessageCopyButton } from "@/components/ai-elements/message";
-
 // Filter types
 export type {
   CatalogType,
@@ -38,3 +27,13 @@ export {
   validateYearRange,
   YEAR_PRESETS,
 } from "./chat-filter-types";
+export { ChatProvider, type SourceType, useChatContext } from "./chat-provider";
+export { CitationHoverCard } from "./citation-hover-card";
+export { FilterPanel } from "./filter-panel";
+export { MessageEntry } from "./message-entry";
+export { MessageRefinementIndicator } from "./message-refinement-indicator";
+export { MessageResearchPanel } from "./message-research-panel";
+export { MessageSources } from "./message-sources";
+export { PromptInputAttachmentsDisplay } from "./prompt-input-attachments-display";
+export { QuickFilterChips } from "./quick-filter-chips";
+export { SourceSelector } from "./source-selector";

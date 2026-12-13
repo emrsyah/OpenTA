@@ -54,3 +54,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 nul
+
+# enrichment batch files (scripts/enrich-batch.ts)
+.enrich-work/

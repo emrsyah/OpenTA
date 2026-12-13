@@ -1,15 +1,19 @@
-import { LogIn } from "lucide-react";
+"use client";
 
 import { Button } from "@/components/ui/button";
 import { signInGoogle } from "@/lib/auth/client";
 
+/**
+ * Sign-in in the sidebar. Secondary, not primary: the page's own next step keeps the one black button.
+ */
 export const GoogleSsoButton = () => {
   return (
-    <Button onClick={() => signInGoogle()} className="w-full justify-center">
-      <LogIn className="h-4 w-4 group-data-[collapsible=icon]:block hidden" />
-      <span className="group-data-[collapsible=icon]:hidden">
-        Sign in with Google
-      </span>
+    <Button
+      variant="secondary"
+      onClick={() => signInGoogle()}
+      className="w-full"
+    >
+      Masuk dengan Google
     </Button>
   );
 };

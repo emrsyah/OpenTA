@@ -56,9 +56,8 @@ function processChildren(
     const CITATION_RE = /\[(\d+(?:,\s*\d+)*)\]/g;
     const parts: ReactNode[] = [];
     let lastIndex = 0;
-    let match: RegExpExecArray | null;
 
-    while ((match = CITATION_RE.exec(children)) !== null) {
+    for (const match of children.matchAll(CITATION_RE)) {
       // Add text before citation
       if (match.index > lastIndex) {
         parts.push(children.slice(lastIndex, match.index));
@@ -107,7 +106,12 @@ function processChildren(
         const processed = processChildren(child, sourceMap, citationAudit);
         if (Array.isArray(processed)) {
           return processed.map((p, j) =>
-            typeof p === "string" ? p : <span key={`${i}-${j}`}>{p}</span>,
+            typeof p === "string" ? (
+              p
+            ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: position in the parsed text is the identity; segments never reorder
+              <span key={`${i}-${j}`}>{p}</span>
+            ),
           );
         }
         return processed;
@@ -241,9 +245,7 @@ export function MessageEntry({ message, isStreaming }: MessageEntryProps) {
 
         {message.role === "assistant" &&
           !!message.sources?.length &&
-          !isStreaming && (
-            <MessageSources sources={message.sources} />
-          )}
+          !isStreaming && <MessageSources sources={message.sources} />}
       </MessageContent>
       {/* Copy button - only show when not streaming */}
       {!isStreaming && textContent && (

@@ -4,10 +4,10 @@
 
 "use client";
 
-import { FilterIcon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { PromptInputButton } from "@/components/ai-elements/prompt-input";
 import type { SourceType } from "@/components/chat";
+import { FunnelIcon } from "@/components/icons";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -86,7 +86,7 @@ export function SourceSelector({
           className={className}
           type="button"
         >
-          <FilterIcon size={16} />
+          <FunnelIcon size={16} />
           <span>{getDisplayLabel()}</span>
         </PromptInputButton>
       </DropdownMenuTrigger>

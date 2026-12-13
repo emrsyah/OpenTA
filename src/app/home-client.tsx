@@ -1,117 +1,146 @@
 "use client";
 
 import { nanoid } from "nanoid";
-import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Composer } from "@/components/beranda/composer";
+import { StarterExamples } from "@/components/beranda/starter-examples";
+import type { ChatFilters } from "@/components/chat";
 import {
-  Attachment,
-  AttachmentPreview,
-  AttachmentRemove,
-  Attachments,
-} from "@/components/ai-elements/attachments";
-import {
-  Conversation,
-  ConversationContent,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
-import {
-  PromptInput,
-  PromptInputBody,
-  PromptInputFooter,
-  PromptInputHeader,
-  type PromptInputMessage,
-  PromptInputSubmit,
-  PromptInputTextarea,
-  PromptInputTools,
-  usePromptInputAttachments,
-} from "@/components/ai-elements/prompt-input";
-import {
-  ActiveFilterTags,
-  type ChatFilters,
-  FilterPanel,
-  QuickFilterChips,
-} from "@/components/chat";
-import { SuggestionChips } from "@/components/suggestion-chips";
+  ChartBarIcon,
+  GraduationCapIcon,
+  type IconComponent,
+  MagnifyingGlassIcon,
+  PencilSimpleLineIcon,
+  QuotesIcon,
+  TargetIcon,
+} from "@/components/icons";
+import { TopBar } from "@/components/shell/top-bar";
+import { useProfile } from "@/hooks/use-profile";
 import { authClient, signInGoogle } from "@/lib/auth/client";
+import { stageLabel } from "@/lib/profile/options";
+import { starterExamples } from "@/lib/profile/suggestions";
+import {
+  type AnswerDepth,
+  type AnswerFormat,
+  type AskOptions,
+  DEFAULT_ASK,
+} from "@/lib/research/answer-options";
+import { cn } from "@/lib/utils";
 
-const PromptInputAttachmentsDisplay = () => {
-  const attachments = usePromptInputAttachments();
+type Task = {
+  title: string;
+  description: string;
+  icon: IconComponent;
+} & (
+  | { href: string }
+  | { format: AnswerFormat; depth: AnswerDepth; starter?: string }
+);
 
-  if (attachments.files.length === 0) {
-    return null;
-  }
+/** DESIGN.md "Tugas awal": picking a task sets the Format (and Mode) of the composer. */
+const TASKS: Task[] = [
+  {
+    title: "Cari literatur",
+    description: "Jawaban bersitasi dari katalog TA",
+    icon: MagnifyingGlassIcon,
+    format: "otomatis",
+    depth: "cepat",
+  },
+  {
+    title: "Bandingkan metode",
+    description: "Tabel hasil per metode",
+    icon: ChartBarIcon,
+    format: "tabel",
+    depth: "mendalam",
+    starter: "Bandingkan metode yang dipakai untuk ",
+  },
+  {
+    title: "Cari dosen pembimbing",
+    description: "Dosen yang cocok untuk topikmu",
+    icon: GraduationCapIcon,
+    href: "/dosen",
+  },
+  {
+    title: "Temukan celah riset",
+    description: "Topik yang masih jarang digarap",
+    icon: TargetIcon,
+    format: "otomatis",
+    depth: "mendalam",
+    starter: "Apa yang masih jarang diteliti tentang ",
+  },
+  {
+    title: "Draf BAB 2",
+    description: "Tinjauan pustaka bersitasi",
+    icon: PencilSimpleLineIcon,
+    format: "bab2",
+    depth: "mendalam",
+    starter: "Tinjauan pustaka tentang ",
+  },
+  {
+    title: "Rapikan sitasi",
+    description: "Daftar pustaka APA dan IEEE",
+    icon: QuotesIcon,
+    format: "sitasi",
+    depth: "cepat",
+    starter: "Daftar pustaka untuk topik ",
+  },
+];
 
-  return (
-    <Attachments variant="inline">
-      {attachments.files.map((attachment) => (
-        <Attachment
-          data={attachment}
-          key={attachment.id}
-          onRemove={() => attachments.remove(attachment.id)}
-        >
-          <AttachmentPreview />
-          <AttachmentRemove />
-        </Attachment>
-      ))}
-    </Attachments>
-  );
-};
-
-interface HomePageProps {
-  chatMode?: "default" | "ai";
-}
-
-export function HomePage({ chatMode = "default" }: HomePageProps) {
+export function HomePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
-  const [text, setText] = useState<string>("");
-  const [filters, setFilters] = useState<ChatFilters>({
-    catalogType: "Karya Ilmiah - Skripsi (S1) - Reference",
-  });
+  const { profile } = useProfile();
+  // From the student's own interests and stage; the general examples until there are any.
+  const examples = starterExamples(profile);
+  const personal = !!profile?.interests.length;
+  const studyContext = [profile?.programLabel, stageLabel(profile?.stage)]
+    .filter(Boolean)
+    .join(" · ");
+  const [text, setText] = useState("");
+  const [options, setOptions] = useState<AskOptions>(DEFAULT_ASK);
+  const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const queued = useRef(false);
 
-  // Handle error parameters from redirects
   useEffect(() => {
-    const error = searchParams.get("error");
-
-    if (error === "conversation_not_found") {
-      toast.error("Conversation not found", {
-        description:
-          "The conversation you're looking for doesn't exist or has been deleted.",
+    if (searchParams.get("error") === "conversation_not_found") {
+      toast.error("Percakapan tidak ditemukan", {
+        description: "Mungkin sudah dihapus atau tautannya salah.",
         id: "conversation-not-found",
       });
-
-      // Clean up URL by removing the error parameter
-      const cleanUrl = window.location.pathname;
-      window.history.replaceState({}, "", cleanUrl);
+      window.history.replaceState({}, "", window.location.pathname);
     }
   }, [searchParams]);
 
-  const handleSubmit = (message: PromptInputMessage) => {
-    const hasText = Boolean(message.text);
-    const hasAttachments = Boolean(message.files?.length);
+  const focusInput = (value?: string) => {
+    if (value !== undefined) setText(value);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
 
-    if (!(hasText || hasAttachments)) {
-      return;
-    }
-
-    // Check authentication
+  const submit = () => {
+    const q = text.trim();
+    if (!q) return;
     if (isPending) {
-      // Still loading session, show loading toast
-      toast.loading("Checking authentication...", {
-        id: "auth-check",
-      });
+      // Sent by the effect below once the session check settles; it used to be dropped.
+      queued.current = true;
+      toast.loading("Memeriksa akun…", { id: "auth-check" });
       return;
     }
-
+    queued.current = false;
+    toast.dismiss("auth-check");
     if (!session?.user) {
-      // User is not authenticated, show toast with login action
-      toast.error("Please sign in to send messages", {
+      toast.error("Masuk dulu untuk bertanya", {
         id: "auth-required",
         action: {
-          label: "Sign in with Google",
+          label: "Masuk dengan Google",
           onClick: () => {
             toast.dismiss("auth-required");
             signInGoogle();
@@ -120,119 +149,173 @@ export function HomePage({ chatMode = "default" }: HomePageProps) {
       });
       return;
     }
-
-    // Generate a new conversation ID (UUID)
-    // Backend will handle database persistence when processing the message
-    const conversationId = nanoid();
-    const params = new URLSearchParams();
-    if (message.text) params.set("q", message.text);
-    if (chatMode === "ai") params.set("mode", "ai");
-
-    // Pass filters through URL params if any are set
-    if (Object.keys(filters).length > 0) {
-      params.set("filters", JSON.stringify(filters));
-    }
-
-    router.push(`/${conversationId}?${params.toString()}`);
+    setSending(true);
+    const filters: ChatFilters = {
+      scope: options.filters,
+      depth: options.depth,
+      format: options.format,
+    };
+    const params = new URLSearchParams({
+      q,
+      mode: "ai",
+      filters: JSON.stringify(filters),
+    });
+    router.push(`/${nanoid()}?${params.toString()}`);
   };
+  const submitRef = useRef(submit);
+  submitRef.current = submit;
 
-  const handleSuggestionClick = (suggestionText: string) => {
-    setText(suggestionText);
-  };
-
-  const clearFilters = () => setFilters({});
-
-  const hasActiveFilters = !!(
-    filters.catalogType ||
-    filters.yearFrom ||
-    filters.yearTo ||
-    filters.author ||
-    filters.hasElectronicAccess
-  );
+  useEffect(() => {
+    if (!isPending && queued.current) submitRef.current();
+  }, [isPending]);
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex md:mx-4 flex-col flex-1 min-h-0">
-      <Conversation className="flex-1 overflow-hidden">
-        <ConversationContent>
-          <div className="flex flex-col items-center justify-center h-full px-4 animate-in mt-16 fade-in slide-in-from-bottom-4 duration-1000">
-            {/* Logo Section */}
-            <div className="mb-10 relative">
-              <div className="absolute -inset-8 bg-primary/10 rounded-full blur-3xl animate-pulse" />
-              <div className="relative z-10 flex items-center justify-center bg-background border rounded-3xl p-2 shadow-2xl">
-                <Image
-                  src="/favicon/android-chrome-192x192.png"
-                  alt="OpenTA Logo"
-                  width={80}
-                  height={80}
-                  className="w-20 h-20 drop-shadow-sm"
-                />
-              </div>
-            </div>
-
-            {/* Welcome Message */}
-            <div className="text-center max-w-2xl space-y-6">
-              <h1 className="text-5xl font-extrabold tracking-tight bg-linear-to-b from-foreground to-foreground/70 bg-clip-text text-transparent">
-                OpenTA
-              </h1>
-              <p className="text-xl text-muted-foreground leading-relaxed">
-                Search, ask, and discover insights from academic papers.
-              </p>
-            </div>
-
-            {/* Suggestion Chips */}
-            <div className="w-full max-w-2xl mt-8">
-              <SuggestionChips onSelect={handleSuggestionClick} />
-            </div>
+    <>
+      <TopBar />
+      <div className="flex-1 px-5 pt-6 pb-8 md:px-8 md:pt-16">
+        <div className="mx-auto flex w-full max-w-190 flex-col gap-6">
+          <div className="flex flex-col gap-2">
+            <h1 className="text-page text-ink-12 md:text-display">
+              Mau cari referensi apa hari ini?
+            </h1>
+            <p className="text-row text-ink-10">
+              Tanya pakai bahasa sehari-hari. Setiap klaim di jawaban bisa
+              dibuka sampai kutipan abstraknya.
+            </p>
           </div>
-        </ConversationContent>
-        <ConversationScrollButton />
-      </Conversation>
 
-      <div className="px-4 py-3 max-w-4xl mx-auto w-full">
-        {/* Active Filter Tags */}
-        {hasActiveFilters && (
-          <div className="mb-3">
-            <ActiveFilterTags filters={filters} onChange={setFilters} />
-          </div>
-        )}
+          <Composer
+            ref={inputRef}
+            text={text}
+            onTextChange={setText}
+            options={options}
+            onOptionsChange={setOptions}
+            onSubmit={submit}
+            busy={sending}
+          />
 
-        {/* Quick Filter Chips */}
-        {/* <div className="mb-3">
-          <QuickFilterChips filters={filters} onChange={setFilters} />
-        </div> */}
+          <Section title="Atau mulai dari tugas" className="pt-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {TASKS.map((task) =>
+                "href" in task ? (
+                  <TaskCard key={task.title} task={task} href={task.href} />
+                ) : (
+                  <TaskCard
+                    key={task.title}
+                    task={task}
+                    onClick={() => {
+                      setOptions((o) => ({
+                        ...o,
+                        format: task.format,
+                        depth: task.depth,
+                      }));
+                      focusInput(
+                        text.trim() ? undefined : (task.starter ?? ""),
+                      );
+                    }}
+                  />
+                ),
+              )}
+            </div>
+          </Section>
 
-        <PromptInput
-          onSubmit={handleSubmit}
-          className="w-full"
-          globalDrop
-          multiple
-        >
-          <PromptInputHeader>
-            <PromptInputAttachmentsDisplay />
-          </PromptInputHeader>
-          <PromptInputBody>
-            <PromptInputTextarea
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                setText(e.target.value)
-              }
-              value={text}
-              placeholder="Type your message..."
+          <Section
+            title={
+              personal ? "Contoh pertanyaan untuk topikmu" : "Contoh pertanyaan"
+            }
+            aside={
+              personal ? (
+                <span className="flex min-w-0 items-center gap-1.5 text-tag text-ink-10">
+                  {studyContext && (
+                    <span className="truncate">{studyContext}</span>
+                  )}
+                  {studyContext && <span aria-hidden>·</span>}
+                  <Link
+                    href="/akun#studi"
+                    className="focus-ring relative shrink-0 rounded-sm text-brand-ink underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 pointer-fine:hover:underline"
+                  >
+                    Ubah
+                  </Link>
+                </span>
+              ) : null
+            }
+            className="gap-1 pt-2"
+          >
+            <StarterExamples
+              examples={examples}
+              onPick={(ex) => {
+                setOptions((o) => ({ ...o, depth: ex.depth }));
+                focusInput(ex.text);
+              }}
             />
-          </PromptInputBody>
-          <PromptInputFooter>
-            <PromptInputTools>
-              <FilterPanel
-                filters={filters}
-                onChange={setFilters}
-                onClear={clearFilters}
-              />
-            </PromptInputTools>
-            <PromptInputSubmit disabled={!text} />
-          </PromptInputFooter>
-        </PromptInput>
+          </Section>
+        </div>
       </div>
-    </div>
-    </div>
+    </>
+  );
+}
+
+function Section({
+  title,
+  aside,
+  className,
+  children,
+}: {
+  title: string;
+  /** Quiet meta on the right of the heading. */
+  aside?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={cn("flex flex-col gap-3", className)}>
+      {aside ? (
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="shrink-0 text-meta font-medium text-ink-10">
+            {title}
+          </h2>
+          {aside}
+        </div>
+      ) : (
+        <h2 className="text-meta font-medium text-ink-10">{title}</h2>
+      )}
+      {children}
+    </section>
+  );
+}
+
+function TaskCard({
+  task,
+  href,
+  onClick,
+}: {
+  task: Task;
+  href?: string;
+  onClick?: () => void;
+}) {
+  const Icon = task.icon;
+  const body = (
+    <>
+      <span className="grid size-8 place-content-center rounded-lg bg-well">
+        <Icon className="size-[17px] text-ink-11" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-row font-medium text-ink-12">{task.title}</span>
+        <span className="truncate text-meta text-ink-10">
+          {task.description}
+        </span>
+      </span>
+    </>
+  );
+  const className =
+    "focus-ring flex flex-row items-center gap-3 rounded-lg bg-raised p-3.5 text-left shadow-card transition-[background-color,scale] duration-150 ease-snappy hover:bg-control-hover motion-safe:active:scale-[0.99] sm:flex-col sm:items-start sm:gap-2.5";
+  return href ? (
+    <Link href={href} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {body}
+    </button>
   );
 }

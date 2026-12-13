@@ -5,9 +5,11 @@
  * Uses existing src/lib/voyage.ts for embeddings and Drizzle ORM for DB queries.
  */
 
-import { and, eq, gte, ilike, lte, or, sql } from "drizzle-orm";
+import { and, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { catalog } from "@/db/schema/catalog";
+import { kindOf } from "@/lib/research/catalog-meta";
+import { search as hybridSearch } from "@/lib/research/search";
 import { embedQuery, isVoyageConfigured } from "@/lib/voyage";
 import type { PaperResult, SearchOptions } from "./types";
 
@@ -24,7 +26,10 @@ interface CatalogRowLike {
 /**
  * Convert a database catalog row to a PaperResult.
  */
-function catalogToPaper(row: CatalogRowLike, relevanceScore: number = 0): PaperResult {
+function catalogToPaper(
+  row: CatalogRowLike,
+  relevanceScore: number = 0,
+): PaperResult {
   const abstract = row.abstract || row.subject || "No abstract available";
   return {
     id: `catalog_${row.id}`,
@@ -41,13 +46,68 @@ function catalogToPaper(row: CatalogRowLike, relevanceScore: number = 0): PaperR
  * Search papers using pgvector cosine similarity.
  * Falls back to keyword search if Voyage AI is not configured.
  */
-export async function searchPapers(query: string, opts?: SearchOptions): Promise<PaperResult[]> {
+export async function searchPapers(
+  query: string,
+  opts?: SearchOptions,
+): Promise<PaperResult[]> {
   const limit = Math.max(1, Math.min(opts?.limit || 5, 10));
+  const scope = opts?.scope ?? {};
+  try {
+    const { items } = await hybridSearch({
+      query,
+      limit,
+      filters: {
+        ...scope,
+        // The user's filter wins; the model's own narrowing applies only where the user set none.
+        kinds:
+          scope.kinds ??
+          (opts?.catalogType ? [kindOf(opts.catalogType)] : undefined),
+        yearFrom: scope.yearFrom ?? opts?.yearFrom,
+        yearTo: scope.yearTo ?? opts?.yearTo,
+      },
+    });
+    return items.map((c) => ({
+      ...catalogToPaper(
+        {
+          id: c.id,
+          title: c.title,
+          author: c.authors.join(", ") || null,
+          abstract: c.abstract,
+          subject: c.subject,
+          publicationYear: c.year,
+          catalogType: c.catalogType,
+        },
+        c.score,
+      ),
+      supervisors: c.supervisors,
+    }));
+  } catch (error) {
+    console.error(
+      "[RETRIEVER] hybrid search failed, using legacy path:",
+      error,
+    );
+    // The legacy path cannot apply the composer's filters: fail rather than answer out of scope.
+    if (Object.keys(scope).length) throw error;
+  }
+  return legacySearchPapers(query, limit, opts);
+}
+
+/** Pre-hybrid path (vector or ILIKE). Kept as a fallback until hybrid search has run in production. */
+async function legacySearchPapers(
+  query: string,
+  limit: number,
+  opts?: SearchOptions,
+): Promise<PaperResult[]> {
   const conditions = [];
 
   // Apply filters
   if (opts?.catalogType) {
-    conditions.push(eq(catalog.catalogType, opts.catalogType as any));
+    conditions.push(
+      eq(
+        catalog.catalogType,
+        opts.catalogType as (typeof catalog.catalogType.enumValues)[number],
+      ),
+    );
   }
   if (opts?.yearFrom) {
     conditions.push(gte(catalog.publicationYear, opts.yearFrom));
@@ -78,12 +138,7 @@ export async function searchPapers(query: string, opts?: SearchOptions): Promise
           similarity: sql<number>`1 - (embedding <=> ${embeddingStr}::vector)`,
         })
         .from(catalog)
-        .where(
-          and(
-            whereClause,
-            sql`embedding IS NOT NULL`,
-          ),
-        )
+        .where(and(whereClause, sql`embedding IS NOT NULL`))
         .orderBy(sql`embedding <=> ${embeddingStr}::vector`)
         .limit(limit);
 
@@ -95,7 +150,10 @@ export async function searchPapers(query: string, opts?: SearchOptions): Promise
 
       // Vector search returned 0 results — fall through to keyword search
     } catch (error) {
-      console.error("[RETRIEVER] Vector search failed, falling back to keyword:", error);
+      console.error(
+        "[RETRIEVER] Vector search failed, falling back to keyword:",
+        error,
+      );
     }
   }
 
@@ -186,7 +244,9 @@ export async function getPapersWithContext(
  * Get a single paper by its database ID.
  * Accepts both "catalog_123" and "123" formats.
  */
-export async function getPaperById(paperId: string): Promise<PaperResult | null> {
+export async function getPaperById(
+  paperId: string,
+): Promise<PaperResult | null> {
   const numericId = paperId.replace(/^catalog_/, "");
   const id = Number.parseInt(numericId, 10);
   if (Number.isNaN(id)) return null;
@@ -206,7 +266,9 @@ export async function getPaperById(paperId: string): Promise<PaperResult | null>
  * Accepts both "catalog_123" string IDs (as returned by search_papers)
  * and plain numeric strings / legacy number arrays for backward-compat.
  */
-export async function getPapersByIds(paperIds: string[]): Promise<PaperResult[]> {
+export async function getPapersByIds(
+  paperIds: string[],
+): Promise<PaperResult[]> {
   if (paperIds.length === 0) return [];
 
   const numericIds = paperIds
@@ -218,11 +280,11 @@ export async function getPapersByIds(paperIds: string[]): Promise<PaperResult[]>
 
   if (numericIds.length === 0) return [];
 
-  // Batch fetch — pg supports IN clause
+  // A JS array interpolated into sql`` becomes a list ($1, $2…), which ANY() rejects.
   const results = await db
     .select()
     .from(catalog)
-    .where(sql`id = ANY(${numericIds})`);
+    .where(inArray(catalog.id, numericIds));
 
   return results.map((row) => catalogToPaper(row, 1.0));
 }

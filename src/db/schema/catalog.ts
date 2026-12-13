@@ -10,6 +10,7 @@ import {
   varchar,
   vector,
 } from "drizzle-orm/pg-core";
+import { CATALOG_HALFVEC_SQL, tsvector } from "./catalog-search";
 
 export const catalogType = pgEnum("catalog_type", [
   "Artikel - Restricted Use",
@@ -65,6 +66,8 @@ export const catalog = pgTable(
     accessLink: text("access_link"),
     abstract: text(),
     embedding: vector({ dimensions: 1024 }),
+    /** Written by trigger catalog_search_tsv_trg; never set it from the app. */
+    searchTsv: tsvector("search_tsv"),
   },
   (table) => [
     index("catalog_publication_year_idx").using(
@@ -76,5 +79,12 @@ export const catalog = pgTable(
       sql`to_tsvector('indonesian', COALESCE(${table.editor}, ''))`,
     ),
     index("catalog_type_idx").using("btree", table.catalogType),
+    // Built by scripts/apply-search-indexes.ts (CONCURRENTLY, outside drizzle-kit).
+    index("catalog_embedding_halfvec_idx").using(
+      "hnsw",
+      sql.raw(`(${CATALOG_HALFVEC_SQL}) halfvec_cosine_ops`),
+    ),
+    // Column + trigger + index from scripts/add-search-tsv.ts.
+    index("catalog_search_tsv_col_idx").using("gin", table.searchTsv),
   ],
 );

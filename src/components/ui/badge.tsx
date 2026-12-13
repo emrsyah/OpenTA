@@ -1,49 +1,88 @@
-import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import type * as React from "react";
 
 import { cn } from "@/lib/utils";
 
+/**
+ * Board 05c.
+ * - Status (`success`, `warning`, `danger`, `neutral`): pill 22px, 6px dot + label 13/500,
+ *   tint fill, hue ink text, edge from its own colour. Match levels: Sangat cocok = success,
+ *   Sebagian = warning (brand dot), Kurang cocok = neutral.
+ * - `tag`: "Skripsi" / "Tesis" / "Usulan", 12/500 ink-11 on the control recipe, no dot.
+ * Hue never ranks importance; it only means a status.
+ */
 const badgeVariants = cva(
-  "inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-transparent px-2 text-xs leading-4 font-medium tabular-nums [&>svg]:pointer-events-none [&>svg]:size-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-invalid:ring-1 aria-invalid:ring-destructive transition-[color,background-color,box-shadow] duration-150 ease-snappy",
+  "inline-flex h-[22px] w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full font-medium tabular-nums [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
-        secondary:
-          "bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
-        // Status tint: soft fill + readable text, not a solid alarm block.
-        destructive:
-          "bg-destructive/15 text-destructive [a&]:hover:bg-destructive/25 focus-visible:ring-destructive",
-        // Neutral badge: edge from ring + drop, not a hard border.
-        outline:
-          "bg-background text-foreground shadow-raised dark:bg-input/20 [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 [a&]:hover:underline",
+        success:
+          "status-edge bg-success-tint px-2.5 text-meta text-success-ink",
+        warning:
+          "status-edge bg-warning-tint px-2.5 text-meta text-warning-ink",
+        danger: "status-edge bg-danger-tint px-2.5 text-meta text-danger-ink",
+        neutral: "bg-control-raised px-2.5 text-meta text-ink-11 shadow-raised",
+        tag: "bg-control-raised px-2 text-tag text-ink-11 shadow-raised",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "tag",
     },
   },
 );
 
+const DOT: Record<string, string> = {
+  success: "bg-success-solid",
+  warning: "bg-brand",
+  danger: "bg-danger-solid",
+  neutral: "bg-ink-9",
+};
+
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]>;
+
+/** Legacy shadcn names still used on older screens. */
+const LEGACY_VARIANT: Record<string, BadgeVariant> = {
+  default: "tag",
+  secondary: "tag",
+  outline: "tag",
+  ghost: "tag",
+  destructive: "danger",
+};
+
 function Badge({
   className,
-  variant = "default",
+  variant = "tag",
+  dot,
   asChild = false,
+  children,
   ...props
-}: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
+}: React.ComponentProps<"span"> & {
+  variant?: BadgeVariant | keyof typeof LEGACY_VARIANT;
+  /** Status dot; on by default for status variants. */
+  dot?: boolean;
+  asChild?: boolean;
+}) {
   const Comp = asChild ? Slot.Root : "span";
+  const resolved =
+    LEGACY_VARIANT[variant as string] ?? (variant as BadgeVariant);
+  const showDot = (dot ?? resolved !== "tag") && DOT[resolved];
 
   return (
     <Comp
       data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant }), className)}
+      data-variant={resolved}
+      className={cn(badgeVariants({ variant: resolved }), className)}
       {...props}
-    />
+    >
+      {showDot && !asChild && (
+        <span
+          aria-hidden
+          className={cn("size-1.5 shrink-0 rounded-full", DOT[resolved])}
+        />
+      )}
+      {children}
+    </Comp>
   );
 }
 

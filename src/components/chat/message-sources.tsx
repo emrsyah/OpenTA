@@ -17,11 +17,11 @@ import {
   SourcesContent,
   SourcesTrigger,
 } from "@/components/ai-elements/sources";
+import { SaveButton } from "@/components/save-button";
 import { Badge } from "@/components/ui/badge";
 import { HoverCardTrigger } from "@/components/ui/hover-card";
 import { groupAndSortSources } from "@/hooks/use-citations";
 import type { Source as SourceType } from "@/hooks/use-streaming-chat";
-import { SaveButton } from "@/components/save-button";
 
 interface MessageSourcesProps {
   sources: SourceType[];
@@ -53,7 +53,7 @@ export function MessageSources({ sources }: MessageSourcesProps) {
                 <HoverCardTrigger asChild>
                   <Source className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
                     <Badge
-                      className="rounded-full shrink-0 text-xs font-mono"
+                      className="rounded-full shrink-0 text-xs tabular-nums"
                       variant="secondary"
                     >
                       {primary.citation_number}
@@ -86,9 +86,9 @@ export function MessageSources({ sources }: MessageSourcesProps) {
                               {s.year}
                             </p>
                             <div className="mt-2">
-                              <SaveButton 
-                                catalogId={parseInt(s.id, 10)} 
-                                variant="badge" 
+                              <SaveButton
+                                catalogId={parseInt(s.id, 10)}
+                                variant="badge"
                                 paperTitle={s.title}
                                 size="sm"
                               />
