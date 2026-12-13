@@ -19,6 +19,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  activeLecturerFilters,
+  type LecturerFilters,
+  NO_FILTERS,
+} from "@/lib/research/lecturers/filters";
 import { lecturerHref } from "@/lib/research/lecturers/names";
 import type { FindResult } from "@/lib/research/lecturers/types";
 import { cn } from "@/lib/utils";
@@ -172,10 +177,19 @@ export function DosenFinder({
           </h2>
           <p className="text-meta text-ink-10">
             {browsing
-              ? `Urut dari jumlah TA yang dibimbing di ${result.latestYear - 1}–${result.latestYear}${result.program ? ` di ${result.program.label}` : ""}.`
+              ? `${
+                  result.filters.sort === "cocok"
+                    ? `Urut dari jumlah TA yang dibimbing di ${result.latestYear - 1}–${result.latestYear}`
+                    : sortSentence(result.filters.sort)
+                }${result.program ? ` di ${result.program.label}` : ""}.`
               : result.nearestOnly
                 ? "Belum ada TA di katalog yang dekat dengan topik ini, jadi urutan ini hanya dari kemiripan arah bimbingan."
-                : `${fmt(result.strip.lecturers)} dosen pernah membimbing TA di topik ini. Urut dari jumlah TA itu dan kedekatan arah bimbingannya.`}
+                : `${fmt(result.strip.lecturers)} dosen pernah membimbing TA di topik ini. ${
+                    result.filters.sort === "cocok"
+                      ? "Urut dari jumlah TA itu dan kedekatan arah bimbingannya."
+                      : `${sortSentence(result.filters.sort)}.`
+                  }`}
+            {filterSentence(result.filters)}
           </p>
         </div>
 
@@ -320,8 +334,63 @@ function NameMatches({ result }: { result: FindResult }) {
   );
 }
 
+/** "Urut dari …" for a chosen order other than the default. */
+function sortSentence(sort: LecturerFilters["sort"]): string {
+  return sort === "banyak"
+    ? "Urut dari jumlah TA yang pernah dibimbing"
+    : "Urut dari tahun terakhir membimbing";
+}
+
+/** "membimbing dalam 2 tahun terakhir dan …" for the activity and experience filters. */
+function filterClause(f: LecturerFilters): string {
+  return [
+    f.active ? `membimbing dalam ${f.active} tahun terakhir` : null,
+    f.minTheses ? `membimbing ${f.minTheses} TA atau lebih` : null,
+  ]
+    .filter(Boolean)
+    .join(" dan ");
+}
+
+function filterSentence(f: LecturerFilters): string {
+  const clause = filterClause(f);
+  return clause ? ` Hanya dosen yang ${clause}.` : "";
+}
+
 function NoLecturers({ result, q }: { result: FindResult; q: string }) {
   const router = useRouter();
+  if (activeLecturerFilters(result.filters) > 0) {
+    return (
+      <div className="flex max-w-xl flex-col gap-4">
+        {result.nameMatches.length > 0 && <NameMatches result={result} />}
+        <EmptyState
+          icon={<UsersIcon />}
+          title="Tidak ada dosen dengan filter ini"
+          description={`Belum ada dosen yang ${filterClause(result.filters)}${
+            result.program ? ` di ${result.program.label}` : ""
+          }${q || result.topic ? " untuk topik ini" : ""}.`}
+          action={
+            <Button
+              variant="secondary"
+              size="xs"
+              className={TAP}
+              onClick={() =>
+                router.push(
+                  dosenUrl({
+                    q: result.mode === "topic" ? null : q || null,
+                    topik: result.topic?.id ?? null,
+                    prodi: result.program?.value ?? null,
+                    filters: { ...NO_FILTERS, sort: result.filters.sort },
+                  }),
+                )
+              }
+            >
+              Hapus filter
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div className="flex max-w-xl flex-col gap-4">
       {result.nameMatches.length > 0 && <NameMatches result={result} />}
@@ -341,7 +410,11 @@ function NoLecturers({ result, q }: { result: FindResult; q: string }) {
               className={TAP}
               onClick={() =>
                 router.push(
-                  dosenUrl({ q: q || null, topik: result.topic?.id ?? null }),
+                  dosenUrl({
+                    q: q || null,
+                    topik: result.topic?.id ?? null,
+                    filters: result.filters,
+                  }),
                 )
               }
             >

@@ -32,7 +32,7 @@ export async function generateMetadata({
   params: Params;
 }): Promise<Metadata> {
   const { name } = await params;
-  return { title: `${formatLecturerName(decoded(name))} · Dosen · OpenTA` };
+  return { title: `${formatLecturerName(decoded(name))} · Dosen pembimbing` };
 }
 
 export default async function LecturerPage({

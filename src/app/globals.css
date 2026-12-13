@@ -336,6 +336,31 @@
     @apply bg-ground text-body text-ink-12;
   }
 
+  /* Phones: no grey tap flash (controls press instead), no font inflation in landscape. */
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* Controls fire on tap without the double-tap-zoom wait, and a long press
+     doesn't select their label. Content text stays selectable. */
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemradio"],
+  [role="option"],
+  a {
+    touch-action: manipulation;
+  }
+  button,
+  [role="button"],
+  [role="tab"] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
   h1,
   h2,
   h3,

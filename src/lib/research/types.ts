@@ -86,12 +86,16 @@ export interface SearchResult {
   mode: "hybrid" | "keyword" | "filter";
 }
 
+/** "relevance" is newest-first when there is no query. */
+export type SearchOrder = "relevance" | "newest" | "oldest";
+
 export interface SearchInput {
   query?: string;
   filters?: SearchFilters;
   limit?: number;
   offset?: number;
   withFacets?: boolean;
+  order?: SearchOrder;
   /**
    * Leave out abstracts entirely (returned as null). Without it, only the returned page
    * carries abstracts: they are most of the payload (~350 KB for 100 candidates), and the

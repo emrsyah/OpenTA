@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import type { ChatFilters } from "@/components/chat";
 import {
+  ArrowsDownUpIcon,
   ChatCenteredTextIcon,
   FileMagnifyingGlassIcon,
   FunnelIcon,
@@ -23,6 +24,23 @@ import { TopBar } from "@/components/shell/top-bar";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   InputGroup,
@@ -30,6 +48,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Pagination } from "@/components/ui/pagination";
+import { Segmented, SegmentedItem } from "@/components/ui/segmented";
 import {
   Sheet,
   SheetBody,
@@ -44,8 +63,11 @@ import {
   browseHref,
   isDefaultKinds,
   MAX_QUERY,
+  NO_BROWSE_FILTERS,
   PAGE_SIZE,
   parseBrowseParams,
+  SORTS,
+  sortLabel,
 } from "@/lib/research/browse/params";
 import type { BrowseData, BrowseItem } from "@/lib/research/browse/types";
 import { KIND_LABEL, THESIS_KINDS } from "@/lib/research/catalog-meta";
@@ -118,8 +140,35 @@ function filterChips(
       label: state.supervisor,
       patch: { supervisor: null },
     });
+  if (state.online)
+    chips.push({
+      key: "online",
+      label: "Bisa dibuka online",
+      patch: { online: false },
+    });
   return chips;
 }
+
+/** Sort choices for the current mode: without a query, "relevan" reads as newest first. */
+function sortChoices(hasQuery: boolean) {
+  return hasQuery
+    ? SORTS
+    : SORTS.filter((s) => s.value !== "terbaru").map((s) => ({
+        ...s,
+        label: sortLabel(s.value, false),
+      }));
+}
+
+/** The filter and sort fields of a state, as a patch. */
+const filterPatch = (s: BrowseState): Partial<BrowseState> => ({
+  kinds: s.kinds,
+  yearFrom: s.yearFrom,
+  yearTo: s.yearTo,
+  programs: s.programs,
+  supervisor: s.supervisor,
+  online: s.online,
+  sort: s.sort,
+});
 
 export function BrowseView({ data }: { data: BrowseData }) {
   const router = useRouter();
@@ -267,6 +316,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
   };
 
   const [facetsOpen, setFacetsOpen] = useState(false);
+  const [allOpen, setAllOpen] = useState(false);
   const programLabel = (key: string) =>
     data.facets.programs.find((p) => p.value === key)?.label ?? key;
   const chips = filterChips(state, programLabel);
@@ -280,8 +330,13 @@ export function BrowseView({ data }: { data: BrowseData }) {
       state={state}
       onChange={(patch) => navigate(patch)}
       countNote={countNote}
+      onOpenAll={() => {
+        setFacetsOpen(false);
+        setAllOpen(true);
+      }}
     />
   );
+  const clearAll = () => navigate(NO_BROWSE_FILTERS);
 
   const showGap = !!data.gap;
   const pageCount = Math.min(MAX_PAGES, Math.ceil(data.total / PAGE_SIZE));
@@ -361,7 +416,9 @@ export function BrowseView({ data }: { data: BrowseData }) {
                       ? "0 hasil"
                       : data.gap
                         ? "0 TA memuat semua kata"
-                        : `${fmt(data.total)} hasil paling relevan`
+                        : state.sort === "relevan"
+                          ? `${fmt(data.total)} hasil paling relevan`
+                          : `${fmt(data.total)} hasil paling relevan, ${sortLabel(state.sort, true).toLowerCase()} dulu`
                     : `${fmt(data.total)} TA`}
               </p>
               {hasQuery && !showGap && (
@@ -374,6 +431,36 @@ export function BrowseView({ data }: { data: BrowseData }) {
                   <ChatCenteredTextIcon />
                   Tanya di Beranda
                 </Button>
+              )}
+              {!showGap && data.items.length > 0 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      className="max-md:h-11"
+                      aria-label={`Urutkan: ${sortLabel(state.sort, hasQuery)}`}
+                    >
+                      <ArrowsDownUpIcon />
+                      {sortLabel(state.sort, hasQuery)}
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    <DropdownMenuLabel>Urutkan</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={state.sort}
+                      onValueChange={(v) =>
+                        navigate({ sort: v as BrowseState["sort"] })
+                      }
+                    >
+                      {sortChoices(hasQuery).map((s) => (
+                        <DropdownMenuRadioItem key={s.value} value={s.value}>
+                          {s.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
               <Button
                 variant="secondary"
@@ -412,15 +499,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
                 {chips.length > 1 && (
                   <button
                     type="button"
-                    onClick={() =>
-                      navigate({
-                        kinds: [...THESIS_KINDS],
-                        yearFrom: null,
-                        yearTo: null,
-                        programs: [],
-                        supervisor: null,
-                      })
-                    }
+                    onClick={clearAll}
                     className="focus-ring ml-1 rounded-sm text-meta text-brand-ink max-md:min-h-11"
                   >
                     Hapus semua
@@ -473,19 +552,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
                   description="Longgarkan tahun, jenis, atau program studi."
                   action={
                     chips.length > 0 ? (
-                      <Button
-                        variant="secondary"
-                        size="xs"
-                        onClick={() =>
-                          navigate({
-                            kinds: [...THESIS_KINDS],
-                            yearFrom: null,
-                            yearTo: null,
-                            programs: [],
-                            supervisor: null,
-                          })
-                        }
-                      >
+                      <Button variant="secondary" size="xs" onClick={clearAll}>
                         Hapus filter
                       </Button>
                     ) : undefined
@@ -558,6 +625,108 @@ export function BrowseView({ data }: { data: BrowseData }) {
           <SheetBody className="pb-6">{facets}</SheetBody>
         </SheetContent>
       </Sheet>
+
+      <AllFilters
+        open={allOpen}
+        onOpenChange={setAllOpen}
+        data={data}
+        countNote={countNote}
+        onApply={(next) => {
+          setAllOpen(false);
+          if (browseHref(state, next) !== browseHref(state)) navigate(next);
+        }}
+      />
     </>
+  );
+}
+
+/**
+ * "Semua filter": every facet with its full list (searchable) and the order, on a draft
+ * that applies on "Tampilkan hasil". A dialog on desktop, a bottom sheet on phones.
+ */
+function AllFilters({
+  open,
+  onOpenChange,
+  data,
+  countNote,
+  onApply,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  data: BrowseData;
+  countNote: string;
+  onApply: (patch: Partial<BrowseState>) => void;
+}) {
+  const [draft, setDraft] = useState(data.state);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open && !wasOpen) {
+    setWasOpen(true);
+    setDraft(data.state);
+  } else if (!open && wasOpen) {
+    setWasOpen(false);
+  }
+  const hasQuery = !!data.state.q;
+  const dirty =
+    browseHref(data.state, filterPatch(draft)) !== browseHref(data.state);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Semua filter</DialogTitle>
+          <DialogDescription>{countNote}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="gap-6">
+          <fieldset className="flex flex-col gap-1.5">
+            <legend className="mb-1.5 text-tag font-medium text-ink-10">
+              Urutkan
+            </legend>
+            <Segmented
+              value={draft.sort}
+              onValueChange={(v) =>
+                setDraft({ ...draft, sort: v as BrowseState["sort"] })
+              }
+              aria-label="Urutkan"
+              className="max-md:h-11 max-md:w-full"
+            >
+              {sortChoices(hasQuery).map((s) => (
+                <SegmentedItem
+                  key={s.value}
+                  value={s.value}
+                  className="max-md:h-9 max-md:flex-1"
+                >
+                  {s.label}
+                </SegmentedItem>
+              ))}
+            </Segmented>
+          </fieldset>
+          <Facets
+            facets={data.facets}
+            state={draft}
+            expanded
+            countNote=""
+            onChange={(patch) =>
+              setDraft((d) => ({
+                ...d,
+                ...(typeof patch === "function" ? patch(d) : patch),
+              }))
+            }
+          />
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              setDraft({ ...draft, ...NO_BROWSE_FILTERS, sort: "relevan" })
+            }
+          >
+            Reset
+          </Button>
+          <Button onClick={() => onApply(filterPatch(draft))} disabled={!dirty}>
+            Tampilkan hasil
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

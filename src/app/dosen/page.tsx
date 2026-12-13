@@ -11,6 +11,10 @@ import {
   findLecturersCached,
 } from "@/lib/research/lecturers/cached";
 import { loadTopic } from "@/lib/research/lecturers/data";
+import {
+  type LecturerFilters,
+  parseLecturerFilters,
+} from "@/lib/research/lecturers/filters";
 import { isTopicId, withProjects } from "@/lib/research/lecturers/find";
 import { loadPrograms } from "@/lib/research/programs";
 
@@ -20,6 +24,9 @@ type Search = Promise<{
   prodi?: string;
   dosen?: string;
   banding?: string;
+  aktif?: string;
+  min?: string;
+  urut?: string;
 }>;
 
 const one = (v: string | string[] | undefined) =>
@@ -32,9 +39,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const q = one((await searchParams).q);
   return {
-    title: q
-      ? `Dosen untuk “${q.slice(0, 60)}” · OpenTA`
-      : "Dosen pembimbing · OpenTA",
+    title: q ? `Dosen untuk “${q.slice(0, 60)}”` : "Dosen pembimbing",
+    description:
+      "Cari dosen pembimbing Telkom University dari TA yang pernah mereka bimbing, per topik dan program studi.",
   };
 }
 
@@ -53,6 +60,8 @@ export default async function DosenPage({
   const prodi = programs.some((p) => p.value === one(sp.prodi))
     ? one(sp.prodi)
     : undefined;
+  const filters = parseLecturerFilters(sp);
+  const filterKey = `${filters.active ?? ""}|${filters.minTheses ?? ""}|${filters.sort}`;
 
   return (
     <>
@@ -77,16 +86,18 @@ export default async function DosenPage({
             q={topik ? "" : q}
             topic={topic}
             prodi={prodi ?? null}
+            filters={filters}
             programs={programs.map((p) => ({ value: p.value, label: p.label }))}
           />
           <Suspense
-            key={`${q}|${topik ?? ""}|${prodi ?? ""}`}
+            key={`${q}|${topik ?? ""}|${prodi ?? ""}|${filterKey}`}
             fallback={<FinderSkeleton />}
           >
             <Results
               q={q}
               topik={topik}
               prodi={prodi}
+              filters={filters}
               dosen={one(sp.dosen)}
               banding={one(sp.banding)}
             />
@@ -101,19 +112,21 @@ async function Results({
   q,
   topik,
   prodi,
+  filters,
   dosen,
   banding,
 }: {
   q: string;
   topik?: string;
   prodi?: string;
+  filters: LecturerFilters;
   dosen?: string;
   banding?: string;
 }) {
   let result: Awaited<ReturnType<typeof findLecturersCached>>;
   try {
     const [found, session] = await Promise.all([
-      findLecturersCached({ q: topik ? null : q, topik, prodi }),
+      findLecturersCached({ q: topik ? null : q, topik, prodi, filters }),
       auth.api.getSession({ headers: await headers() }).catch(() => null),
     ]);
     result = await withProjects(

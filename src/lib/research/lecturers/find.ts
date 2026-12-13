@@ -20,6 +20,12 @@ import {
   type RawLecturer,
   type Relevance,
 } from "./data";
+import {
+  type LecturerFilters,
+  NO_FILTERS,
+  passesLecturerFilters,
+  sortLecturers,
+} from "./filters";
 import { formatLecturerName, isLecturerName } from "./names";
 import {
   type RankRow,
@@ -44,6 +50,8 @@ export interface FindParams {
   q?: string | null;
   topik?: string | null;
   prodi?: string | null;
+  /** Activity, experience and order (filters.ts); none by default. */
+  filters?: LecturerFilters;
 }
 
 export interface FindDeps {
@@ -202,9 +210,14 @@ export async function findLecturers(
       : Promise.resolve(null),
   ]);
 
+  const filters = params.filters ?? NO_FILTERS;
   const rows = raw.lecturers
     .filter((l) => isLecturerName(l.name))
     .map(toRankRow);
+  // Ranked over everyone (ranks stay "of all lecturers"), then filtered before the cut,
+  // so the list is the best 30 that pass rather than 30 cut down.
+  const passes = (r: RankRow) =>
+    passesLecturerFilters(r, filters, facts.latestYear);
   const ctx = {
     lecturerTotal: facts.lecturerTotal,
     latestYear: facts.latestYear,
@@ -214,7 +227,11 @@ export async function findLecturers(
   let cards: LecturerCardData[];
   let nearestOnly = false;
   if (mode === "browse") {
-    cards = rankByActivity(rows)
+    cards = sortLecturers(
+      rankByActivity(rows).filter(passes),
+      (r) => r,
+      filters.sort,
+    )
       .slice(0, SENT)
       .map((r) =>
         toCard(r, null, mode, facts.years, whyListed(r, facts.latestYear)),
@@ -225,15 +242,18 @@ export async function findLecturers(
     const ranked = rankLecturers(rows, {
       similarityCutoff: publishers ? undefined : (raw.cutoff ?? undefined),
     });
-    let shown = ranked.filter((r) => r.row.relevant > 0);
-    if (!shown.length) {
+    const onTopic = ranked.filter((r) => r.row.relevant > 0);
+    // Filters that remove every on-topic lecturer leave an empty list (the page says
+    // so); only a topic nobody supervised falls back to the nearest by centroid.
+    let shown = onTopic.filter((r) => passes(r.row));
+    if (!onTopic.length) {
       nearestOnly = true;
       shown = ranked
-        .filter((r) => r.row.similarity !== null)
+        .filter((r) => r.row.similarity !== null && passes(r.row))
         .sort((a, b) => (b.row.similarity ?? 0) - (a.row.similarity ?? 0))
         .slice(0, 8);
     }
-    cards = shown
+    cards = sortLecturers(shown, (r) => r.row, filters.sort)
       .slice(0, SENT)
       .map((r) =>
         toCard(r.row, r.similarityRank, mode, facts.years, whyFits(r, ctx)),
@@ -282,6 +302,7 @@ export async function findLecturers(
     ),
     nameMatches: query ? matchNames(directory, query) : [],
     projects: [],
+    filters,
   };
 }
 

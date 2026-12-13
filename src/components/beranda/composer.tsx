@@ -128,6 +128,7 @@ export const Composer = forwardRef<
           value={text}
           onChange={(e) => onTextChange(e.target.value)}
           onKeyDown={onKeyDown}
+          enterKeyHint="send"
           rows={dock ? 1 : 2}
           placeholder={placeholder}
           className={cn(
@@ -136,7 +137,9 @@ export const Composer = forwardRef<
           )}
         />
         <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {/* One row: on a narrow phone the tools scroll sideways instead of wrapping. The
+              padding keeps their focus rings and 44px hit areas inside the scroller. */}
+          <div className="-mx-1 -my-2 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain px-1 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <ToolButton
@@ -187,6 +190,7 @@ export const Composer = forwardRef<
                     : "Filter, tidak ada yang aktif"
                 }
                 badge={filterCount || undefined}
+                iconOnly
               >
                 Filter
               </ToolButton>
@@ -243,9 +247,9 @@ export const Composer = forwardRef<
               action="tanya"
               quiet
               compact
-              className="text-tag"
+              className="text-tag max-md:hidden"
               fallback={
-                <span className="hidden text-tag text-ink-10 pointer-fine:inline">
+                <span className="hidden text-tag text-ink-10 md:pointer-fine:inline">
                   Enter untuk kirim
                 </span>
               }
@@ -256,7 +260,7 @@ export const Composer = forwardRef<
               onClick={stoppable ? onStop : undefined}
               aria-label={stoppable ? "Hentikan jawaban" : "Kirim"}
               className={cn(
-                "focus-ring relative grid size-8 place-content-center rounded-md transition-[background-color,color,scale] duration-150 ease-snappy after:absolute after:-inset-1.5 motion-safe:active:scale-[0.94]",
+                "focus-ring relative grid size-8 shrink-0 place-content-center rounded-md transition-[background-color,color,scale] duration-150 ease-snappy after:absolute after:-inset-1.5 motion-safe:active:scale-[0.94] max-md:size-10 max-md:after:-inset-0.5 max-md:[&>svg]:size-4.5",
                 ready || stoppable
                   ? "bg-primary-bg text-primary-fg shadow-primary hover:bg-primary-hover"
                   : "bg-well text-ink-9",
@@ -271,6 +275,12 @@ export const Composer = forwardRef<
           </div>
         </div>
       </form>
+      <QuotaNote
+        action="tanya"
+        quiet
+        compact
+        className="px-1 text-tag md:hidden"
+      />
       {text.trim() && (
         <p className="px-1 text-tag text-ink-10">{ESTIMATE[options.depth]}</p>
       )}
@@ -281,8 +291,16 @@ export const Composer = forwardRef<
 /** DESIGN.md "Tool composer": 28px, control-raised, 14px icon, value 13/500, caret; well while open. */
 const ToolButton = forwardRef<
   HTMLButtonElement,
-  ComponentProps<"button"> & { icon: ReactNode; badge?: number }
->(function ToolButton({ icon, badge, children, className, ...props }, ref) {
+  ComponentProps<"button"> & {
+    icon: ReactNode;
+    badge?: number;
+    /** Narrow phones show the icon instead of the label (it stays for screen readers). */
+    iconOnly?: boolean;
+  }
+>(function ToolButton(
+  { icon, badge, iconOnly, children, className, ...props },
+  ref,
+) {
   return (
     <button
       ref={ref}
@@ -292,18 +310,25 @@ const ToolButton = forwardRef<
         "transition-[background-color,scale] duration-150 ease-snappy hover:bg-control-hover motion-safe:active:scale-[0.96] data-[state=open]:bg-well data-[state=open]:shadow-none",
         "after:absolute after:-inset-y-2 after:inset-x-0 pointer-fine:after:hidden",
         "[&>svg]:size-3.5 [&>svg]:text-ink-10",
+        // Phones: a taller chip with its label at the 15px floor. On a narrow phone each
+        // tool shows either its label or (iconOnly) its icon, and no caret, so all three
+        // fit next to the send button without scrolling.
+        "max-md:h-8 max-md:gap-1 max-md:px-2.5 max-md:text-[15px] max-md:after:-inset-y-1.5",
+        !iconOnly && "max-sm:[&>svg:first-child]:hidden",
         className,
       )}
       {...props}
     >
       {icon}
-      {children}
+      <span className={iconOnly ? "max-sm:sr-only" : undefined}>
+        {children}
+      </span>
       {badge !== undefined && (
         <span className="grid h-4 min-w-4 place-content-center rounded-full bg-primary-bg px-1 text-[11px] leading-none text-primary-fg tabular-nums">
           {badge}
         </span>
       )}
-      <CaretDownIcon className="size-3 text-ink-9" />
+      <CaretDownIcon className="size-3 text-ink-9 max-sm:hidden" />
     </button>
   );
 });
