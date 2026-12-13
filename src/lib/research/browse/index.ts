@@ -24,7 +24,12 @@ import { splitTitle, thesisAuthors } from "../title";
 import type { SearchFilters, WorkKind } from "../types";
 import { gapReason } from "./gap";
 import { BOUNDED_METRICS, type MetricRow, mostReported } from "./metrics";
-import { type BrowseState, isDefaultKinds, PAGE_SIZE } from "./params";
+import {
+  activeFilters,
+  type BrowseState,
+  isDefaultKinds,
+  PAGE_SIZE,
+} from "./params";
 import type {
   BrowseData,
   BrowseFacets,
@@ -298,6 +303,14 @@ function programFacet(
   for (const key of selected) {
     if (!byKey.has(key))
       byKey.set(key, { value: key, label: labels.get(key) ?? key, count: 0 });
+  }
+  // The counts are taken with the programme filter on, so once one is picked the others
+  // would vanish; keep them selectable (no count) so the filter can be widened.
+  if (selected.length) {
+    for (const p of programs) {
+      if (!byKey.has(p.value))
+        byKey.set(p.value, { value: p.value, label: p.label, count: null });
+    }
   }
   return [...byKey.values()].sort(
     (a, b) =>
@@ -576,6 +589,8 @@ async function gapOf(
   // Nothing passed the filters: look for the closest theses without them.
   let nearest = found.items.slice(0, 3);
   let nearestIds = found.candidateIds.slice(0, 20);
+  /** Filters case: every result the query finds without filters. */
+  let openIds: number[] = [];
   if (reason === "filters") {
     const open = await search({
       query: state.q,
@@ -600,11 +615,13 @@ async function gapOf(
         [],
       ),
     );
-    nearestIds = (open.candidateIds ?? []).slice(0, 20);
+    openIds = open.candidateIds ?? [];
+    nearestIds = openIds.slice(0, 20);
   }
 
-  // Ways to loosen: drop one filter, all filters, or one word. Each is counted the
-  // same way (theses mentioning every remaining word), so the numbers compare.
+  // Ways to loosen: drop one filter, all filters, or one word. Keyword gap: each is
+  // counted as theses mentioning every remaining word. Filters case: as the results the
+  // query finds without filters that pass the loosened filters (what the click shows).
   const variants: Array<{
     label: string;
     patch: Partial<BrowseState>;
@@ -664,7 +681,7 @@ async function gapOf(
       terms,
     });
   }
-  if (terms.length > 1) {
+  if (reason === "keywords" && terms.length > 1) {
     for (const t of terms) {
       const q = dropWord(state.q, t);
       if (!q) continue;
@@ -695,14 +712,25 @@ async function gapOf(
          where ${filter} and publication_year is not null
            and ${terms.length ? sql`${TSV} @@ ${anyWord(terms)}` : sql`false`}
          group by 1) x) as any_years,
+      ${
+        terms.length
+          ? sql`(select count(*)::int from catalog where ${filter} and ${TSV} @@ ${anyWord(terms)})`
+          : sql`0`
+      } as any_count,
+      (select count(distinct ps.lecturer_id)::int from paper_supervisors ps
+       where ps.catalog_id = any (${intArray(nearestIds)})) as supervisor_count,
       json_build_array(${
         variants.length
           ? sql.join(
               variants.map((v) =>
-                v.terms.length
+                reason === "filters"
                   ? sql`(select count(*)::int from catalog
-                         where ${where(filterConditions(v.filters))} and ${TSV} @@ ${allWords(v.terms)})`
-                  : sql`0`,
+                         where id = any (${intArray(openIds)})
+                           and ${where(filterConditions(v.filters))})`
+                  : v.terms.length
+                    ? sql`(select count(*)::int from catalog
+                           where ${where(filterConditions(v.filters))} and ${TSV} @@ ${allWords(v.terms)})`
+                    : sql`0`,
               ),
               sql`, `,
             )
@@ -717,11 +745,12 @@ async function gapOf(
     terms: Array<{ term: string; count: number }>;
     all_count: number;
     any_years: YearCount[];
+    any_count: number;
+    supervisor_count: number;
     loosen: number[];
     supervisors: Array<{ name: string; count: number; total: number }>;
   }>;
 
-  const anyCount = row.any_years.reduce((n, y) => n + y.count, 0);
   const loosen: GapLoosen[] = variants
     .map((v, i) => ({
       label: v.label,
@@ -735,7 +764,7 @@ async function gapOf(
     reason,
     terms: row.terms.map((t) => ({ term: t.term, count: t.count })),
     allCount: row.all_count,
-    anyCount,
+    anyCount: row.any_count,
     anyRecent:
       since !== null
         ? {
@@ -749,13 +778,32 @@ async function gapOf(
     loosen,
     nearest,
     supervisors: row.supervisors,
+    supervisorCount: row.supervisor_count,
     similarCount: found.total,
   };
 }
 
 // ── Entry point ──────────────────────────────────────────────────────
 
+/** The landing state (no query, no filter, page 1) aggregates the whole catalog. */
+const LANDING_TTL_MS = 10 * 60 * 1000;
+let landing: { at: number; data: Promise<BrowseData> } | null = null;
+
 export async function browseCatalog(state: BrowseState): Promise<BrowseData> {
+  if (!state.q && state.page === 1 && activeFilters(state) === 0) {
+    if (!landing || Date.now() - landing.at > LANDING_TTL_MS) {
+      const data = browseUncached(state);
+      landing = { at: Date.now(), data };
+      data.catch(() => {
+        landing = null;
+      });
+    }
+    return { ...(await landing.data), state };
+  }
+  return browseUncached(state);
+}
+
+async function browseUncached(state: BrowseState): Promise<BrowseData> {
   const [programs, yearRange] = await Promise.all([
     loadPrograms(),
     loadThesisYears(),

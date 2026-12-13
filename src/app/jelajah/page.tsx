@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { BrowseView } from "@/components/jelajah/browse-view";
 import { browseCatalog } from "@/lib/research/browse";
 import {
+  browseHref,
+  PAGE_SIZE,
   parseBrowseParams,
   type RawParams,
 } from "@/lib/research/browse/params";
@@ -23,5 +26,10 @@ export async function generateMetadata({
 export default async function JelajahPage({ searchParams }: Props) {
   const state = parseBrowseParams(await searchParams);
   const data = await browseCatalog(state);
+  // A page past the end (an old link, a hand-edited URL): go to the last real page.
+  if (!data.items.length && data.total > 0 && state.page > 1 && !data.gap) {
+    const last = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+    if (last < state.page) redirect(browseHref(state, { page: last }));
+  }
   return <BrowseView data={data} />;
 }

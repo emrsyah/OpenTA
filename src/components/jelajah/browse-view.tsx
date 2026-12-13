@@ -45,11 +45,12 @@ import {
   isDefaultKinds,
   MAX_QUERY,
   PAGE_SIZE,
+  parseBrowseParams,
 } from "@/lib/research/browse/params";
 import type { BrowseData, BrowseItem } from "@/lib/research/browse/types";
-import { KIND_LABEL } from "@/lib/research/catalog-meta";
+import { KIND_LABEL, THESIS_KINDS } from "@/lib/research/catalog-meta";
 import { cn } from "@/lib/utils";
-import { Facets } from "./facets";
+import { type BrowsePatch, Facets } from "./facets";
 import { InsightStrip } from "./insight";
 import { NoResults } from "./no-results";
 import { Preview } from "./preview";
@@ -90,7 +91,7 @@ function filterChips(
     chips.push({
       key: "jenis",
       label: state.kinds.map((k) => KIND_LABEL[k]).join(", "),
-      patch: { kinds: [] },
+      patch: { kinds: [...THESIS_KINDS] },
     });
   if (state.yearFrom || state.yearTo)
     chips.push({
@@ -132,15 +133,30 @@ export function BrowseView({ data }: { data: BrowseData }) {
   const mid = width === null || width >= MID;
 
   // ── Navigation (filters live in the URL; the server renders each state) ──
+  // Changes build on the last *requested* state, not the last rendered one, so two
+  // clicks during one slow load both count. The server's answer resets it.
+  const requested = useRef(state);
+  useEffect(() => {
+    requested.current = state;
+  }, [state]);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navigate = useCallback(
-    (patch: Partial<BrowseState>, mode: "push" | "replace" = "push") => {
-      const href = browseHref(state, patch);
+    (input: BrowsePatch, mode: "push" | "replace" = "push") => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+      const patch =
+        typeof input === "function" ? input(requested.current) : input;
+      if (!Object.keys(patch).length) return;
+      const href = browseHref(requested.current, patch);
+      requested.current = parseBrowseParams(
+        new URL(href, window.location.origin).searchParams,
+      );
       startTransition(() => {
         if (mode === "replace") router.replace(href, { scroll: false });
         else router.push(href, { scroll: false });
       });
     },
-    [router, state],
+    [router],
   );
 
   // Back to the top of the panel when the result set or page changes.
@@ -172,10 +188,13 @@ export function BrowseView({ data }: { data: BrowseData }) {
     const q = text.replace(/\s+/g, " ").trim();
     if (q === sent.current) return;
     const t = setTimeout(() => {
+      typingTimer.current = null;
+      if (q === sent.current) return;
       sent.current = q;
       navigate({ q }, typed.current ? "replace" : "push");
       typed.current = true;
     }, TYPE_DEBOUNCE_MS);
+    typingTimer.current = t;
     return () => clearTimeout(t);
   }, [text, navigate]);
   const submitSearch = () => {
@@ -360,7 +379,11 @@ export function BrowseView({ data }: { data: BrowseData }) {
                 variant="secondary"
                 size="xs"
                 onClick={() => setFacetsOpen(true)}
-                className={cn("max-md:h-11", mid && "hidden")}
+                className={cn(
+                  "max-md:h-11",
+                  // Before the first measure, a viewport guess so phones get it from SSR.
+                  width === null ? "md:hidden" : mid && "hidden",
+                )}
               >
                 <FunnelIcon />
                 Saring
@@ -380,7 +403,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
                     selected
                     onClick={() => navigate(c.patch)}
                     aria-label={`Hapus filter ${c.label}`}
-                    className="max-w-60 max-md:h-9"
+                    className="max-w-60 max-md:h-11"
                   >
                     <span className="truncate">{c.label}</span>
                     <XIcon className="size-3 text-ink-10" />
@@ -391,7 +414,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
                     type="button"
                     onClick={() =>
                       navigate({
-                        kinds: [],
+                        kinds: [...THESIS_KINDS],
                         yearFrom: null,
                         yearTo: null,
                         programs: [],
@@ -455,7 +478,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
                         size="xs"
                         onClick={() =>
                           navigate({
-                            kinds: [],
+                            kinds: [...THESIS_KINDS],
                             yearFrom: null,
                             yearTo: null,
                             programs: [],

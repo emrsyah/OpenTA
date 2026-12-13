@@ -122,25 +122,33 @@ export function NoResults({
   showAllHref: string | null;
 }) {
   const keywords = gap.reason === "keywords";
-  const quoted = gap.terms.map((t) => `“${t.term}”`).join(" + ");
+  const quote = (terms: GapData["terms"]) =>
+    terms.map((t) => `“${t.term}”`).join(", ");
+  const missing = gap.terms.filter((t) => t.count === 0);
+  // A gap is only "never together" when there are two or more words and each exists.
+  const together = keywords && gap.terms.length >= 2 && missing.length === 0;
+  const title = !keywords
+    ? "Tidak ada TA yang cocok dengan filter ini"
+    : together
+      ? `Belum ada TA yang membahas ${gap.terms.map((t) => `“${t.term}”`).join(" + ")} sekaligus`
+      : `Belum ada TA yang menyebut ${quote(missing.length ? missing : gap.terms)}`;
+  const description = !keywords
+    ? "Pencariannya ada di katalog, tapi tidak dengan kombinasi filter ini."
+    : together
+      ? "Masing-masing kata ada di katalog, tapi tidak pernah muncul bersama. Bisa jadi ini celah riset, atau istilahnya berbeda."
+      : "Periksa ejaannya atau coba istilah lain. Di bawah ini TA yang maknanya paling dekat.";
 
   return (
     <div className="grid gap-5 @4xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-w-0 flex-col gap-5">
         <header className="flex flex-col gap-1.5">
-          <h2 className="text-section text-pretty text-ink-12">
-            {keywords
-              ? `Belum ada TA yang membahas ${quoted} sekaligus`
-              : "Tidak ada TA yang cocok dengan filter ini"}
+          <h2 className="text-section font-medium text-pretty text-ink-12">
+            {title}
           </h2>
-          <p className="text-meta text-pretty text-ink-10">
-            {keywords
-              ? "Masing-masing kata ada di katalog, tapi tidak pernah muncul bersama. Bisa jadi ini celah riset, atau istilahnya berbeda."
-              : "Pencariannya ada di katalog, tapi tidak dengan kombinasi filter ini."}
-          </p>
+          <p className="text-meta text-pretty text-ink-10">{description}</p>
         </header>
 
-        {keywords && gap.terms.length > 0 && (
+        {keywords && gap.terms.length > 1 && (
           <Card title="Kata kunci dipecah">
             <TermBars gap={gap} />
           </Card>
@@ -149,8 +157,9 @@ export function NoResults({
         {gap.loosen.length > 0 && (
           <Card title="Coba longgarkan">
             <p className="-mt-1.5 text-tag text-ink-10">
-              Jumlahnya TA yang memuat semua kata pencarianmu setelah
-              dilonggarkan.
+              {keywords
+                ? "Jumlahnya TA yang memuat semua kata pencarianmu setelah dilonggarkan."
+                : "Jumlahnya hasil pencarianmu yang muncul setelah dilonggarkan."}
             </p>
             <ul className="-mx-2 flex flex-col">
               {gap.loosen.map((l) => (
@@ -196,7 +205,7 @@ export function NoResults({
       </div>
 
       <aside className="flex min-w-0 flex-col gap-5">
-        {keywords && (
+        {together && (
           <Card title="Kelayakan celah">
             <dl className="grid grid-cols-3 gap-2">
               <Stat
@@ -212,7 +221,7 @@ export function NoResults({
                 }
               />
               <Stat
-                value={fmt(gap.supervisors.length)}
+                value={fmt(gap.supervisorCount)}
                 label="dosen di topik dekat"
               />
             </dl>
@@ -233,7 +242,7 @@ export function NoResults({
               Membimbing TA yang paling dekat maknanya.
             </p>
             <ul className="-mx-2 flex flex-col">
-              {gap.supervisors.slice(0, 5).map((s) => (
+              {gap.supervisors.map((s) => (
                 <li key={s.name}>
                   <Link
                     href={`/dosen/${encodeURIComponent(s.name)}`}
@@ -253,7 +262,7 @@ export function NoResults({
           </Card>
         )}
 
-        {keywords && state.q && (
+        {together && state.q && (
           <Button asChild className="max-md:h-11">
             <Link href={projectHref(state.q)}>
               <FolderSimpleIcon />

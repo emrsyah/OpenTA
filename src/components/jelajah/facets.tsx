@@ -10,6 +10,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { BrowseState } from "@/lib/research/browse/params";
+
+export type BrowsePatch =
+  | Partial<BrowseState>
+  | ((latest: BrowseState) => Partial<BrowseState>);
+
 import type { BrowseFacets, FacetOption } from "@/lib/research/browse/types";
 import type { WorkKind } from "@/lib/research/types";
 import { cn } from "@/lib/utils";
@@ -110,25 +115,27 @@ export function Facets({
 }: {
   facets: BrowseFacets;
   state: BrowseState;
-  onChange: (patch: Partial<BrowseState>) => void;
+  /** A patch, or a function of the latest requested state (for toggles in lists). */
+  onChange: (patch: BrowsePatch) => void;
   /** One line on what the counts are counted over. */
   countNote: string;
 }) {
   const [allPrograms, setAllPrograms] = useState(false);
   const [allSupervisors, setAllSupervisors] = useState(false);
 
-  const toggleKind = (kind: WorkKind, on: boolean) => {
-    const next = on
-      ? [...state.kinds, kind]
-      : state.kinds.filter((k) => k !== kind);
-    if (next.length) onChange({ kinds: next });
-  };
-  const toggleProgram = (key: string, on: boolean) =>
-    onChange({
-      programs: on
-        ? [...state.programs, key]
-        : state.programs.filter((p) => p !== key),
+  const toggleKind = (kind: WorkKind, on: boolean) =>
+    onChange((s) => {
+      const next = on
+        ? [...new Set([...s.kinds, kind])]
+        : s.kinds.filter((k) => k !== kind);
+      return next.length ? { kinds: next } : {};
     });
+  const toggleProgram = (key: string, on: boolean) =>
+    onChange((s) => ({
+      programs: on
+        ? [...new Set([...s.programs, key])]
+        : s.programs.filter((p) => p !== key),
+    }));
 
   const programs = allPrograms
     ? facets.programs

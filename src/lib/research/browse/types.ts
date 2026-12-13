@@ -97,6 +97,8 @@ export interface GapData {
   nearest: BrowseItem[];
   /** Supervisors of the closest theses by meaning. */
   supervisors: { name: string; count: number; total: number }[];
+  /** All distinct supervisors of those theses (the list shows the top 4). */
+  supervisorCount: number;
   /** How many similar-meaning results the "show anyway" link opens. */
   similarCount: number;
 }
