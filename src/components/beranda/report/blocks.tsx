@@ -36,7 +36,7 @@ const fmt = (n: number) => n.toLocaleString(ID);
 // ── Shared ───────────────────────────────────────────────────────────
 
 /** Chart card with the "Tabel" toggle: every chart has a table view (DESIGN.md 2.1). */
-function ChartCard({
+export function ChartCard({
   title,
   description,
   chart,
@@ -72,7 +72,7 @@ function ChartCard({
   );
 }
 
-function DataTable({
+export function DataTable({
   head,
   rows,
 }: {
@@ -192,7 +192,7 @@ export const MethodBars = memo(function MethodBars({
 
 // ── Trend: stacked columns ───────────────────────────────────────────
 
-function Legend({
+export function Legend({
   items,
 }: {
   items: Array<{ label: string; className: string }>;
