@@ -101,7 +101,8 @@ Kerjakan satu per satu, dari atas ke bawah. Belum ada commit; branch dari `main`
   - [ ] Sisa: dua penghapusan bersamaan bisa melepas paper; rank ganda saat menambah ke proyek review bersamaan (jarang).
 - [x] 4.6 Integrasi MCP: kunci per aplikasi (`mcp_keys`, hanya hash + prefiks disimpan, maks 10 aktif), endpoint `/api/mcp` (Streamable HTTP, stateless, batas 60/menit per kunci, 2000/hari per mahasiswa), 4 alat baca-saja (`search_theses`, `get_thesis`, `find_supervisors`, `topic_stats`), pemakaian per hari (`mcp_usage`), halaman `/integrasi-mcp` dengan panduan Claude Code/Desktop/Cursor.
   - [ ] Sisa: batas per IP untuk kunci palsu; cek URL produksi (`NEXT_PUBLIC_APP_URL`).
-- [ ] 4.7 Akun & onboarding
+- [x] 4.7 Akun & onboarding: tabel `user_profiles` (fakultas, prodi dari daftar katalog, angkatan, tahap TA, maks 5 minat), `/api/profile`, onboarding 3 langkah dengan pratinjau langsung (sekali, bisa dilewati), contoh pertanyaan Beranda mengikuti minat, profil satu baris di langkah menulis jawaban (bukan di pencarian), halaman `/akun` (Profil, Studi, Tampilan, Sesi).
+  - [ ] Sisa: filter prodi bawaan di pencarian (belum diminta DESIGN.md); `trustedOrigins` hanya :3000.
 
 ## Catatan
 
