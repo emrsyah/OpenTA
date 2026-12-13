@@ -134,6 +134,8 @@ export interface ReasonContext {
   lecturerTotal: number;
   /** Latest publication year in the catalog. */
   latestYear: number;
+  /** Relevance came from topic tags (canon topic), not from closeness to free text. */
+  tagged?: boolean;
   /** Projects of the signed-in user that contain theses this lecturer supervised. */
   projects?: Array<{ title: string; theses: number }>;
 }
@@ -142,14 +144,18 @@ export interface ReasonContext {
  * "Kenapa cocok": at most three lines, each a fact with its number. Nothing is said
  * that the row does not carry.
  */
-export function whyFits(ranked: Ranked<RankRow>, ctx: ReasonContext): string[] {
+export function whyFits(
+  ranked: Pick<Ranked<RankRow>, "row" | "similarityRank">,
+  ctx: ReasonContext,
+): string[] {
   const { row, similarityRank } = ranked;
   const out: string[] = [];
   if (row.relevant > 0) {
+    const what = ctx.tagged ? "bertopik utama ini" : "dekat dengan topik ini";
     out.push(
       row.relevant === row.thesisCount
-        ? `Semua ${fmt(row.thesisCount)} TA bimbingannya dekat dengan topik ini`
-        : `${fmt(row.relevant)} dari ${fmt(row.thesisCount)} TA bimbingannya dekat dengan topik ini`,
+        ? `Semua ${fmt(row.thesisCount)} TA bimbingannya ${what}`
+        : `${fmt(row.relevant)} dari ${fmt(row.thesisCount)} TA bimbingannya ${what}`,
     );
   }
   const project = ctx.projects?.[0];
