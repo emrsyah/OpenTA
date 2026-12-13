@@ -99,7 +99,13 @@ export function CreateKeyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      {/* Once the key is shown, only "Selesai" closes: a stray Esc or tap outside
+          would lose a key that can never be shown again. */}
+      <DialogContent
+        showCloseButton={!created}
+        onEscapeKeyDown={(e) => created && e.preventDefault()}
+        onInteractOutside={(e) => created && e.preventDefault()}
+      >
         {created ? (
           <>
             <DialogHeader>
@@ -305,10 +311,15 @@ export function ConfirmKeyDialog({
   // Keep the last key on screen while the dialog animates out (keyRow is null by then),
   // and start clean for each new key.
   const [shown, setShown] = useState(keyRow);
-  if (keyRow && keyRow.id !== shown?.id) {
-    setShown(keyRow);
-    setBusy(false);
-    setError(null);
+  const [wasOpen, setWasOpen] = useState(!!keyRow);
+  if (!!keyRow !== wasOpen) {
+    setWasOpen(!!keyRow);
+    if (keyRow) {
+      // Each opening starts clean, even for the same key after a failure.
+      setShown(keyRow);
+      setBusy(false);
+      setError(null);
+    }
   }
 
   const revoke = mode === "revoke";

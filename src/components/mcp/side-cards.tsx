@@ -84,7 +84,10 @@ export function ToolsCard({
               </label>
               <Select
                 value={String(current.id)}
-                onValueChange={(v) => setChosen(Number(v))}
+                onValueChange={(v) => {
+                  setChosen(Number(v));
+                  setError(null);
+                }}
               >
                 <SelectTrigger id={selectId} className="w-full">
                   <SelectValue />
@@ -186,7 +189,7 @@ function ChartToggle({
       onClick={() => onChange(!asTable)}
     >
       {asTable ? <ChartBarIcon /> : <TableIcon />}
-      {asTable ? "Chart" : "Tabel"}
+      {asTable ? "Grafik" : "Tabel"}
     </Button>
   );
 }
@@ -282,10 +285,10 @@ export function UsageCard({
           onValueChange={(v) => setRange(v as "14" | "30")}
           aria-label="Rentang waktu"
         >
-          <SegmentedItem value="14" className="pointer-coarse:h-9">
+          <SegmentedItem value="14" className="pointer-coarse:h-11">
             14 hari
           </SegmentedItem>
-          <SegmentedItem value="30" className="pointer-coarse:h-9">
+          <SegmentedItem value="30" className="pointer-coarse:h-11">
             30 hari
           </SegmentedItem>
         </Segmented>
@@ -298,7 +301,7 @@ export function UsageCard({
         ) : (
           <>
             <p className="flex items-baseline gap-1.5">
-              <span className="text-[18px] leading-6 font-medium text-ink-12 tabular-nums">
+              <span className="text-section font-medium text-ink-12 tabular-nums">
                 {fmt(data.total)}
               </span>
               <span className="text-meta text-ink-10">

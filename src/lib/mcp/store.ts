@@ -5,7 +5,7 @@
  * another's keys. Verification is one statement (lookup + last-used + rate limits),
  * because each round trip to the database region is expensive.
  */
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { mcpKeys, mcpUsage } from "@/db/schema/mcp";
 import { generateKey, hashKey, sameHash } from "./keys";
@@ -86,22 +86,30 @@ export async function createKey(
   userId: string,
   appLabel: string,
 ): Promise<CreateResult> {
-  const [{ n }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(mcpKeys)
-    .where(and(eq(mcpKeys.userId, userId), isNull(mcpKeys.revokedAt)));
-  if (n >= MAX_ACTIVE_KEYS) return { ok: false, reason: "limit" };
   const k = generateKey();
-  const [row] = await db
-    .insert(mcpKeys)
-    .values({
-      userId,
-      appLabel,
-      keyPrefix: k.prefix,
-      keyHash: k.hash,
-      tools: DEFAULT_TOOLS,
-    })
-    .returning(keyColumns);
+  // A per-student transaction lock keeps two parallel creates from both passing the limit.
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`mcp:create:${userId}`}))`,
+    );
+    const [{ n }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(mcpKeys)
+      .where(and(eq(mcpKeys.userId, userId), isNull(mcpKeys.revokedAt)));
+    if (n >= MAX_ACTIVE_KEYS) return null;
+    const [inserted] = await tx
+      .insert(mcpKeys)
+      .values({
+        userId,
+        appLabel,
+        keyPrefix: k.prefix,
+        keyHash: k.hash,
+        tools: DEFAULT_TOOLS,
+      })
+      .returning(keyColumns);
+    return inserted;
+  });
+  if (!row) return { ok: false, reason: "limit" };
   return { ok: true, key: toRow(row), plain: k.plain };
 }
 
@@ -224,6 +232,9 @@ export async function authenticate(plain: string): Promise<AuthResult> {
         limits: Array<{ key: string; count: number; start: string | number }>;
       }
     | undefined;
+  // The lookup is by SHA-256 of the key, so its timing reveals nothing about stored keys.
+  // The constant-time compare is defence in depth should the lookup ever change
+  // (a prefix lookup, a case-insensitive collation…).
   if (!row || !sameHash(row.key_hash, hash)) return { ok: false, status: 401 };
 
   const max: Record<string, { max: number; windowMs: number }> = {
@@ -283,16 +294,18 @@ export interface UsageRow {
   errors: number;
 }
 
+/** Today as YYYY-MM-DD in Asia/Jakarta, the same calendar `TODAY` buckets by. */
+export const jakartaToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(
+    new Date(),
+  );
+
 /** Usage of the student's keys over the last `days` days (today included). */
 export async function usageFor(
   userId: string,
-  keyIds: number[],
   days = 30,
 ): Promise<{ today: string; rows: UsageRow[] }> {
-  const [{ today }] = (await db.execute(
-    sql`select to_char(${TODAY}, 'YYYY-MM-DD') as today`,
-  )) as unknown as Array<{ today: string }>;
-  if (!keyIds.length) return { today, rows: [] };
+  const today = jakartaToday();
   const rows = await db
     .select({
       keyId: mcpUsage.keyId,
@@ -306,8 +319,7 @@ export async function usageFor(
     .where(
       and(
         eq(mcpKeys.userId, userId),
-        inArray(mcpUsage.keyId, keyIds),
-        gte(mcpUsage.day, sql`${TODAY} - ${days - 1}::int`),
+        gte(mcpUsage.day, sql`${today}::date - ${days - 1}::int`),
       ),
     )
     .orderBy(asc(mcpUsage.day));

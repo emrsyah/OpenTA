@@ -58,6 +58,8 @@ const createdDate = (iso: string) =>
     day: "numeric",
     month: "short",
     year: "numeric",
+    // Fixed zone so the server render and the browser agree on the day.
+    timeZone: "Asia/Jakarta",
   });
 
 export function McpPage({

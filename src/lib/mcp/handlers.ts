@@ -48,27 +48,45 @@ const SCOPE =
 const FROM_ABSTRACTS =
   "Methods, data, findings and key figures were extracted from abstracts; each figure is quoted from its abstract.";
 
-function escapeLike(value: string) {
-  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
-}
+/**
+ * Distinct `publisher` values (one per study programme) of thesis rows. A small list,
+ * so it is loaded once per instance per hour and matched in memory: a leading-wildcard
+ * ilike over the whole catalog on every filtered call would be a full scan each time.
+ */
+let publisherCache: { at: number; list: Promise<string[]> } | null = null;
+const PUBLISHER_TTL_MS = 60 * 60 * 1000;
 
-/** Raw `publisher` values whose name contains the programme text (thesis rows only). */
-async function publishersFor(program: string): Promise<string[]> {
-  const rows = await db
+function thesisPublishers(): Promise<string[]> {
+  if (publisherCache && Date.now() - publisherCache.at < PUBLISHER_TTL_MS) {
+    return publisherCache.list;
+  }
+  const list = db
     .selectDistinct({ publisher: catalog.publisher })
     .from(catalog)
     .where(
       and(
         isNotNull(catalog.publisher),
-        sql`${catalog.publisher} ilike ${`%${escapeLike(program)}%`}`,
         inArray(
           sql`${catalog.catalogType}::text`,
           catalogTypesFor(THESIS_KINDS, catalogType.enumValues),
         ),
       ),
     )
-    .limit(60);
-  return rows.flatMap((r) => (r.publisher ? [r.publisher] : []));
+    .then((rows) => rows.flatMap((r) => (r.publisher ? [r.publisher] : [])));
+  publisherCache = { at: Date.now(), list };
+  // A failed load must not stick for an hour.
+  list.catch(() => {
+    publisherCache = null;
+  });
+  return list;
+}
+
+/** Raw `publisher` values whose name contains the programme text (case-insensitive). */
+async function publishersFor(program: string): Promise<string[]> {
+  const needle = program.toLocaleLowerCase("id-ID");
+  return (await thesisPublishers())
+    .filter((p) => p.toLocaleLowerCase("id-ID").includes(needle))
+    .slice(0, 60);
 }
 
 interface FilterInput {
@@ -81,10 +99,15 @@ interface FilterInput {
 
 /** Tool filters → SearchFilters; null when the programme matches nothing. */
 async function toFilters(input: FilterInput): Promise<SearchFilters | null> {
+  // A reversed range (2024 → 2019) is read as the range the caller meant.
+  const [yearFrom, yearTo] =
+    input.year_from && input.year_to && input.year_from > input.year_to
+      ? [input.year_to, input.year_from]
+      : [input.year_from, input.year_to];
   const filters: SearchFilters = {
     kinds: input.kinds?.length ? input.kinds : THESIS_KINDS,
-    yearFrom: input.year_from,
-    yearTo: input.year_to,
+    yearFrom,
+    yearTo,
     supervisor: input.supervisor,
   };
   if (input.program) {

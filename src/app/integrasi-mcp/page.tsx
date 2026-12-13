@@ -10,8 +10,15 @@ export const metadata: Metadata = {
     "Pakai katalog TA Telkom University dari Claude, Cursor, atau aplikasi lain yang mendukung MCP",
 };
 
-/** The address clients connect to, from the request itself (works on any host/port). */
+/**
+ * The address students paste into their apps. In production it comes from the configured
+ * app URL, so a spoofed Host header cannot change it; in dev from the request (any port).
+ */
 function serverUrl(h: Headers) {
+  const configured = process.env.NEXT_PUBLIC_APP_URL;
+  if (process.env.NODE_ENV === "production" && configured) {
+    return new URL("/api/mcp", configured).toString();
+  }
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
   const proto =
     h.get("x-forwarded-proto")?.split(",")[0]?.trim() ??
@@ -27,12 +34,10 @@ export default async function IntegrasiMcpPage() {
   if (!session) {
     return <McpPage signedIn={false} serverUrl={serverUrl(h)} />;
   }
-  const keys = await listKeys(session.user.id);
-  const usage = await usageFor(
-    session.user.id,
-    keys.map((k) => k.id),
-    30,
-  );
+  const [keys, usage] = await Promise.all([
+    listKeys(session.user.id),
+    usageFor(session.user.id, 30),
+  ]);
   return (
     <McpPage
       signedIn

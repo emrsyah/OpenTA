@@ -2,10 +2,16 @@
 export const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
- * Browsers send Sec-Fetch-Site on every fetch. A mutating request from another site is
- * refused outright (on top of SameSite=Lax cookies and the JSON content type).
+ * Refuse mutating requests that could come from another site. Browsers send
+ * Sec-Fetch-Site on every fetch; on top of that, bodies must be JSON, which a plain HTML
+ * form cannot send, and the session cookie is SameSite=Lax.
  */
 export function crossSite(req: Request): boolean {
   const site = req.headers.get("sec-fetch-site");
-  return site !== null && site !== "same-origin" && site !== "none";
+  if (site !== null && site !== "same-origin" && site !== "none") return true;
+  if (req.method === "POST" || req.method === "PATCH") {
+    const type = req.headers.get("content-type") ?? "";
+    return !type.toLowerCase().startsWith("application/json");
+  }
+  return false;
 }
