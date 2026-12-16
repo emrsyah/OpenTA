@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import type * as React from "react";
 import { OnboardingGate } from "@/components/onboarding/onboarding-gate";
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { MobileTabBar } from "@/components/shell/mobile-tab-bar";
 import { ShellProvider, useShell } from "@/components/shell/shell-context";
 import { overlayClass } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,8 @@ import { cn } from "@/lib/utils";
  * App shell (DESIGN.md "Shell"): sidebar 256px on `ground`; the work panel floats
  * 8px from the window (top, right, bottom) with radius 8 and the panel edge.
  * Hidden sidebar (desktop): the panel keeps the same 8px inset on the left too.
- * Phone/tablet (<768px): no sidebar column; the same sidebar opens as a drawer from the left.
+ * Phone/tablet (<768px): no sidebar column; the sections sit in a bottom tab bar and the
+ * same sidebar (recent chats, MCP, account) opens as a drawer from the left.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -27,7 +29,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
   const { collapsed, mobileOpen, setMobileOpen } = useShell();
 
   return (
-    <div className="flex h-svh overflow-hidden bg-ground">
+    <div className="flex h-svh overflow-hidden bg-ground pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       {!collapsed && (
         <div className="hidden md:flex">
           <AppSidebar />
@@ -48,6 +50,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
         >
           {children}
         </div>
+        <MobileTabBar />
       </main>
 
       <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>

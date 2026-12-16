@@ -12,7 +12,7 @@ export default function Loading() {
         <Breadcrumb items={[{ label: "Jelajah" }]} />
       </TopBar>
       <div
-        className="@container flex-1 px-5 pb-10 md:px-6"
+        className="@container flex-1 px-5 pt-4 pb-10 md:px-6 md:pt-6"
         role="status"
         aria-busy
         aria-label="Memuat katalog"

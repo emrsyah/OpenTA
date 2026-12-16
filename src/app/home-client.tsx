@@ -18,6 +18,7 @@ import {
   TargetIcon,
 } from "@/components/icons";
 import { TopBar } from "@/components/shell/top-bar";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useProfile } from "@/hooks/use-profile";
 import { authClient, signInGoogle } from "@/lib/auth/client";
 import { stageLabel } from "@/lib/profile/options";
@@ -99,6 +100,8 @@ export function HomePage() {
   const studyContext = [profile?.programLabel, stageLabel(profile?.stage)]
     .filter(Boolean)
     .join(" · ");
+  // Phones dock the composer at the bottom, in thumb reach, like the thread's.
+  const phone = useMediaQuery("(max-width: 767px)");
   const [text, setText] = useState("");
   const [options, setOptions] = useState<AskOptions>(DEFAULT_ASK);
   const [sending, setSending] = useState(false);
@@ -140,7 +143,7 @@ export function HomePage() {
       toast.error("Masuk dulu untuk bertanya", {
         id: "auth-required",
         action: {
-          label: "Masuk dengan Google",
+          label: "Masuk",
           onClick: () => {
             toast.dismiss("auth-required");
             signInGoogle();
@@ -172,8 +175,8 @@ export function HomePage() {
   return (
     <>
       <TopBar />
-      <div className="flex-1 px-5 pt-6 pb-8 md:px-8 md:pt-16">
-        <div className="mx-auto flex w-full max-w-190 flex-col gap-6">
+      <div className="flex flex-1 flex-col px-5 pt-6 md:px-8 md:pt-16 md:pb-8">
+        <div className="mx-auto flex w-full max-w-190 flex-1 flex-col gap-6">
           <div className="flex flex-col gap-2">
             <h1 className="text-page text-ink-12 md:text-display">
               Mau cari referensi apa hari ini?
@@ -184,18 +187,24 @@ export function HomePage() {
             </p>
           </div>
 
-          <Composer
-            ref={inputRef}
-            text={text}
-            onTextChange={setText}
-            options={options}
-            onOptionsChange={setOptions}
-            onSubmit={submit}
-            busy={sending}
-          />
+          {/* Phone: last, pinned to the bottom of the screen; wider screens: under the title. */}
+          <div className="max-md:sticky max-md:bottom-0 max-md:z-10 max-md:order-last max-md:-mx-5 max-md:mt-auto max-md:bg-panel max-md:px-5 max-md:pt-2 max-md:pb-3">
+            <Composer
+              ref={inputRef}
+              text={text}
+              onTextChange={setText}
+              options={options}
+              onOptionsChange={setOptions}
+              onSubmit={submit}
+              busy={sending}
+              variant={phone ? "dock" : "page"}
+              placeholder={phone ? "Tanya soal topik TA kamu…" : undefined}
+            />
+          </div>
 
-          <Section title="Atau mulai dari tugas" className="pt-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          <Section title="Atau mulai dari tugas" className="md:pt-3">
+            {/* Phone: one swipeable row, so the examples stay on the first screen. */}
+            <div className="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-2.5 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
               {TASKS.map((task) =>
                 "href" in task ? (
                   <TaskCard key={task.title} task={task} href={task.href} />
@@ -239,7 +248,7 @@ export function HomePage() {
                 </span>
               ) : null
             }
-            className="gap-1 pt-2"
+            className="gap-1 pb-4 md:pt-2 md:pb-0"
           >
             <StarterExamples
               examples={examples}
@@ -301,14 +310,14 @@ function TaskCard({
       </span>
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="text-row font-medium text-ink-12">{task.title}</span>
-        <span className="truncate text-meta text-ink-10">
+        <span className="line-clamp-2 text-meta text-ink-10 sm:truncate">
           {task.description}
         </span>
       </span>
     </>
   );
   const className =
-    "focus-ring flex flex-row items-center gap-3 rounded-lg bg-raised p-3.5 text-left shadow-card transition-[background-color,scale] duration-150 ease-snappy hover:bg-control-hover motion-safe:active:scale-[0.99] sm:flex-col sm:items-start sm:gap-2.5";
+    "focus-ring flex w-40 shrink-0 snap-start flex-col items-start gap-2.5 rounded-lg bg-raised p-3.5 text-left shadow-card transition-[background-color,scale] duration-150 ease-snappy pointer-fine:hover:bg-control-hover motion-safe:active:scale-[0.99] sm:w-auto";
   return href ? (
     <Link href={href} className={className}>
       {body}

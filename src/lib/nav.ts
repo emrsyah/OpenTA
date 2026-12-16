@@ -10,6 +10,8 @@ import {
 
 export type NavItem = {
   label: string;
+  /** One word for the phone tab bar; the label when it already fits. */
+  short?: string;
   href: string;
   icon: IconComponent;
   /** False until the feature ships: hidden from the sidebar so it never links to a dead page. */
@@ -40,18 +42,21 @@ export const primaryNav: NavItem[] = [
   },
   {
     label: "Literatur review",
+    short: "Literatur",
     href: "/literatur-review",
     icon: FilesIcon,
     ready: true,
   },
   {
     label: "Jelajah katalog",
+    short: "Jelajah",
     href: "/jelajah",
     icon: CompassIcon,
     ready: true,
   },
   {
     label: "Dosen pembimbing",
+    short: "Dosen",
     href: "/dosen",
     icon: GraduationCapIcon,
     ready: true,
@@ -71,4 +76,13 @@ export const secondaryNav: NavItem[] = [
 export function isNavActive(item: NavItem, pathname: string): boolean {
   if (item.match) return item.match(pathname);
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+/**
+ * Phone tab bar: shown on a section's own page (`/`, `/jelajah`…), where the student
+ * moves between sections; hidden deeper in (a chat, a lecturer's page) where the page's
+ * own composer or actions own the bottom of the screen.
+ */
+export function isTabRoot(pathname: string): boolean {
+  return primaryNav.some((i) => i.ready && i.href === pathname);
 }
