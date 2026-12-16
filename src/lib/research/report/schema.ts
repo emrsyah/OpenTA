@@ -139,6 +139,43 @@ export const layoutBlockSchema = z.discriminatedUnion("type", [
 ]);
 export type LayoutBlock = z.infer<typeof layoutBlockSchema>;
 
+/** One paper's stored attributes (build.ts PaperAttributesRow), shipped so the page can re-slice. */
+const attributesRow = z.object({
+  researchType: z.string(),
+  problem: z.string(),
+  methods: z.array(z.string()),
+  dataSource: z.string().nullable(),
+  findings: z.string().nullable(),
+  keyFigures: z.array(
+    z.object({
+      metric: z.string(),
+      label: z.string(),
+      value: z.number(),
+      display: z.string(),
+      context: z.string().nullable(),
+      quote: z.string(),
+    }),
+  ),
+  keywords: z.array(z.string()),
+});
+
+/**
+ * The inputs of analyse() for the relevant papers only, so the browser computes exactly
+ * what the server computed (and more slices of it) without another request.
+ */
+export const datasetSchema = z.object({
+  /** By catalog id. */
+  attributes: z.record(z.string(), attributesRow),
+  supervisors: z.array(
+    z.object({
+      catalogId: z.number().int(),
+      name: z.string(),
+      total: z.number().int(),
+    }),
+  ),
+});
+export type Dataset = z.infer<typeof datasetSchema>;
+
 export const reportSchema = z.object({
   version: z.literal(REPORT_VERSION),
   run: z.object({
@@ -175,6 +212,13 @@ export const reportSchema = z.object({
    */
   headline: z.string().nullable().optional(),
   layout: z.array(layoutBlockSchema).nullable().optional(),
+  /**
+   * A generated page: an OpenUI Lang program (genui/catalog.ts) whose data blocks are
+   * resolved from `dataset`. "" while it is being composed; null when composing failed
+   * (the fixed layout answers). Absent on older reports.
+   */
+  program: z.string().nullable().optional(),
+  dataset: datasetSchema.nullable().optional(),
 });
 
 export type Report = z.infer<typeof reportSchema>;

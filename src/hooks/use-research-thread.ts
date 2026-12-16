@@ -47,6 +47,8 @@ export interface Turn {
   limited?: boolean;
   durationMs: number | null;
   startedAt: number;
+  /** The generated page while it streams: the model's program and the server's patches. */
+  ui?: { raw: string; patches: string[] };
 }
 
 /** A stored message as the server page passes it in. */
@@ -245,6 +247,49 @@ export function useResearchThread({
                   next[index] = { ...block, markdown };
                   return { ...t, report: { ...t.report, layout: next } };
                 });
+                break;
+              }
+              case "report_ui": {
+                const delta = String(event.delta ?? "");
+                update((t) => ({
+                  ...t,
+                  ui: {
+                    raw: (t.ui?.raw ?? "") + delta,
+                    patches: t.ui?.patches ?? [],
+                  },
+                }));
+                break;
+              }
+              case "report_ui_patch": {
+                const patch = String(event.patch ?? "");
+                update((t) => ({
+                  ...t,
+                  ui: {
+                    raw: t.ui?.raw ?? "",
+                    patches: [...(t.ui?.patches ?? []), patch],
+                  },
+                }));
+                break;
+              }
+              case "report_ui_reset":
+                update((t) => ({ ...t, ui: { raw: "", patches: [] } }));
+                break;
+              case "report_program": {
+                const program =
+                  typeof event.program === "string" ? event.program : null;
+                update((t) =>
+                  t.report
+                    ? {
+                        ...t,
+                        ui: undefined,
+                        report: {
+                          ...t.report,
+                          program,
+                          ...(program === null ? { dataset: null } : {}),
+                        },
+                      }
+                    : t,
+                );
                 break;
               }
               case "report_extra": {
