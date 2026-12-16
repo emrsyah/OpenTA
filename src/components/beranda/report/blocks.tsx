@@ -7,7 +7,12 @@
  */
 import Link from "next/link";
 import { memo, type ReactNode, useId, useState } from "react";
-import { ArrowRightIcon, ChartBarIcon, TableIcon } from "@/components/icons";
+import {
+  ArrowBendDownRightIcon,
+  ArrowRightIcon,
+  ChartBarIcon,
+  TableIcon,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,6 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Popover,
   PopoverContent,
@@ -41,12 +47,15 @@ export function ChartCard({
   description,
   chart,
   table,
+  action,
   className,
 }: {
   title: string;
   description: ReactNode;
   chart: ReactNode;
   table: ReactNode;
+  /** Controls next to the "Tabel" toggle (a generated page's slicers). */
+  action?: ReactNode;
   className?: string;
 }) {
   const [asTable, setAsTable] = useState(false);
@@ -55,7 +64,8 @@ export function ChartCard({
       <CardHeader>
         <CardTitle className="text-row">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
-        <CardAction>
+        <CardAction className="flex items-center gap-1">
+          {action}
           <Button
             variant="ghost"
             size="xs"
@@ -113,8 +123,11 @@ export function DataTable({
 
 export const KeyFigures = memo(function KeyFigures({
   figures,
+  detail,
 }: {
   figures: Report["figures"];
+  /** What a figure was counted from; makes the number open a popover. */
+  detail?: (figure: Report["figures"][number]) => ReactNode | null;
 }) {
   if (!figures.length) return null;
   return (
@@ -129,9 +142,7 @@ export const KeyFigures = memo(function KeyFigures({
             i >= 1 && "md:border-l-[0.5px]",
           )}
         >
-          <span className="text-page font-medium text-ink-12 tabular-nums">
-            {f.value}
-          </span>
+          <FigureValue value={f.value} detail={detail?.(f) ?? null} />
           <span
             className="truncate text-meta font-medium text-ink-11"
             title={f.label}
@@ -145,18 +156,62 @@ export const KeyFigures = memo(function KeyFigures({
   );
 });
 
+function FigureValue({ value, detail }: { value: string; detail: ReactNode }) {
+  if (!detail)
+    return (
+      <span className="text-page font-medium text-ink-12 tabular-nums">
+        {value}
+      </span>
+    );
+  return (
+    <Popover>
+      <PopoverTrigger className="focus-ring -mx-1 self-start rounded-sm px-1 text-page font-medium text-ink-12 tabular-nums underline decoration-line decoration-1 underline-offset-6 transition-[text-decoration-color] duration-150 ease-snappy hover:decoration-ink-10">
+        {value}
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="start" className="w-80">
+        {detail}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ── Methods: horizontal bars ─────────────────────────────────────────
 
 export const MethodBars = memo(function MethodBars({
   methods,
   title = "Metode yang dipakai",
   description = "Jumlah paper; satu paper bisa lebih dari satu metode",
+  focus = null,
+  onFocus,
 }: {
   methods: NonNullable<Report["methods"]>;
   title?: string;
   description?: ReactNode;
+  /** The highlighted method's label; the other bars fade. */
+  focus?: string | null;
+  /** Makes each bar a toggle that highlights its method across the page. */
+  onFocus?: (label: string) => void;
 }) {
   const max = Math.max(...methods.items.map((m) => m.count));
+  const row = (m: { label: string; count: number }) => (
+    <>
+      <span
+        className="w-31 shrink-0 truncate text-meta text-ink-11"
+        title={m.label}
+      >
+        {m.label}
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span
+          className="h-3.5 origin-left rounded-r-sm bg-viz-1 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-snappy"
+          style={{ width: `${(m.count / max) * 85}%` }}
+        />
+        <span className="text-meta font-medium text-ink-12 tabular-nums">
+          {m.count}
+        </span>
+      </span>
+    </>
+  );
   return (
     <ChartCard
       title={title}
@@ -164,22 +219,30 @@ export const MethodBars = memo(function MethodBars({
       chart={
         <ul className="flex flex-col gap-2.5">
           {methods.items.map((m) => (
-            <li key={m.label} className="flex items-center gap-3">
-              <span
-                className="w-31 shrink-0 truncate text-meta text-ink-11"
-                title={m.label}
-              >
-                {m.label}
-              </span>
-              <span className="flex min-w-0 flex-1 items-center gap-2">
-                <span
-                  className="h-3.5 rounded-r-sm bg-viz-1"
-                  style={{ width: `${(m.count / max) * 85}%` }}
-                />
-                <span className="text-meta font-medium text-ink-12 tabular-nums">
-                  {m.count}
-                </span>
-              </span>
+            <li
+              key={m.label}
+              className={cn(
+                "transition-opacity duration-150 ease-snappy",
+                focus && focus !== m.label && "opacity-40",
+              )}
+            >
+              {onFocus ? (
+                <button
+                  type="button"
+                  aria-pressed={focus === m.label}
+                  title={
+                    focus === m.label
+                      ? "Hapus sorotan"
+                      : `Sorot ${m.label} di seluruh jawaban`
+                  }
+                  onClick={() => onFocus(m.label)}
+                  className="focus-ring -mx-1 flex w-[calc(100%+0.5rem)] items-center gap-3 rounded-sm px-1 py-0.5 text-left transition-[background-color] duration-150 ease-snappy hover:bg-well aria-pressed:bg-well max-md:min-h-11"
+                >
+                  {row(m)}
+                </button>
+              ) : (
+                <span className="flex items-center gap-3">{row(m)}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -220,10 +283,12 @@ export const TrendColumns = memo(function TrendColumns({
   trend,
   title = "Tren per tahun",
   description,
+  action,
 }: {
   trend: NonNullable<Report["trend"]>;
   title?: string;
   description?: ReactNode;
+  action?: ReactNode;
 }) {
   const max = Math.max(1, ...trend.years.map((y) => y.a + y.b));
   const HEIGHT = 120;
@@ -238,6 +303,7 @@ export const TrendColumns = memo(function TrendColumns({
           ? `Paper per tahun, ${trend.seriesA.charAt(0).toLowerCase()}${trend.seriesA.slice(1)} dibanding yang lain`
           : "Jumlah paper per tahun")
       }
+      action={action}
       chart={
         <div className="flex flex-col gap-3">
           {split && (
@@ -261,7 +327,7 @@ export const TrendColumns = memo(function TrendColumns({
                     {total || ""}
                   </span>
                   <div
-                    className="flex w-full max-w-9 flex-col gap-0.5"
+                    className="flex w-full max-w-9 flex-col gap-0.5 motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-snappy"
                     style={{ height: (total / max) * HEIGHT }}
                     role="img"
                     aria-label={
@@ -272,14 +338,14 @@ export const TrendColumns = memo(function TrendColumns({
                   >
                     {y.a > 0 && (
                       <span
-                        className="w-full rounded-t-sm bg-viz-1"
+                        className="w-full rounded-t-sm bg-viz-1 motion-safe:transition-[flex-grow] motion-safe:duration-300 motion-safe:ease-snappy"
                         style={{ flexGrow: y.a }}
                       />
                     )}
                     {y.b > 0 && (
                       <span
                         className={cn(
-                          "w-full bg-viz-2",
+                          "w-full bg-viz-2 motion-safe:transition-[flex-grow] motion-safe:duration-300 motion-safe:ease-snappy",
                           y.a === 0 && "rounded-t-sm",
                         )}
                         style={{ flexGrow: y.b }}
@@ -330,8 +396,13 @@ function domain(values: number[]): [number, number] {
 
 export const MetricDotPlot = memo(function MetricDotPlot({
   metric,
+  highlight = null,
+  action,
 }: {
   metric: NonNullable<Report["metric"]>;
+  /** A method label whose row stays in full colour while the others fade. */
+  highlight?: string | null;
+  action?: ReactNode;
 }) {
   const [lo, hi] = domain(metric.rows.flatMap((r) => r.values));
   const x = (v: number) => `${((v - lo) / (hi - lo || 1)) * 100}%`;
@@ -347,12 +418,16 @@ export const MetricDotPlot = memo(function MetricDotPlot({
     <ChartCard
       title={`${metric.label} yang dilaporkan, per metode`}
       description={`${metric.papers} paper melaporkan ${metric.label.toLowerCase()}. Tiap titik satu paper; garis tegak = median.`}
+      action={action}
       chart={
         <div className="flex flex-col gap-1">
           {metric.rows.map((r) => (
             <div
               key={r.method}
-              className="flex h-9 items-center gap-3 border-b-[0.5px] border-line"
+              className={cn(
+                "flex h-9 items-center gap-3 border-b-[0.5px] border-line transition-opacity duration-150 ease-snappy",
+                highlight && highlight !== r.method && "opacity-40",
+              )}
             >
               <span
                 className="w-31 shrink-0 truncate text-meta text-ink-11"
@@ -365,7 +440,7 @@ export const MetricDotPlot = memo(function MetricDotPlot({
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: points of one row never reorder
                     key={i}
-                    className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-viz-1 ring-2 ring-raised"
+                    className="absolute top-1/2 size-2.5 -translate-1/2 rounded-full bg-viz-1 ring-2 ring-raised motion-safe:transition-[left] motion-safe:duration-300 motion-safe:ease-snappy"
                     style={{ left: x(v) }}
                   />
                 ))}
@@ -445,12 +520,23 @@ export const ComparisonTable = memo(function ComparisonTable({
   relevant,
   title = "Tabel perbandingan",
   columns = DEFAULT_COLUMNS,
+  dim,
+  selection,
+  action,
+  footer,
 }: {
   table: NonNullable<Report["table"]>;
   papers: ReportPaper[];
   relevant: number;
   title?: string;
   columns?: TableColumn[];
+  /** Rows to fade (e.g. papers without the highlighted method). */
+  dim?: (n: number) => boolean;
+  /** Adds a checkbox per row. */
+  selection?: { selected: ReadonlySet<number>; toggle: (n: number) => void };
+  action?: ReactNode;
+  /** Replaces the note under the table (e.g. what to do with the chosen rows). */
+  footer?: ReactNode;
 }) {
   const byN = new Map(papers.map((p) => [p.n, p]));
   const label: Record<TableColumn, string> = {
@@ -461,6 +547,7 @@ export const ComparisonTable = memo(function ComparisonTable({
     findings: "Temuan",
   };
   const head = ["Paper", ...columns.map((c) => label[c])];
+  const pick = selection ? 1 : 0;
   const cell = (
     c: TableColumn,
     r: (typeof table.rows)[number],
@@ -506,6 +593,7 @@ export const ComparisonTable = memo(function ComparisonTable({
         <CardDescription>
           {table.rows.length} dari {fmt(relevant)} paper
         </CardDescription>
+        {action && <CardAction>{action}</CardAction>}
       </CardHeader>
       <div className="overflow-x-auto">
         <table
@@ -516,12 +604,17 @@ export const ComparisonTable = memo(function ComparisonTable({
         >
           <thead>
             <tr className="h-9 border-y-[0.5px] border-line text-left">
+              {pick ? (
+                <th className="w-9 pl-5">
+                  <span className="sr-only">Pilih</span>
+                </th>
+              ) : null}
               {head.map((h, i) => (
                 <th
                   key={h}
                   className={cn(
                     "font-medium text-ink-12",
-                    i === 0 ? "pr-3 pl-5" : "pr-3",
+                    i === 0 ? (pick ? "pr-3 pl-2" : "pr-3 pl-5") : "pr-3",
                     i === head.length - 1 && "pr-5",
                   )}
                 >
@@ -537,9 +630,28 @@ export const ComparisonTable = memo(function ComparisonTable({
               return (
                 <tr
                   key={r.n}
-                  className="border-b-[0.5px] border-line align-top"
+                  className={cn(
+                    "border-b-[0.5px] border-line align-top transition-opacity duration-150 ease-snappy",
+                    selection?.selected.has(r.n)
+                      ? "bg-well"
+                      : dim?.(r.n) && "opacity-40",
+                  )}
                 >
-                  <td className="w-[38%] py-2.5 pr-3 pl-5">
+                  {selection && (
+                    <td className="py-3 pl-5">
+                      <Checkbox
+                        checked={selection.selected.has(r.n)}
+                        onCheckedChange={() => selection.toggle(r.n)}
+                        aria-label={`Pilih ${p.title}`}
+                      />
+                    </td>
+                  )}
+                  <td
+                    className={cn(
+                      "w-[38%] py-2.5 pr-3",
+                      selection ? "pl-2" : "pl-5",
+                    )}
+                  >
                     <p className="line-clamp-2 text-body font-medium text-ink-12">
                       {p.title}
                     </p>
@@ -564,12 +676,14 @@ export const ComparisonTable = memo(function ComparisonTable({
           </tbody>
         </table>
       </div>
-      <p className="px-5 text-tag text-ink-10">
-        Kolom diisi dari abstrak
-        {columns.includes("metric")
-          ? "; klik angka untuk melihat kutipannya."
-          : "."}
-      </p>
+      {footer ?? (
+        <p className="px-5 text-tag text-ink-10">
+          Kolom diisi dari abstrak
+          {columns.includes("metric")
+            ? "; klik angka untuk melihat kutipannya."
+            : "."}
+        </p>
+      )}
     </Card>
   );
 });
@@ -674,10 +788,15 @@ export const PaperCards = memo(function PaperCards({
   title,
   items,
   papers,
+  dim,
+  onDiscuss,
 }: {
   title: string;
   items: Array<{ n: number; finding: string | null }>;
   papers: ReportPaper[];
+  dim?: (n: number) => boolean;
+  /** Adds "Bahas paper ini" to each card. */
+  onDiscuss?: (paper: ReportPaper) => void;
 }) {
   const byN = new Map(papers.map((p) => [p.n, p]));
   const headingId = useId();
@@ -691,7 +810,13 @@ export const PaperCards = memo(function PaperCards({
           const p = byN.get(it.n);
           if (!p) return null;
           return (
-            <Card key={it.n} className="gap-2 p-4">
+            <Card
+              key={it.n}
+              className={cn(
+                "gap-2 p-4 transition-opacity duration-150 ease-snappy",
+                dim?.(it.n) && "opacity-40",
+              )}
+            >
               <p className="flex items-start gap-2.5">
                 <span className="mt-0.5 flex size-5.5 shrink-0 items-center justify-center rounded-full bg-control-selected text-tag font-medium text-ink-12 shadow-raised tabular-nums">
                   {p.n}
@@ -708,18 +833,31 @@ export const PaperCards = memo(function PaperCards({
                   {it.finding}
                 </p>
               )}
-              {p.accessLink && (
-                <Button
-                  variant="ghost"
-                  size="xs"
-                  className="-ml-2 self-start"
-                  asChild
-                >
-                  <Link href={p.accessLink} target="_blank" rel="noreferrer">
-                    <ArrowRightIcon />
-                    Buka paper
-                  </Link>
-                </Button>
+              {(p.accessLink || onDiscuss) && (
+                <div className="-ml-2 flex flex-wrap gap-1">
+                  {onDiscuss && (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => onDiscuss(p)}
+                    >
+                      <ArrowBendDownRightIcon />
+                      Bahas paper ini
+                    </Button>
+                  )}
+                  {p.accessLink && (
+                    <Button variant="ghost" size="xs" asChild>
+                      <Link
+                        href={p.accessLink}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <ArrowRightIcon />
+                        Buka paper
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               )}
             </Card>
           );

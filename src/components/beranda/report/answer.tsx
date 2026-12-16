@@ -1,7 +1,13 @@
 "use client";
 
-import { memo, type ReactNode, useEffect, useMemo, useState } from "react";
-import { Streamdown } from "streamdown";
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import {
   ArrowBendDownRightIcon,
   CaretDownIcon,
@@ -16,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { Turn } from "@/hooks/use-research-thread";
 import { reportBlocksFor } from "@/lib/research/answer-options";
+import { composeProgram } from "@/lib/research/report/genui/catalog";
 import type {
   LayoutBlock,
   Report,
@@ -34,7 +41,9 @@ import {
   SupervisorsCard,
   TrendColumns,
 } from "./blocks";
-import { type CitedRef, citeLabel, withCitations } from "./citations";
+import { type CitedRef, citeLabel } from "./citations";
+import { GeneratedPage } from "./genui/generated-page";
+import { Prose } from "./prose";
 import { ReferencesRow } from "./references";
 
 const ID = "id-ID";
@@ -322,80 +331,6 @@ function FailedAnswer({
   );
 }
 
-// ── Prose ────────────────────────────────────────────────────────────
-
-type MdProps = { children?: ReactNode };
-
-function proseComponents(papers: Map<number, CitedRef>) {
-  const cite = (c: ReactNode) => withCitations(c, papers);
-  return {
-    h1: ({ children }: MdProps) => (
-      <h2 className="mt-6 text-section font-medium text-ink-12">{children}</h2>
-    ),
-    h2: ({ children }: MdProps) => (
-      <h3 className="mt-6 mb-2 text-card-title font-medium text-ink-12 first:mt-0">
-        {children}
-      </h3>
-    ),
-    h3: ({ children }: MdProps) => (
-      <h4 className="mt-4 mb-1 text-row font-medium text-ink-12">{children}</h4>
-    ),
-    p: ({ children }: MdProps) => (
-      <p className="my-3 text-read text-ink-11 first:mt-0 last:mb-0">
-        {cite(children)}
-      </p>
-    ),
-    li: ({ children }: MdProps) => (
-      <li className="text-read text-ink-11">{cite(children)}</li>
-    ),
-    ul: ({ children }: MdProps) => (
-      <ul className="my-3 flex list-disc flex-col gap-1 pl-5 marker:text-ink-9">
-        {children}
-      </ul>
-    ),
-    ol: ({ children }: MdProps) => (
-      <ol className="my-3 flex list-decimal flex-col gap-1 pl-5 marker:text-ink-10">
-        {children}
-      </ol>
-    ),
-    strong: ({ children }: MdProps) => (
-      <span className="font-medium text-ink-12">{children}</span>
-    ),
-    td: ({ children }: MdProps) => (
-      <td className="border-b-[0.5px] border-line px-3 py-2 align-top text-meta text-ink-11">
-        {cite(children)}
-      </td>
-    ),
-    th: ({ children }: MdProps) => (
-      <th className="border-b-[0.5px] border-line px-3 py-2 text-left text-meta font-medium text-ink-12">
-        {children}
-      </th>
-    ),
-  };
-}
-
-const Prose = memo(function Prose({
-  text,
-  papers,
-  streaming,
-}: {
-  text: string;
-  papers: Map<number, CitedRef>;
-  streaming: boolean;
-}) {
-  const components = useMemo(() => proseComponents(papers), [papers]);
-  return (
-    <Streamdown
-      className="min-w-0 [&>*:first-child]:mt-0"
-      components={components}
-      isAnimating={streaming}
-      controls={false}
-    >
-      {text}
-    </Streamdown>
-  );
-});
-
 /** "# headline", the summary before the first "##", and the sections after it. */
 export function splitAnswer(text: string) {
   const trimmed = text.replace(/^\s+/, "");
@@ -511,6 +446,7 @@ export const Answer = memo(function Answer({
     [turn.report, turn.sources, turn.status, earlier],
   );
   const streaming = turn.status === "streaming";
+  const onAskPlain = useCallback((q: string) => onAsk(q), [onAsk]);
   const composed = report?.layout ?? null;
   const blocks: "all" | "table" | "none" =
     report && !composed ? reportBlocksFor(report.run.format) : "none";
@@ -535,6 +471,46 @@ export const Answer = memo(function Answer({
 
   if (streaming && !turn.text && !report) {
     return <ProgressCard steps={turn.steps} startedAt={startedAt} />;
+  }
+
+  const program =
+    report?.dataset && typeof report.program === "string"
+      ? turn.ui
+        ? composeProgram(turn.ui.raw, turn.ui.patches)
+        : report.program
+      : null;
+  if (program !== null && report) {
+    return (
+      <div className="flex flex-col gap-6">
+        {streaming ? (
+          <ProgressCard steps={turn.steps} startedAt={startedAt} />
+        ) : (
+          <RunSummary turn={turn} />
+        )}
+        <GeneratedPage
+          report={report}
+          program={program}
+          papers={papers}
+          streaming={streaming}
+          onAsk={onAskPlain}
+          onFill={onFill}
+        />
+        {turn.status === "failed" && (
+          <FailedAnswer
+            message={turn.error}
+            limited={turn.limited}
+            onRetry={() => onRetry(turn.id)}
+          />
+        )}
+        <AnswerFooter
+          turn={turn}
+          papers={papers}
+          isLast={isLast}
+          onAsk={onAsk}
+          onOpenReferences={onOpenReferences}
+        />
+      </div>
+    );
   }
 
   if (composed && report) {

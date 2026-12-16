@@ -7,8 +7,8 @@
  *   2. search    all queries in parallel, fused by rank           (catalog, no model)
  *   3. screen    model keeps the candidates that are on topic
  *   4. build     attributes + supervisors → report blocks          (SQL + pure code)
- *   5. compose   model streams a layout of blocks (compose.ts), each resolved from the
- *                data; BAB 2 and Sitasi use the plain writer. Gaps are proposed in
+ *   5. compose   model streams an OpenUI Lang page (genui/catalog.ts), each block checked
+ *                against the data; BAB 2 and Sitasi use the plain writer. Gaps are proposed in
  *                parallel and their counts recomputed from the data
  */
 import { generateText, Output, streamText } from "ai";
@@ -29,12 +29,9 @@ import {
 } from "./build";
 import {
   allowedNumbers,
-  blockSpecSchema,
-  composeSchema,
   composeSystem,
   cutSentences,
   dataText,
-  layoutMarkdown,
   paperLine,
   resolveBlock,
   unknownNumbers,
@@ -45,6 +42,14 @@ import {
   loadAttributes,
   loadSupervisors,
 } from "./data";
+import {
+  elementToSpec,
+  leafBlocks,
+  parseProgram,
+  programMarkdown,
+} from "./genui/catalog";
+import { createPageChecker } from "./genui/checker";
+import { packDataset } from "./genui/dataset";
 import type { LayoutBlock, Report, ReportExtra, ResearchStep } from "./schema";
 
 export type PipelineEvent =
@@ -58,6 +63,14 @@ export type PipelineEvent =
     }
   /** The text block being written grew. */
   | { type: "report_text"; index: number; markdown: string }
+  /** More of the generated page's program, as the model writes it. */
+  | { type: "report_ui"; delta: string }
+  /** A statement that replaces one the model wrote (a dropped or repaired block). */
+  | { type: "report_ui_patch"; patch: string }
+  /** The program streamed so far is void (it was fenced); start again from "". */
+  | { type: "report_ui_reset" }
+  /** The finished program, patches merged in. */
+  | { type: "report_program"; program: string | null }
   | { type: "answer_start" }
   | { type: "answer_token"; content: string }
   | { type: "report_extra"; extra: ReportExtra };
@@ -392,14 +405,16 @@ const REWRITE_SYSTEM =
   "You fix one paragraph block of an Indonesian research answer. Some numbers in it are not in DATA or the papers' Angka. Rewrite the block so every number comes from DATA or the papers, or drop the claim. Keep the [N] citations, the meaning and the length. Output only the rewritten Markdown.";
 
 /**
- * Stream the model's layout and turn it into blocks as each one completes. A text block is
- * shown while it is written; a data block appears once its settings are complete and its
- * data resolved. Blocks that cannot be resolved are dropped (and logged), never shown empty.
+ * Stream the model's page (an OpenUI Lang program, genui/catalog.ts) to the browser as it
+ * is written, and check every block once its statement is closed: a block whose data
+ * cannot be resolved, a repeat or one past the cap is dropped, and prose with numbers the
+ * data does not hold is rewritten once (then cut). Each fix is one replacement statement
+ * ("patch"), sent to the browser and merged into the stored program.
  */
 async function compose(
   input: PipelineInput,
   a: Analysis,
-): Promise<{ headline: string | null; layout: LayoutBlock[] }> {
+): Promise<{ headline: string | null; program: string; markdown: string }> {
   const check = allowedNumbers(a, [input.question]);
   const papers = a.papers
     .slice(0, WRITER_PAPERS)
@@ -410,7 +425,6 @@ async function compose(
     abortSignal: input.signal,
     temperature: 0.3,
     providerOptions: STRUCTURED_CALL.providerOptions,
-    output: Output.object({ schema: composeSchema }),
     system: await withStudent(composeSystem(input.format, input.depth), input),
     messages: [
       ...input.history
@@ -423,173 +437,91 @@ async function compose(
           `DATA:\n${data}`,
           papers.length
             ? `PAPERS:\n${papers.join("\n")}`
-            : "PAPERS: none. Answer with one text block saying the catalog has no thesis on this topic yet, and suggest broader words.",
+            : "PAPERS: none. Answer with one Text block saying the catalog has no thesis on this topic yet, and suggest broader words.",
         ].join("\n\n"),
       },
     ],
   });
 
-  let headline: string | null = null;
-  const layout: LayoutBlock[] = [];
-  /** Model block index → layout index (text blocks get theirs when they start). */
-  const slot = new Map<number, number>();
-  let finalised = 0;
-  const repairs: Promise<void>[] = [];
-  const publish = () =>
-    input.emit({ type: "report_layout", headline, layout: [...layout] });
-
-  const repair = async (at: number, markdown: string, bad: string[]) => {
-    let fixed = markdown;
-    try {
-      const { text } = await generateText({
-        model: getModel(),
-        ...STRUCTURED_CALL,
-        abortSignal: input.signal,
-        system: REWRITE_SYSTEM,
-        prompt: `Numbers not in the data: ${bad.join(", ")}\n\nDATA:\n${data}\n\nBLOCK:\n${markdown}`,
-      });
-      fixed = text.trim();
-    } catch (error) {
-      if (input.signal?.aborted) throw error;
-      console.error("[compose] rewrite failed:", error);
-    }
-    const still = unknownNumbers(fixed, check);
-    if (still.length) {
-      console.warn("[compose] cutting sentences with", still);
-      fixed = cutSentences(fixed, still);
-    }
-    const block = layout[at];
-    if (block?.type === "text") {
-      layout[at] = { ...block, markdown: fixed };
-      publish();
-    }
+  let raw = "";
+  let sent = 0;
+  let lastFlush = 0;
+  const flush = () => {
+    if (raw.length === sent) return;
+    input.emit({ type: "report_ui", delta: raw.slice(sent) });
+    sent = raw.length;
+    lastFlush = Date.now();
   };
 
-  const finalise = (i: number, raw: unknown) => {
-    const parsed = blockSpecSchema.safeParse(raw);
-    if (!parsed.success) {
-      console.warn("[compose] dropped malformed block", i, raw);
-      return dropSlot(i);
-    }
-    const spec = parsed.data;
-    if (spec.type === "text") {
-      const markdown = spec.markdown.trim();
-      if (!markdown) return dropSlot(i);
-      const block: LayoutBlock = {
-        type: "text",
-        heading: spec.heading?.trim() || null,
-        markdown,
-      };
-      const at = place(i, block);
-      if (at < 0) return;
-      const bad = unknownNumbers(markdown, check);
-      if (bad.length) {
-        console.warn("[compose] unknown numbers", bad);
-        repairs.push(repair(at, markdown, bad));
+  const checker = createPageChecker({
+    maxBlocks: MAX_BLOCKS[input.depth],
+    resolve: (spec) => resolveBlock(spec, a),
+    unknownNumbers: (markdown) => unknownNumbers(markdown, check),
+    repair: async (markdown, bad) => {
+      let text = markdown;
+      try {
+        const out = await generateText({
+          model: getModel(),
+          ...STRUCTURED_CALL,
+          abortSignal: input.signal,
+          system: REWRITE_SYSTEM,
+          prompt: `Numbers not in the data: ${bad.join(", ")}\n\nDATA:\n${data}\n\nBLOCK:\n${markdown}`,
+        });
+        text = out.text.trim();
+      } catch (error) {
+        if (input.signal?.aborted) throw error;
+        console.error("[compose] rewrite failed:", error);
       }
-      return;
-    }
-    // One data block per type: a repeat adds nothing the first one did not show.
-    if (layout.some((b) => b.type === spec.type)) {
-      console.warn("[compose] dropped repeated block", spec.type);
-      return;
-    }
-    const resolved = resolveBlock(spec, a);
-    if (!resolved.ok) {
-      console.warn("[compose] dropped block", spec.type, resolved.reason);
-      return;
-    }
-    place(i, resolved.block);
-  };
+      const still = unknownNumbers(text, check);
+      if (still.length) {
+        console.warn("[compose] cutting sentences with", still);
+        text = cutSentences(text, still);
+      }
+      return text;
+    },
+    // The patch must follow the statement it replaces: send the text first.
+    onPatch: (patch) => {
+      flush();
+      input.emit({ type: "report_ui_patch", patch });
+    },
+    warn: console.warn,
+  });
 
-  const place = (i: number, block: LayoutBlock) => {
-    const at = slot.get(i);
-    if (at === undefined) {
-      // The prompt asks for a compact page; the cap makes sure of it.
-      if (layout.length >= MAX_BLOCKS[input.depth]) return -1;
-      slot.set(i, layout.length);
-      layout.push(block);
-      publish();
-      return layout.length - 1;
-    }
-    layout[at] = block;
-    publish();
-    return at;
-  };
-
-  const dropSlot = (i: number) => {
-    const at = slot.get(i);
-    if (at === undefined) return;
-    layout.splice(at, 1);
-    slot.delete(i);
-    for (const [k, v] of slot) if (v > at) slot.set(k, v - 1);
-    publish();
-  };
-
-  let last: { headline?: string; blocks?: unknown[] } = {};
-  let lastText = 0;
   const t0 = Date.now();
-  let firstPartial = 0;
-  let partials = 0;
-  for await (const partial of result.partialOutputStream) {
-    partials++;
-    firstPartial ||= Date.now() - t0;
-    last = partial as typeof last;
-    if (partial.headline && partial.headline !== headline) {
-      // The headline is complete once blocks start.
-      if (partial.blocks?.length) {
-        headline = partial.headline.trim().slice(0, 140);
-        publish();
-      }
-    }
-    const blocks = (partial.blocks ?? []) as Array<Record<string, unknown>>;
-    // Every block before the last is complete.
-    while (finalised < blocks.length - 1) {
-      finalise(finalised, blocks[finalised]);
-      finalised++;
-    }
-    // The block being written: show its text as it grows.
-    const current = blocks[finalised];
-    if (current?.type === "text" && typeof current.markdown === "string") {
-      const now = Date.now();
-      if (now - lastText > 60) {
-        lastText = now;
-        const block: LayoutBlock = {
-          type: "text",
-          heading: typeof current.heading === "string" ? current.heading : null,
-          markdown: current.markdown,
-        };
-        const at = slot.get(finalised);
-        if (at === undefined) place(finalised, block);
-        else {
-          layout[at] = block;
-          input.emit({
-            type: "report_text",
-            index: at,
-            markdown: current.markdown,
-          });
-        }
-      }
-    }
+  let first = 0;
+  for await (const delta of result.textStream) {
+    first ||= Date.now() - t0;
+    raw += delta;
+    checker.update(raw);
+    if (Date.now() - lastFlush > 40) flush();
   }
-  if (!headline && last.headline) headline = last.headline.trim().slice(0, 140);
-  const blocks = (last.blocks ?? []) as unknown[];
-  while (finalised < blocks.length) {
-    finalise(finalised, blocks[finalised]);
-    finalised++;
+  // Models sometimes fence the program anyway.
+  const unfenced = raw.replace(/^\s*```[\w-]*\n/, "").replace(/\n```\s*$/, "");
+  if (unfenced !== raw) {
+    raw = unfenced;
+    sent = 0;
+    input.emit({ type: "report_ui_reset" });
   }
+  checker.update(raw, true);
+  flush();
   const streamed = Date.now() - t0;
-  await Promise.all(repairs);
+  const program = await checker.finish(raw);
+  const root = parseProgram(program).root;
+  const headline =
+    typeof root?.props.headline === "string"
+      ? root.props.headline.trim().slice(0, 140) || null
+      : null;
+  const stats = checker.stats();
   console.info(
-    `[compose] first ${firstPartial}ms, ${partials} partials, stream ${streamed}ms, rewrites ${repairs.length} ${Date.now() - t0 - streamed}ms, ${layout.length} blocks`,
+    `[compose] first ${first}ms, stream ${streamed}ms (${raw.length} chars), rewrites ${stats.rewrites} ${Date.now() - t0 - streamed}ms, ${stats.blocks} blocks, ${stats.dropped} dropped`,
   );
 
   // Never an empty page: fall back to the fixed layout's text answer.
-  if (!layout.some((b) => b.type === "text")) {
+  if (!leafBlocks(root).some((b) => elementToSpec(b)?.type === "text")) {
     throw new Error("composer returned no text block");
   }
-  publish();
-  return { headline, layout };
+  input.emit({ type: "report_program", program });
+  return { headline, program, markdown: programMarkdown(program) };
 }
 
 // ── Run ──────────────────────────────────────────────────────────────
@@ -703,8 +635,10 @@ export async function runReportPipeline(
   const analysis = analyse(buildInput);
   const report: Report = {
     ...buildReport(buildInput),
-    // An empty layout tells the client to wait for composed blocks, not draw the fixed page.
-    ...(COMPOSED[input.format] ? { layout: [], headline: null } : {}),
+    // An empty program tells the client to wait for the page, not draw the fixed layout.
+    ...(COMPOSED[input.format]
+      ? { program: "", headline: null, dataset: packDataset(buildInput) }
+      : {}),
   };
   const blocks = [
     report.methods,
@@ -727,18 +661,18 @@ export async function runReportPipeline(
   });
   step("write", "Menyusun jawaban", "active");
   let answer: string;
-  let composed: Pick<Report, "headline" | "layout"> = {};
+  let composed: Pick<Report, "headline" | "program" | "dataset"> = {};
   if (COMPOSED[input.format]) {
     try {
-      const { headline, layout } = await compose(input, analysis);
-      composed = { headline, layout };
-      answer = layoutMarkdown(headline, layout);
+      const { headline, program, markdown } = await compose(input, analysis);
+      composed = { headline, program };
+      answer = markdown;
     } catch (error) {
       if (input.signal?.aborted) throw error;
-      // The fixed layout still answers; the client drops the half-built one.
+      // The fixed layout still answers; the client drops the half-built page.
       console.error("[report] compose failed, using the fixed layout:", error);
-      input.emit({ type: "report_layout", headline: null, layout: null });
-      composed = { headline: null, layout: null };
+      input.emit({ type: "report_program", program: null });
+      composed = { headline: null, program: null, dataset: null };
       answer = await write(input, report, poolAttributes);
     }
   } else {
