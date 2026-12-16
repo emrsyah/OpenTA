@@ -12,12 +12,13 @@
  */
 
 import { generateText, type ModelMessage, stepCountIs, streamText } from "ai";
+import { getLatestReport } from "@/lib/db/conversations";
 import {
   DEPTH_BUDGET,
   FORMAT_INSTRUCTION,
 } from "@/lib/research/answer-options";
 import { runReportPipeline } from "@/lib/research/report/pipeline";
-import type { Report } from "@/lib/research/report/schema";
+import { parseReport, type Report } from "@/lib/research/report/schema";
 import { auditCitations } from "./citation-audit";
 import { getModel } from "./model";
 import { SYSTEM_PROMPT } from "./prompts/system";
@@ -75,6 +76,7 @@ async function answerWithReport(
   const format = opts.format ?? "otomatis";
   const history = opts.messages.slice(0, -1).filter((m) => m.content);
   const result = await runReportPipeline({
+    previous: await previousReport(opts),
     question: opts.question,
     history,
     scope: opts.scope ?? {},
@@ -95,6 +97,18 @@ async function answerWithReport(
     toolCalls: 0,
     report: result.report,
   };
+}
+
+/** The conversation's latest report, for a follow-up over its papers; null on any failure. */
+async function previousReport(opts: StreamChatOptions): Promise<Report | null> {
+  if (!opts.conversationId || opts.isIncognito || opts.messages.length < 2)
+    return null;
+  try {
+    return parseReport(await getLatestReport(opts.conversationId));
+  } catch (error) {
+    console.warn("[report] could not load the earlier report:", error);
+    return null;
+  }
 }
 
 // ── Quick path: tool-calling agent ───────────────────────────────────

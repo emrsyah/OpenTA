@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { conversations, messages } from "@/db/schema";
 
@@ -67,4 +67,20 @@ export async function deleteConversation(id: string, userId: string) {
     .returning();
 
   return result[0] || null;
+}
+
+/** The report of the conversation's latest answer that has one (a follow-up reuses its papers). */
+export async function getLatestReport(conversationId: string) {
+  const [row] = await db
+    .select({ report: messages.report })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.conversationId, conversationId),
+        isNotNull(messages.report),
+      ),
+    )
+    .orderBy(desc(messages.id))
+    .limit(1);
+  return row?.report ?? null;
 }
