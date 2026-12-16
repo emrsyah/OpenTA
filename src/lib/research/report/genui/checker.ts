@@ -2,8 +2,11 @@
  * Checks a generated page while the model writes it. Each block is checked once its
  * statement is closed: one that cannot be resolved from the data, a repeated data block or
  * one past the cap is dropped; prose with numbers the data does not hold is rewritten (by
- * the injected `repair`, then cut). Every fix is a replacement statement ("patch") that
- * the browser merges into what it renders and the server merges into what it stores.
+ * the injected `repair`, then cut). A chart the data cannot show as asked is first moved
+ * to its nearest variant that it can (`salvage`), and a page that ends without any chart
+ * gets one (`fallbackCharts`): the model alone leaves charts out too often. Every fix is a
+ * replacement statement ("patch") that the browser merges into what it renders and the
+ * server merges into what it stores.
  *
  * Pure apart from the injected callbacks, so the rules are tested without a model.
  */
@@ -33,9 +36,28 @@ export interface CheckerOptions {
   unknownNumbers: (markdown: string) => string[];
   /** Prose without those numbers; "" drops the block. */
   repair: (markdown: string, bad: string[]) => Promise<string>;
+  /** Props that turn an unresolvable data block into one that resolves, or null. */
+  salvage?: (
+    spec: Exclude<BlockSpec, { type: "text" }>,
+  ) => Record<string, unknown> | null;
+  /**
+   * Charts that resolve, best first, as calls (`Methods(6)`): the first whose type the
+   * page lacks is added after the opening text when the page ends without a chart.
+   */
+  fallbackCharts?: Array<{ type: BlockSpec["type"]; call: string }>;
   onPatch: (patch: string) => void;
   warn?: (...args: unknown[]) => void;
 }
+
+const CHARTS: ReadonlySet<string> = new Set([
+  "methods",
+  "trend",
+  "metric",
+  "research_types",
+]);
+
+/** Statement id of the chart the server adds; the model never writes it. */
+export const AUTO_CHART = "chart_auto";
 
 export function createPageChecker(opts: CheckerOptions) {
   const parser = createStreamingParser(promptLibrary.toJSONSchema(), "Page");
@@ -45,11 +67,16 @@ export function createPageChecker(opts: CheckerOptions) {
   const seen = new Set<string>();
   const dropped = new Set<string>();
   const fixed = new Map<string, string>();
+  /** Props merged into a block: a salvaged chart. */
+  const moved = new Map<string, Record<string, unknown>>();
   const kept: string[] = [];
   const repairs: Promise<void>[] = [];
 
   /** Rewrite statement `owner` from the latest parse, with drops and fixes applied. */
-  const patchOwner = (owner: string) => {
+  const patchOwner = (
+    owner: string,
+    edit: (blocks: ElementNode[]) => ElementNode[] = (b) => b,
+  ) => {
     const find = (el: ElementNode | null): ElementNode | null => {
       if (!el) return null;
       if (el.statementId === owner) return el;
@@ -67,12 +94,24 @@ export function createPageChecker(opts: CheckerOptions) {
           .map((c) => (c.statementId && c.statementId !== owner ? c : apply(c)))
           .filter((c): c is ElementNode => c !== null);
         if (el.typeName === "Row" && !blocks.length) return null;
-        return { ...el, props: { ...el.props, blocks } };
+        return {
+          ...el,
+          props: {
+            ...el.props,
+            blocks: el.statementId === owner ? edit(blocks) : blocks,
+          },
+        };
       }
-      const markdown = fixed.get(el.componentId ?? el.statementId ?? "");
-      return markdown === undefined
-        ? el
-        : { ...el, props: { ...el.props, markdown } };
+      const key = el.componentId ?? el.statementId ?? "";
+      const markdown = fixed.get(key);
+      return {
+        ...el,
+        props: {
+          ...el.props,
+          ...moved.get(key),
+          ...(markdown === undefined ? {} : { markdown }),
+        },
+      };
     };
     const el = find(parser.getResult().root);
     if (!el) return;
@@ -89,8 +128,12 @@ export function createPageChecker(opts: CheckerOptions) {
     };
     const spec = elementToSpec(el);
     if (!spec) return drop("malformed");
-    // The prompt asks for a compact page; the cap makes sure of it.
-    if (kept.length >= opts.maxBlocks) return drop("over the cap");
+    // The prompt asks for a compact page; the cap makes sure of it, except for the
+    // page's first chart: numbers are easier to see than to read.
+    const firstChart =
+      CHARTS.has(spec.type) && !kept.some((k) => CHARTS.has(k));
+    if (kept.length >= opts.maxBlocks && !firstChart)
+      return drop("over the cap");
     if (spec.type === "text") {
       const markdown = spec.markdown.trim();
       if (!markdown) return drop("empty");
@@ -111,8 +154,38 @@ export function createPageChecker(opts: CheckerOptions) {
     // One data block per type: a repeat adds nothing the first one did not show.
     if (kept.includes(spec.type)) return drop("repeated");
     const resolved = opts.resolve(spec);
-    if (!resolved.ok) return drop(resolved.reason);
+    if (!resolved.ok) {
+      const props = opts.salvage?.(spec) ?? null;
+      if (!props) return drop(resolved.reason);
+      warn("[compose] moved block", el.typeName, resolved.reason, props);
+      moved.set(id, props);
+      patchOwner(owner);
+    }
     kept.push(spec.type);
+  };
+
+  /** A page without any chart gets the best one the data has, after the opening text. */
+  const ensureChart = () => {
+    if (kept.some((k) => CHARTS.has(k))) return;
+    const pick = opts.fallbackCharts?.find((c) => !kept.includes(c.type));
+    if (!pick || !parser.getResult().root) return;
+    const line = `${AUTO_CHART} = ${pick.call}`;
+    patches.push(line);
+    opts.onPatch(line);
+    kept.push(pick.type);
+    const typeName = pick.call.slice(0, pick.call.indexOf("("));
+    patchOwner("root", (blocks) => {
+      const at = blocks.findIndex((b) => b.typeName === "Text") + 1;
+      const chart: ElementNode = {
+        type: "element",
+        typeName,
+        props: {},
+        statementId: AUTO_CHART,
+        componentId: AUTO_CHART,
+        partial: false,
+      };
+      return [...blocks.slice(0, at), chart, ...blocks.slice(at)];
+    });
   };
 
   return {
@@ -142,6 +215,7 @@ export function createPageChecker(opts: CheckerOptions) {
       await Promise.all(repairs);
       for (const e of parser.set(raw, true).meta.errors)
         warn("[compose] lang:", e.statementId ?? "", e.message);
+      ensureChart();
       try {
         return mergeStatements(raw, patches.join("\n"), "root");
       } catch (error) {

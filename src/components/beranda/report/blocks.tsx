@@ -6,7 +6,7 @@
  * Charts are plain HTML/CSS on the viz-* tokens: small, theme-aware, no chart library.
  */
 import Link from "next/link";
-import { memo, type ReactNode, useId, useState } from "react";
+import { Fragment, memo, type ReactNode, useId, useState } from "react";
 import {
   ArrowBendDownRightIcon,
   ArrowRightIcon,
@@ -60,7 +60,7 @@ export function ChartCard({
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <Card className={cn("min-w-0", className)}>
+    <Card className={cn("@container min-w-0", className)}>
       <CardHeader>
         <CardTitle className="text-row">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
@@ -131,20 +131,20 @@ export const KeyFigures = memo(function KeyFigures({
 }) {
   if (!figures.length) return null;
   return (
-    <Card className="grid grid-cols-2 gap-0 p-0 md:grid-cols-4">
+    <Card className="grid grid-cols-2 gap-0 p-0 @xl:grid-cols-4">
       {figures.map((f, i) => (
         <div
           key={f.label}
           className={cn(
             "flex min-w-0 flex-col gap-0.5 px-5 py-4",
             i % 2 === 1 && "border-l-[0.5px] border-line",
-            i >= 2 && "border-t-[0.5px] border-line md:border-t-0",
-            i >= 1 && "md:border-l-[0.5px]",
+            i >= 2 && "border-t-[0.5px] border-line @xl:border-t-0",
+            i >= 1 && "@xl:border-l-[0.5px]",
           )}
         >
           <FigureValue value={f.value} detail={detail?.(f) ?? null} />
           <span
-            className="truncate text-meta font-medium text-ink-11"
+            className="line-clamp-2 text-meta font-medium text-ink-11"
             title={f.label}
           >
             {f.label}
@@ -320,7 +320,7 @@ export const TrendColumns = memo(function TrendColumns({
               ]}
             />
           )}
-          <div className="flex items-end gap-2 border-b-[0.5px] border-line">
+          <div className="flex items-end gap-1 border-b-[0.5px] border-line @md:gap-2">
             {trend.years.map((y) => {
               const total = y.a + y.b;
               const Column = onYear && total ? "button" : "div";
@@ -379,18 +379,39 @@ export const TrendColumns = memo(function TrendColumns({
               );
             })}
           </div>
-          <div className="flex gap-2">
-            {trend.years.map((y) => (
-              <span
-                key={y.year}
-                className={cn(
-                  "min-w-0 flex-1 text-center text-tag tabular-nums",
-                  year === y.year ? "font-medium text-ink-12" : "text-ink-10",
-                )}
-              >
-                {y.year}
-              </span>
-            ))}
+          <div className="flex gap-1 @md:gap-2">
+            {trend.years.map((y, i) => {
+              const crowded = trend.years.length > 7;
+              // Narrow cards with many years: short labels, and every other one past 12.
+              const skip =
+                trend.years.length > 12 &&
+                i % 2 === 1 &&
+                i !== trend.years.length - 1 &&
+                year !== y.year;
+              return (
+                <span
+                  key={y.year}
+                  className={cn(
+                    "min-w-0 flex-1 text-center text-tag whitespace-nowrap tabular-nums",
+                    year === y.year ? "font-medium text-ink-12" : "text-ink-10",
+                  )}
+                >
+                  {crowded ? (
+                    <>
+                      <span
+                        className={cn("@lg:hidden", skip && "invisible")}
+                        aria-hidden
+                      >
+                        {`'${String(y.year).slice(2)}`}
+                      </span>
+                      <span className="sr-only @lg:not-sr-only">{y.year}</span>
+                    </>
+                  ) : (
+                    y.year
+                  )}
+                </span>
+              );
+            })}
           </div>
         </div>
       }
@@ -446,22 +467,28 @@ export const MetricDotPlot = memo(function MetricDotPlot({
       description={`${metric.papers} paper melaporkan ${metric.label.toLowerCase()}. Tiap titik satu paper; garis tegak = median.`}
       action={action}
       chart={
-        <div className="flex flex-col gap-1">
+        // Narrow cards put the method and median above a full-width track.
+        <div className="flex flex-col">
           {metric.rows.map((r) => (
             <div
               key={r.method}
               className={cn(
-                "flex h-9 items-center gap-3 border-b-[0.5px] border-line transition-opacity duration-150 ease-snappy",
+                "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b-[0.5px] border-line pt-2 transition-opacity duration-150 ease-snappy @md:grid-cols-[7.75rem_minmax(0,1fr)_3.5rem] @md:pt-0",
                 highlight && highlight !== r.method && "opacity-40",
               )}
             >
-              <span
-                className="w-31 shrink-0 truncate text-meta text-ink-11"
-                title={r.method}
-              >
+              <span className="truncate text-meta text-ink-11" title={r.method}>
                 {r.method}
               </span>
-              <div className="relative h-full min-w-0 flex-1">
+              <span className="text-right text-meta font-medium text-ink-12 tabular-nums @md:order-last">
+                {formatMetric(r.median, metric.unit)}
+              </span>
+              <div
+                className="relative col-span-2 mx-1.5 h-8 @md:col-span-1 @md:h-10"
+                role="img"
+                aria-label={`${r.method}: ${r.values.map((v) => formatMetric(v, metric.unit)).join(", ")}, median ${formatMetric(r.median, metric.unit)}`}
+              >
+                <span className="absolute inset-x-0 top-1/2 h-px bg-viz-track" />
                 {r.values.map((v, i) => (
                   <span
                     // biome-ignore lint/suspicious/noArrayIndexKey: points of one row never reorder
@@ -475,23 +502,20 @@ export const MetricDotPlot = memo(function MetricDotPlot({
                   style={{ left: x(r.median) }}
                 />
               </div>
-              <span className="w-14 shrink-0 text-right text-meta font-medium text-ink-12 tabular-nums">
-                {formatMetric(r.median, metric.unit)}
-              </span>
             </div>
           ))}
-          <div className="flex gap-3">
-            <span className="w-31 shrink-0" />
-            <div className="relative h-5 min-w-0 flex-1">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-x-3 @md:grid-cols-[7.75rem_minmax(0,1fr)_3.5rem]">
+            <span className="hidden @md:block" />
+            <div className="relative mx-1.5 h-6">
               {ticks.map((t, i) => (
                 <span
                   key={t}
                   className={cn(
-                    "absolute top-1 text-tag text-ink-10 tabular-nums",
+                    "absolute top-1.5 text-tag whitespace-nowrap text-ink-10 tabular-nums",
                     i === 0
-                      ? ""
+                      ? "-translate-x-1.5"
                       : i === 2
-                        ? "-translate-x-full"
+                        ? "-translate-x-[calc(100%-0.375rem)]"
                         : "-translate-x-1/2",
                   )}
                   style={{ left: x(t) }}
@@ -500,7 +524,6 @@ export const MetricDotPlot = memo(function MetricDotPlot({
                 </span>
               ))}
             </div>
-            <span className="w-14 shrink-0" />
           </div>
         </div>
       }
@@ -616,7 +639,7 @@ export const ComparisonTable = memo(function ComparisonTable({
     }
   };
   return (
-    <Card className="gap-3 px-0 pb-4">
+    <Card className="@container gap-3 px-0 pb-4">
       <CardHeader className="px-5">
         <CardTitle className="text-row">{title}</CardTitle>
         <CardDescription>
@@ -624,7 +647,54 @@ export const ComparisonTable = memo(function ComparisonTable({
         </CardDescription>
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <div className="overflow-x-auto">
+      {/* Narrow cards: one stacked row per paper instead of a table to scroll sideways. */}
+      <ul className="border-t-[0.5px] border-line @xl:hidden">
+        {table.rows.map((r) => {
+          const p = byN.get(r.n);
+          if (!p) return null;
+          return (
+            <li
+              key={r.n}
+              data-paper={r.n}
+              aria-current={active === r.n || undefined}
+              className={cn(
+                "flex scroll-mt-32 gap-3 border-b-[0.5px] border-line px-5 py-3 transition-opacity duration-150 ease-snappy",
+                "shadow-[inset_2px_0_0_transparent] aria-current:bg-well aria-current:shadow-[inset_2px_0_0_var(--color-ink-12)]",
+                selection?.selected.has(r.n)
+                  ? "bg-well"
+                  : active !== r.n && dim?.(r.n) && "opacity-40",
+              )}
+            >
+              {selection && (
+                <span className="-my-2.5 -ml-3 grid size-11 shrink-0 place-content-center">
+                  <Checkbox
+                    checked={selection.selected.has(r.n)}
+                    onCheckedChange={() => selection.toggle(r.n)}
+                    aria-label={`Pilih ${p.title}`}
+                  />
+                </span>
+              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex flex-col">
+                  <p className="text-body font-medium text-ink-12">{p.title}</p>
+                  <p className="text-tag text-ink-10">
+                    {citeLabel({ ...p, year: null })} · {p.kind}
+                  </p>
+                </div>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-meta">
+                  {columns.map((c) => (
+                    <Fragment key={c}>
+                      <dt className="text-ink-10">{label[c]}</dt>
+                      <dd className="min-w-0">{cell(c, r, p.year)}</dd>
+                    </Fragment>
+                  ))}
+                </dl>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto @xl:block">
         <table
           className={cn(
             "w-full text-meta",
@@ -839,7 +909,7 @@ export const PaperCards = memo(function PaperCards({
       <h2 id={headingId} className="text-card-title font-medium text-ink-12">
         {title}
       </h2>
-      <div className={cn("grid gap-3", items.length > 1 && "md:grid-cols-2")}>
+      <div className={cn("grid gap-3", items.length > 1 && "@xl:grid-cols-2")}>
         {items.map((it) => {
           const p = byN.get(it.n);
           if (!p) return null;
@@ -949,7 +1019,7 @@ export const ResearchGaps = memo(function ResearchGaps({
           isinya
         </p>
       </div>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 @2xl:grid-cols-3">
         {gaps.map((g) => (
           <Card key={g.title} className="gap-2 p-4">
             <p className="text-tag font-medium text-ink-10">

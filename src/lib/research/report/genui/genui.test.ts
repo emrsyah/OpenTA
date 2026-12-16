@@ -5,7 +5,7 @@ import {
   buildReport,
   type PaperAttributesRow,
 } from "../build";
-import { resolveBlock } from "../compose";
+import { fallbackCharts, resolveBlock, salvageChart } from "../compose";
 import { reportSchema } from "../schema";
 import {
   composeProgram,
@@ -167,9 +167,15 @@ describe("catalog", () => {
 });
 
 describe("page checker", () => {
-  async function run(program: string, chunk = 17, maxBlocks = 9) {
+  async function run(
+    program: string,
+    chunk = 17,
+    maxBlocks = 9,
+    extra: Partial<Parameters<typeof createPageChecker>[0]> = {},
+  ) {
     const patches: string[] = [];
     const checker = createPageChecker({
+      ...extra,
       maxBlocks,
       resolve: (spec) => resolveBlock(spec, analysis),
       unknownNumbers: (md) => (md.includes("999") ? ["999"] : []),
@@ -228,5 +234,60 @@ describe("page checker", () => {
     );
     expect(patches).toEqual(["r = Row([Methods(5)])"]);
     expect(specs.map((s) => s?.type)).toEqual(["text", "methods"]);
+  });
+
+  test("a chart the data cannot show as asked moves to the nearest one it can", async () => {
+    const { specs } = await run(
+      `root = Page("H", [a, r])\na = Text("x")\nr = Row([Methods(5), Metric("F1")])\n`,
+      17,
+      9,
+      { salvage: (spec) => salvageChart(spec, analysis) },
+    );
+    expect(specs.map((s) => s?.type)).toEqual(["text", "methods", "metric"]);
+    expect(specs[2]).toEqual({ type: "metric", metric: "akurasi" });
+  });
+
+  test("a page that ends without a chart gets one after the opening text", async () => {
+    const charts = fallbackCharts(
+      "Metode apa yang dipakai?",
+      analysis,
+      "otomatis",
+    );
+    expect(charts[0]).toEqual({ type: "methods", call: "Methods(6)" });
+    expect(
+      fallbackCharts("Akurasi terbaik?", analysis, "otomatis")[0]?.type,
+    ).toBe("metric");
+    expect(fallbackCharts("Metode apa?", analysis, "singkat")).toEqual([]);
+
+    const { specs, patches } = await run(
+      `root = Page("H", [a, p, b])\na = Text("x")\np = Papers("Baca", [1, 2])\nb = Text("y", "Lanjut")\n`,
+      17,
+      9,
+      { fallbackCharts: charts },
+    );
+    expect(patches[0]).toBe("chart_auto = Methods(6)");
+    expect(specs.map((s) => s?.type)).toEqual([
+      "text",
+      "methods",
+      "papers",
+      "text",
+    ]);
+
+    const withChart = await run(
+      `root = Page("H", [a, t])\na = Text("x")\nt = Trend()\n`,
+      17,
+      9,
+      { fallbackCharts: charts },
+    );
+    expect(withChart.patches).toEqual([]);
+  });
+
+  test("the page's first chart survives the cap", async () => {
+    const { specs } = await run(
+      `root = Page("H", [a, b, m, s])\na = Text("x")\nb = Text("y")\nm = Methods(5)\ns = Supervisors()\n`,
+      11,
+      2,
+    );
+    expect(specs.map((s) => s?.type)).toEqual(["text", "text", "methods"]);
   });
 });

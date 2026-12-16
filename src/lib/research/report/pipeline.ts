@@ -32,8 +32,10 @@ import {
   composeSystem,
   cutSentences,
   dataText,
+  fallbackCharts,
   paperLine,
   resolveBlock,
+  salvageChart,
   unknownNumbers,
 } from "./compose";
 import {
@@ -456,6 +458,8 @@ async function compose(
   const checker = createPageChecker({
     maxBlocks: MAX_BLOCKS[input.depth],
     resolve: (spec) => resolveBlock(spec, a),
+    salvage: (spec) => salvageChart(spec, a),
+    fallbackCharts: fallbackCharts(input.question, a, input.format),
     unknownNumbers: (markdown) => unknownNumbers(markdown, check),
     repair: async (markdown, bad) => {
       let text = markdown;

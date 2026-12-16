@@ -80,11 +80,11 @@ export const GeneratedPage = memo(function GeneratedPage({
   const targets = useMemo(
     () => ({
       active: paper,
-      has: (n: number) => !!root.current?.querySelector(`[data-paper="${n}"]`),
+      has: (n: number) => !!shown(root.current, n),
       show: (n: number | null) => {
         setPaper(n);
         if (n === null) return;
-        const el = root.current?.querySelector(`[data-paper="${n}"]`);
+        const el = shown(root.current, n);
         const reduce = window.matchMedia(
           "(prefers-reduced-motion: reduce)",
         ).matches;
@@ -176,3 +176,10 @@ export const GeneratedPage = memo(function GeneratedPage({
     </ReportPage>
   );
 });
+
+/** The paper's visible block (the table has a stacked twin for narrow widths). */
+function shown(root: HTMLElement | null, n: number): Element | undefined {
+  return [...(root?.querySelectorAll(`[data-paper="${n}"]`) ?? [])].find(
+    (el) => el.getClientRects().length > 0,
+  );
+}

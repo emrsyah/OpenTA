@@ -481,7 +481,7 @@ export const Answer = memo(function Answer({
       : null;
   if (program !== null && report) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="@container flex flex-col gap-6">
         {streaming ? (
           <ProgressCard steps={turn.steps} startedAt={startedAt} />
         ) : (
@@ -515,7 +515,7 @@ export const Answer = memo(function Answer({
 
   if (composed && report) {
     return (
-      <div className="flex flex-col gap-6">
+      <div className="@container flex flex-col gap-6">
         {streaming ? (
           <ProgressCard steps={turn.steps} startedAt={startedAt} />
         ) : (
@@ -551,7 +551,7 @@ export const Answer = memo(function Answer({
     : { headline: null, summary: "", body: turn.text };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6">
       {streaming ? (
         <ProgressCard steps={turn.steps} startedAt={startedAt} />
       ) : (
@@ -783,7 +783,7 @@ const ComposedLayout = memo(function ComposedLayout({
       )}
       {rows.map((r) =>
         r.nodes.length === 2 ? (
-          <div key={r.key} className="grid gap-4 md:grid-cols-2">
+          <div key={r.key} className="grid gap-4 @2xl:grid-cols-2">
             {r.nodes}
           </div>
         ) : (
@@ -806,7 +806,7 @@ const ReportCharts = memo(function ReportCharts({
     <>
       <KeyFigures figures={report.figures} />
       {pair > 0 && (
-        <div className={cn("grid gap-4", pair === 2 && "md:grid-cols-2")}>
+        <div className={cn("grid gap-4", pair === 2 && "@2xl:grid-cols-2")}>
           {report.methods && <MethodBars methods={report.methods} />}
           {report.trend && <TrendColumns trend={report.trend} />}
         </div>
@@ -839,7 +839,7 @@ const ReportDetails = memo(function ReportDetails({
         />
       )}
       {blocks === "all" && people > 0 && (
-        <div className={cn("grid gap-4", people === 2 && "md:grid-cols-2")}>
+        <div className={cn("grid gap-4", people === 2 && "@2xl:grid-cols-2")}>
           {report.supervisors && (
             <SupervisorsCard
               supervisors={report.supervisors}

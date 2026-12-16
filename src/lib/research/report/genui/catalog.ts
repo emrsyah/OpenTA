@@ -195,6 +195,11 @@ trend = Trend("CNN")
 metric = Metric("akurasi")
 why = Text("Akurasi tinggi CNN sebagian besar diukur di dataset kecil [7] ...", "Apa artinya untuk TA kamu")`;
 
+const EXAMPLE_NARROW = `root = Page("IndoBERT baru banyak dipakai sejak 2022", [answer, trend, papers])
+answer = Text("IndoBERT dipakai di 4 paper, semuanya terbit sejak 2022 [2][5] ...")
+trend = Trend("IndoBERT", "Kenapa IndoBERT baru populer belakangan?")
+papers = Papers("Paper IndoBERT yang paling dekat dengan topikmu", [2, 5, 9])`;
+
 // ── Mapping a parsed block to a spec ─────────────────────────────────
 
 const str = (v: unknown) => (typeof v === "string" ? v : null);
@@ -371,7 +376,7 @@ export function programMarkdown(program: string): string {
 export function genuiPrompt(rules: string, extra: string[]): string {
   return promptLibrary.prompt({
     preamble: rules,
-    examples: [EXAMPLE],
+    examples: [EXAMPLE, EXAMPLE_NARROW],
     additionalRules: [
       "Write one statement per block and reference it from Page or Row; never write a block inline.",
       "Strings use double quotes; escape quotes inside with a backslash. Write paragraphs inside one string separated by \\n\\n.",

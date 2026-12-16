@@ -92,7 +92,7 @@ function Pending({ kind }: { kind: "chart" | "figures" | "table" | "cards" }) {
   return (
     <Card className="gap-4" aria-hidden>
       {kind === "figures" ? (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 @xl:grid-cols-4">
           {["a", "b", "c", "d"].map((k) => (
             <div key={k} className="flex flex-col gap-2">
               <Skeleton className="h-7 w-14" />
@@ -259,7 +259,7 @@ function Row({ props, renderNode }: Props) {
     <div
       className={cn(
         "grid items-start gap-4",
-        blocks.length > 1 && "md:grid-cols-2",
+        blocks.length > 1 && "@2xl:grid-cols-2",
       )}
     >
       {blocks.map((b, i) => (

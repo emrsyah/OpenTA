@@ -76,7 +76,9 @@ export type BlockSpec = z.infer<typeof blockSpecSchema>;
 const COMPOSE_RULES = `You compose the answer page for an Indonesian university student from blocks, over a fixed set of Telkom University theses. Output only an OpenUI Lang program (no Markdown fences, no prose around it).
 
 How to choose:
-- Different questions need different pages. Pick only the blocks that answer this question; a block is not used because it exists. A narrow question may need just one or two text blocks; a broad overview may need six or seven blocks.
+- Different questions need different pages. Pick the blocks that answer this question; a block is not used because it exists. A broad overview may need six or seven blocks.
+- Show, then tell. Unless the student asked for a short answer, every page has at least one chart (Methods, Trend, Metric or ResearchTypes) that shows the answer's key numbers, placed right after the opening text. Pick the chart that matches the question: which method → Methods; best result or accuracy → Metric; trend or popularity → Trend. When DATA lists counts per method or per year, a chart shows them; never list those counts in prose instead.
+- Put two half-width charts in a Row when they follow each other.
 - Order blocks as the student reads: the direct answer first, then the evidence, then what to do next.
 - Never use the same data block type twice. Use a data block only when DATA has what it needs (e.g. no metric block without METRICS rows).
 - After a data block, add a text block only when it says something the block cannot: why, what it means for the student's thesis, a caveat. Never a text block that only introduces the next block ("berikut paper yang bisa kamu baca").
@@ -306,6 +308,61 @@ export function resolveBlock(
         ? { ok: true, block: { type: "gaps" } }
         : fail("too few papers for gaps");
   }
+}
+
+/** A chart the data cannot show as asked → props for its nearest variant it can, or null. */
+export function salvageChart(
+  spec: Exclude<BlockSpec, { type: "text" }>,
+  a: Analysis,
+): Record<string, unknown> | null {
+  if (spec.type === "trend" && spec.split_by_method && a.trend(null))
+    return { split: null };
+  if (spec.type === "metric") {
+    const other = a.metrics.find((m) => a.metric(m.key));
+    return other ? { metric: other.key } : null;
+  }
+  return null;
+}
+
+const ASKS_RESULTS =
+  /akurasi|f1|presisi|recall|auc|terbaik|paling bagus|performa|hasil/i;
+const ASKS_TREND = /tren|tahun|populer|perkembangan|makin|sekarang|terbaru/i;
+
+/**
+ * Charts this paper set can show, best first for the question: what the page adds when
+ * the model wrote none. Empty for a short answer or a set too small to chart.
+ */
+export function fallbackCharts(
+  question: string,
+  a: Analysis,
+  format: AnswerFormat,
+): Array<{ type: BlockSpec["type"]; call: string }> {
+  if (format === "singkat" || a.papers.length < 3) return [];
+  const metric = a.metrics.find((m) => a.metric(m.key));
+  const options = [
+    metric && { type: "metric" as const, call: `Metric("${metric.key}")` },
+    resolveBlock({ type: "trend", split_by_method: null }, a).ok && {
+      type: "trend" as const,
+      call: "Trend()",
+    },
+    resolveBlock({ type: "methods", limit: 6 }, a).ok && {
+      type: "methods" as const,
+      call: "Methods(6)",
+    },
+    a.researchTypes && {
+      type: "research_types" as const,
+      call: "ResearchTypes()",
+    },
+  ].filter((o) => !!o);
+  const first = ASKS_RESULTS.test(question)
+    ? "metric"
+    : ASKS_TREND.test(question)
+      ? "trend"
+      : "methods";
+  return [
+    ...options.filter((o) => o.type === first),
+    ...options.filter((o) => o.type !== first),
+  ];
 }
 
 // ── The number check ─────────────────────────────────────────────────
