@@ -17,6 +17,16 @@ export interface PageContext {
   /** A method label highlighted across the page ("Sorot"), or null. */
   focus: string | null;
   setFocus: (label: string | null) => void;
+  /** A year highlighted from the trend chart, or null. */
+  year: number | null;
+  setYear: (year: number | null) => void;
+  /** The analysis of the highlighted year's papers only (null without a year). */
+  yearAnalysis: Analysis | null;
+  /** The paper a citation chip points at, or null. */
+  paper: number | null;
+  setPaper: (n: number | null) => void;
+  /** Papers outside the highlighted method and year: shown faded. */
+  dimmed: (n: number) => boolean;
   /** Paper numbers that use a method, by its label. */
   papersWith: (label: string) => ReadonlySet<number>;
   onAsk: (question: string) => void;

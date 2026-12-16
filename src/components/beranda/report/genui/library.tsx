@@ -165,10 +165,13 @@ function MenuChip({ label, icon }: { label: string; icon?: ReactNode }) {
 // ── Layout ───────────────────────────────────────────────────────────
 
 function Page({ props, renderNode }: Props) {
-  const { focus, setFocus, papersWith, report } = usePage();
+  const ctx = usePage();
+  const { focus, setFocus, year, setYear, paper, setPaper, report, dimmed } =
+    ctx;
   const blocks = Array.isArray(props.blocks) ? props.blocks : [];
   const headline = typeof props.headline === "string" ? props.headline : "";
-  const focused = focus ? papersWith(focus).size : 0;
+  const shown = report.papers.filter((p) => !dimmed(p.n)).length;
+  const cited = paper === null ? undefined : ctx.papers.get(paper);
   return (
     <>
       {headline && (
@@ -176,26 +179,31 @@ function Page({ props, renderNode }: Props) {
           {headline}
         </h2>
       )}
-      {focus && (
+      {(focus || year !== null || cited) && (
         <div
           aria-live="polite"
-          className="-mb-2 flex flex-wrap items-center gap-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
+          className="sticky top-18 z-10 -mb-2 flex flex-wrap items-center gap-2 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150"
         >
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-well pr-1 pl-2.5 text-meta text-ink-11">
-            Disorot:
-            <span className="font-medium text-ink-12">{focus}</span>
-            <span className="text-ink-10">
-              · {focused} dari {report.run.relevant} paper
+          {focus && (
+            <Highlight label="Metode" onClear={() => setFocus(null)}>
+              {focus}
+            </Highlight>
+          )}
+          {year !== null && (
+            <Highlight label="Tahun" onClear={() => setYear(null)}>
+              {year}
+            </Highlight>
+          )}
+          {(focus || year !== null) && (
+            <span className="text-meta text-ink-10 tabular-nums">
+              {shown} dari {report.run.relevant} paper
             </span>
-            <button
-              type="button"
-              aria-label="Hapus sorotan"
-              onClick={() => setFocus(null)}
-              className="focus-ring relative grid size-5 place-content-center rounded-sm text-ink-10 transition-colors duration-150 ease-snappy after:absolute after:-inset-2 hover:text-ink-12"
-            >
-              <XIcon className="size-3" />
-            </button>
-          </span>
+          )}
+          {cited && (
+            <Highlight label="Paper" onClear={() => setPaper(null)}>
+              {citeLabel(cited)}
+            </Highlight>
+          )}
         </div>
       )}
       {blocks.map((b, i) => {
@@ -204,6 +212,32 @@ function Page({ props, renderNode }: Props) {
         return <Reveal key={id}>{renderNode(b)}</Reveal>;
       })}
     </>
+  );
+}
+
+/** One highlight in the bar under the headline, with its own ×. */
+function Highlight({
+  label,
+  onClear,
+  children,
+}: {
+  label: string;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-control-raised pr-1 pl-2.5 text-meta text-ink-10 shadow-raised">
+      {label}
+      <span className="font-medium text-ink-12">{children}</span>
+      <button
+        type="button"
+        aria-label={`Hapus sorotan ${label.toLowerCase()}`}
+        onClick={onClear}
+        className="focus-ring relative grid size-5 place-content-center rounded-sm text-ink-10 transition-colors duration-150 ease-snappy after:absolute after:-inset-2 hover:text-ink-12"
+      >
+        <XIcon className="size-3" />
+      </button>
+    </span>
   );
 }
 
@@ -385,13 +419,27 @@ function Figures({ props }: Props) {
 
 function Methods({ props }: Props) {
   const block = useResolved<"methods">("Methods", props);
-  const { focus, setFocus } = usePage();
+  const { focus, setFocus, year, yearAnalysis } = usePage();
   if (!block) return <Pending kind="chart" />;
+  // With a year highlighted, the same methods recounted over that year's papers.
+  const items = yearAnalysis
+    ? block.items.map((m) => ({
+        label: m.label,
+        count:
+          yearAnalysis.methodCounts.find(
+            (c) => c.key === yearAnalysis.methodKey(m.label),
+          )?.count ?? 0,
+      }))
+    : block.items;
   return (
     <WithAsk ask={props.ask}>
       <MethodBars
-        methods={{ items: block.items }}
-        description="Klik metode untuk menyorotnya di seluruh jawaban"
+        methods={{ items }}
+        description={
+          yearAnalysis
+            ? `Jumlah paper tahun ${year}; satu paper bisa lebih dari satu metode`
+            : "Klik metode untuk menyorotnya di seluruh jawaban"
+        }
         focus={focus}
         onFocus={(label) => setFocus(focus === label ? null : label)}
       />
@@ -401,7 +449,7 @@ function Methods({ props }: Props) {
 
 function Trend({ props }: Props) {
   const block = useResolved<"trend">("Trend", props);
-  const { analysis, focus, setFocus } = usePage();
+  const { analysis, focus, setFocus, year, setYear } = usePage();
   /** undefined: follow the model's split; null: no split. */
   const [own, setOwn] = useState<string | null | undefined>(undefined);
   const modelSplit = typeof props.split === "string" ? props.split : null;
@@ -419,6 +467,8 @@ function Trend({ props }: Props) {
     <WithAsk ask={props.ask}>
       <TrendColumns
         trend={trend}
+        year={year}
+        onYear={(y) => setYear(year === y ? null : y)}
         action={
           options.length > 0 && (
             <DropdownMenu>
@@ -505,14 +555,13 @@ const COLUMN_LABEL: Record<(typeof TABLE_COLUMNS)[number], string> = {
 
 function Table({ props }: Props) {
   const block = useResolved<"table">("Table", props);
-  const { report, focus, papersWith, onAsk, papers } = usePage();
+  const { report, dimmed, paper, onAsk, papers } = usePage();
   const [columns, setColumns] = useState<Array<
     (typeof TABLE_COLUMNS)[number]
   > | null>(null);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   if (!block) return <Pending kind="table" />;
   const shown = columns ?? block.columns;
-  const using = focus ? papersWith(focus) : null;
   const chosen = [...selected].sort((a, b) => a - b);
   const compare = () => {
     const names = chosen
@@ -532,7 +581,8 @@ function Table({ props }: Props) {
         relevant={report.run.relevant}
         title={block.title}
         columns={shown}
-        dim={using ? (n) => !using.has(n) : undefined}
+        dim={dimmed}
+        active={paper}
         selection={{
           selected,
           toggle: (n) =>
@@ -606,15 +656,15 @@ function Table({ props }: Props) {
 
 function Papers({ props }: Props) {
   const block = useResolved<"papers">("Papers", props);
-  const { report, focus, papersWith, onAsk } = usePage();
+  const { report, dimmed, paper, onAsk } = usePage();
   if (!block) return <Pending kind="cards" />;
-  const using = focus ? papersWith(focus) : null;
   return (
     <PaperCards
       title={block.title}
       items={block.items}
       papers={report.papers}
-      dim={using ? (n) => !using.has(n) : undefined}
+      dim={dimmed}
+      active={paper}
       onDiscuss={(p) =>
         onAsk(
           `Jelaskan lebih dalam paper "${p.title}" (${citeLabel(p)}): masalah, metode, data, hasil, dan apa yang bisa kulanjutkan.`,

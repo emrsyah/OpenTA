@@ -1,10 +1,11 @@
 "use client";
 
 import { type ParseResult, Renderer } from "@openuidev/react-lang";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { analyse } from "@/lib/research/report/build";
 import { unpackAnalysis } from "@/lib/research/report/genui/dataset";
 import type { Report } from "@/lib/research/report/schema";
-import type { CitedRef } from "../citations";
+import { CitationTargets, type CitedRef } from "../citations";
 import { methodIndex, type PageContext, ReportPage } from "./context";
 import { reportLibrary } from "./library";
 
@@ -54,6 +55,54 @@ export const GeneratedPage = memo(function GeneratedPage({
     [analysis],
   );
   const [focus, setFocus] = useState<string | null>(null);
+  const [year, setYear] = useState<number | null>(null);
+  const [paper, setPaper] = useState<number | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  // Same analyse() over the year's papers: every recount stays computed, never estimated.
+  const yearAnalysis = useMemo(() => {
+    if (!analysis || year === null) return null;
+    const { input } = analysis;
+    return analyse({
+      ...input,
+      papers: input.papers.filter((p) => p.year === year),
+    });
+  }, [analysis, year]);
+  const dimmed = useCallback(
+    (n: number) => {
+      if (!analysis) return false;
+      if (focus && !papersWith(focus).has(n)) return true;
+      if (year !== null)
+        return analysis.papers.find((p) => p.n === n)?.year !== year;
+      return false;
+    },
+    [analysis, focus, year, papersWith],
+  );
+  const targets = useMemo(
+    () => ({
+      active: paper,
+      has: (n: number) => !!root.current?.querySelector(`[data-paper="${n}"]`),
+      show: (n: number | null) => {
+        setPaper(n);
+        if (n === null) return;
+        const el = root.current?.querySelector(`[data-paper="${n}"]`);
+        const reduce = window.matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        // After the chip's card has closed and handed focus back, or that would undo it.
+        requestAnimationFrame(() =>
+          setTimeout(
+            () =>
+              el?.scrollIntoView({
+                block: "center",
+                behavior: reduce ? "auto" : "smooth",
+              }),
+            0,
+          ),
+        );
+      },
+    }),
+    [paper],
+  );
   const [summaryId, setSummaryId] = useState<string | null>(null);
   const onParseResult = useCallback(
     (r: ParseResult | null) => setSummaryId(summaryOf(r)),
@@ -80,6 +129,12 @@ export const GeneratedPage = memo(function GeneratedPage({
         summaryId,
         focus,
         setFocus,
+        year,
+        setYear,
+        yearAnalysis,
+        paper,
+        setPaper,
+        dimmed,
         papersWith,
         onAsk,
         onFill,
@@ -91,6 +146,10 @@ export const GeneratedPage = memo(function GeneratedPage({
       streaming,
       summaryId,
       focus,
+      year,
+      yearAnalysis,
+      paper,
+      dimmed,
       papersWith,
       onAsk,
       onFill,
@@ -100,16 +159,20 @@ export const GeneratedPage = memo(function GeneratedPage({
   if (!ctx || !program) return null;
   return (
     <ReportPage value={ctx}>
-      <Renderer.Root
-        response={program}
-        library={reportLibrary}
-        isStreaming={streaming}
-        onParseResult={onParseResult}
-        onError={onError}
-        publishObservability={false}
-      >
-        <Renderer.Content className="flex flex-col gap-6" />
-      </Renderer.Root>
+      <CitationTargets value={targets}>
+        <div ref={root} className="contents">
+          <Renderer.Root
+            response={program}
+            library={reportLibrary}
+            isStreaming={streaming}
+            onParseResult={onParseResult}
+            onError={onError}
+            publishObservability={false}
+          >
+            <Renderer.Content className="flex flex-col gap-6" />
+          </Renderer.Root>
+        </div>
+      </CitationTargets>
     </ReportPage>
   );
 });

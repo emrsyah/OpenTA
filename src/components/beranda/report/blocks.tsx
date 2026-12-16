@@ -284,11 +284,17 @@ export const TrendColumns = memo(function TrendColumns({
   title = "Tren per tahun",
   description,
   action,
+  year = null,
+  onYear,
 }: {
   trend: NonNullable<Report["trend"]>;
   title?: string;
   description?: ReactNode;
   action?: ReactNode;
+  /** The highlighted year; the other columns fade. */
+  year?: number | null;
+  /** Makes each column a toggle that highlights its year across the page. */
+  onYear?: (year: number) => void;
 }) {
   const max = Math.max(1, ...trend.years.map((y) => y.a + y.b));
   const HEIGHT = 120;
@@ -317,10 +323,27 @@ export const TrendColumns = memo(function TrendColumns({
           <div className="flex items-end gap-2 border-b-[0.5px] border-line">
             {trend.years.map((y) => {
               const total = y.a + y.b;
+              const Column = onYear && total ? "button" : "div";
               return (
-                <div
+                <Column
                   key={y.year}
-                  className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                  {...(Column === "button"
+                    ? {
+                        type: "button" as const,
+                        "aria-pressed": year === y.year,
+                        title:
+                          year === y.year
+                            ? "Hapus sorotan tahun"
+                            : `Sorot paper tahun ${y.year}`,
+                        onClick: () => onYear?.(y.year),
+                      }
+                    : {})}
+                  className={cn(
+                    "flex min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-t-sm transition-[opacity,background-color] duration-150 ease-snappy",
+                    Column === "button" &&
+                      "focus-ring hover:bg-well aria-pressed:bg-well",
+                    year !== null && year !== y.year && "opacity-40",
+                  )}
                   style={{ height: HEIGHT + 20 }}
                 >
                   <span className="text-tag font-medium text-ink-12 tabular-nums">
@@ -352,7 +375,7 @@ export const TrendColumns = memo(function TrendColumns({
                       />
                     )}
                   </div>
-                </div>
+                </Column>
               );
             })}
           </div>
@@ -360,7 +383,10 @@ export const TrendColumns = memo(function TrendColumns({
             {trend.years.map((y) => (
               <span
                 key={y.year}
-                className="min-w-0 flex-1 text-center text-tag text-ink-10 tabular-nums"
+                className={cn(
+                  "min-w-0 flex-1 text-center text-tag tabular-nums",
+                  year === y.year ? "font-medium text-ink-12" : "text-ink-10",
+                )}
               >
                 {y.year}
               </span>
@@ -521,6 +547,7 @@ export const ComparisonTable = memo(function ComparisonTable({
   title = "Tabel perbandingan",
   columns = DEFAULT_COLUMNS,
   dim,
+  active = null,
   selection,
   action,
   footer,
@@ -532,6 +559,8 @@ export const ComparisonTable = memo(function ComparisonTable({
   columns?: TableColumn[];
   /** Rows to fade (e.g. papers without the highlighted method). */
   dim?: (n: number) => boolean;
+  /** The paper a citation points at: its row is marked. */
+  active?: number | null;
   /** Adds a checkbox per row. */
   selection?: { selected: ReadonlySet<number>; toggle: (n: number) => void };
   action?: ReactNode;
@@ -630,11 +659,14 @@ export const ComparisonTable = memo(function ComparisonTable({
               return (
                 <tr
                   key={r.n}
+                  data-paper={r.n}
+                  aria-current={active === r.n || undefined}
                   className={cn(
                     "border-b-[0.5px] border-line align-top transition-opacity duration-150 ease-snappy",
+                    "scroll-mt-32 shadow-[inset_2px_0_0_transparent] aria-current:bg-well aria-current:shadow-[inset_2px_0_0_var(--color-ink-12)]",
                     selection?.selected.has(r.n)
                       ? "bg-well"
-                      : dim?.(r.n) && "opacity-40",
+                      : active !== r.n && dim?.(r.n) && "opacity-40",
                   )}
                 >
                   {selection && (
@@ -789,11 +821,13 @@ export const PaperCards = memo(function PaperCards({
   items,
   papers,
   dim,
+  active = null,
   onDiscuss,
 }: {
   title: string;
   items: Array<{ n: number; finding: string | null }>;
   papers: ReportPaper[];
+  active?: number | null;
   dim?: (n: number) => boolean;
   /** Adds "Bahas paper ini" to each card. */
   onDiscuss?: (paper: ReportPaper) => void;
@@ -812,9 +846,11 @@ export const PaperCards = memo(function PaperCards({
           return (
             <Card
               key={it.n}
+              data-paper={it.n}
+              aria-current={active === it.n || undefined}
               className={cn(
-                "gap-2 p-4 transition-opacity duration-150 ease-snappy",
-                dim?.(it.n) && "opacity-40",
+                "scroll-mt-32 gap-2 p-4 transition-[opacity,box-shadow] duration-150 ease-snappy aria-current:shadow-[0_0_0_2px_var(--color-ink-12)]",
+                active !== it.n && dim?.(it.n) && "opacity-40",
               )}
             >
               <p className="flex items-start gap-2.5">
@@ -876,7 +912,10 @@ export function PaperQuote({
   paper: ReportPaper | undefined;
 }) {
   return (
-    <figure className="flex flex-col gap-2 border-l-2 border-ink-9 py-0.5 pl-4">
+    <figure
+      data-paper={paper?.n}
+      className="scroll-mt-32 flex flex-col gap-2 border-l-2 border-ink-9 py-0.5 pl-4"
+    >
       <blockquote className="text-read text-ink-12">{text}</blockquote>
       {paper && (
         <figcaption className="text-meta text-ink-10">

@@ -3,8 +3,10 @@
 import {
   Children,
   cloneElement,
+  createContext,
   isValidElement,
   type ReactNode,
+  use,
   useEffect,
   useRef,
   useState,
@@ -109,14 +111,40 @@ function useHoverPopover() {
   };
 }
 
+/**
+ * Lets chips point into the page they sit on (a generated answer): the paper they cite is
+ * highlighted where the page shows it. Without a provider, chips only open their card.
+ */
+export const CitationTargets = createContext<{
+  /** The highlighted paper, whose chips show as selected. */
+  active: number | null;
+  /** Whether the page shows paper n somewhere to point at. */
+  has: (n: number) => boolean;
+  /** Highlight paper n where the page shows it (null clears). */
+  show: (n: number | null) => void;
+} | null>(null);
+
 /** DESIGN.md "Chip sitasi": 20px, radius 4, well, 12/500 ink-11; open = control-selected. */
 export function CitationChip({ paper }: { paper: CitedRef }) {
   const hover = useHoverPopover();
+  const targets = use(CitationTargets);
+  const active = targets?.active === paper.n;
+  // Set when the card closes to point at the paper: focus must not jump back to the chip.
+  const pointing = useRef(false);
   return (
     <Popover {...hover.root}>
       <PopoverTrigger
         {...hover.trigger}
-        className="focus-ring relative mx-0.5 inline-flex h-5 translate-y-[-1px] items-center rounded-sm bg-well px-1.5 align-middle text-tag font-medium whitespace-nowrap text-ink-11 transition-[background-color,color] duration-150 ease-snappy after:absolute after:-inset-x-1 after:-inset-y-3 hover:text-ink-12 data-[state=open]:bg-control-selected data-[state=open]:text-ink-12 data-[state=open]:shadow-raised pointer-fine:after:hidden"
+        onClick={(e) => {
+          hover.trigger.onClick(e);
+          // A mouse click (no card on click) points at the paper in the page instead.
+          if (e.defaultPrevented && targets?.has(paper.n)) {
+            hover.root.onOpenChange(false);
+            targets.show(active ? null : paper.n);
+          }
+        }}
+        data-active={active || undefined}
+        className="focus-ring relative mx-0.5 inline-flex h-5 translate-y-[-1px] items-center rounded-sm bg-well px-1.5 align-middle text-tag font-medium whitespace-nowrap text-ink-11 transition-[background-color,color] duration-150 ease-snappy after:absolute after:-inset-x-1 after:-inset-y-3 hover:text-ink-12 data-[state=open]:bg-control-selected data-[state=open]:text-ink-12 data-[state=open]:shadow-raised data-active:bg-control-selected data-active:text-ink-12 data-active:shadow-raised pointer-fine:after:hidden"
         aria-label={`Sumber ${paper.n}: ${paper.title}`}
       >
         {citeLabel(paper)}
@@ -127,6 +155,11 @@ export function CitationChip({ paper }: { paper: CitedRef }) {
         side="top"
         // Hovering must not pull focus out of the text; click and keyboard still move it in.
         onOpenAutoFocus={(e) => hover.state === "hover" && e.preventDefault()}
+        onCloseAutoFocus={(e) => {
+          if (!pointing.current) return;
+          pointing.current = false;
+          e.preventDefault();
+        }}
       >
         <p className="text-row font-medium text-ink-12">{paper.title}</p>
         <p className="text-meta text-ink-10">
@@ -149,6 +182,19 @@ export function CitationChip({ paper }: { paper: CitedRef }) {
             Buka di repositori
             <ArrowSquareOutIcon className="size-3" />
           </a>
+        )}
+        {targets?.has(paper.n) && (
+          <button
+            type="button"
+            onClick={() => {
+              pointing.current = true;
+              hover.root.onOpenChange(false);
+              targets.show(paper.n);
+            }}
+            className="focus-ring inline-flex min-h-8 items-center gap-1 self-start rounded-sm text-meta font-medium text-ink-12 underline decoration-line decoration-1 underline-offset-4 hover:decoration-ink-10"
+          >
+            Tunjukkan di jawaban
+          </button>
         )}
       </PopoverContent>
     </Popover>
