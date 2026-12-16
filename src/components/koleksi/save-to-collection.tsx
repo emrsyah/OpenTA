@@ -25,7 +25,7 @@ export function failed(what: string) {
 
 function askToSignIn() {
   toast.error("Masuk dulu untuk menyimpan", {
-    action: { label: "Masuk dengan Google", onClick: () => signInGoogle() },
+    action: { label: "Masuk", onClick: () => signInGoogle() },
   });
 }
 

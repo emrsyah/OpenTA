@@ -51,7 +51,7 @@ import {
   programMarkdown,
 } from "./genui/catalog";
 import { createPageChecker } from "./genui/checker";
-import { packDataset } from "./genui/dataset";
+import { packDataset, unpackAnalysis } from "./genui/dataset";
 import type { LayoutBlock, Report, ReportExtra, ResearchStep } from "./schema";
 
 export type PipelineEvent =
@@ -91,6 +91,11 @@ export interface PipelineInput {
    * only, never by planning or screening, so it cannot change which papers are found.
    */
   student?: Promise<string | null>;
+  /**
+   * The conversation's latest report: a follow-up about the same papers gets a new page
+   * over them without searching again.
+   */
+  previous?: Report | null;
 }
 
 /**
@@ -123,9 +128,9 @@ const WRITER_PAPERS = 30;
 
 const planSchema = z.object({
   mode: z
-    .enum(["report", "chat"])
+    .enum(["report", "followup", "chat"])
     .describe(
-      "report: the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview), including a follow-up that compares, counts, finds or goes deeper into papers, a follow-up that asks something new about the earlier topic ('siapa pembimbing topik ini', 'tahun berapa saja'), and a question asked again (answer it fresh). chat: greetings, questions about you, or a follow-up that only rephrases, explains, shortens or reformats the previous answer without new papers.",
+      "report (the default; when unsure, choose it): the user asks what Telkom University theses say about a topic (methods, results, trends, datasets, supervisors, gaps, a literature overview), a new topic, or something the earlier papers may not cover, and a question asked again (answer it fresh). followup: only when EARLIER PAPERS is yes and the question can be answered from those same papers: explain, compare, focus on one method or year, recommend which to read, what it means for the student's thesis, or redo the answer differently. chat: only greetings, thanks or acknowledgements ('oke', 'makasih'), and questions about you or how the tool works.",
     ),
   queries: z
     .array(z.string())
@@ -158,8 +163,8 @@ async function plan(input: PipelineInput) {
     abortSignal: input.signal,
     output: Output.object({ schema: planSchema }),
     system:
-      "You route questions for a thesis search tool over the Telkom University catalog. Decide the mode and write English search queries.",
-    prompt: `${recent ? `Conversation so far:\n${recent}\n\n` : ""}Question: ${input.question}`,
+      "You route questions for a thesis search tool over the Telkom University catalog. Decide the mode and write English search queries. Students expect an answer page with charts from real papers, so prefer report or followup over chat.",
+    prompt: `${recent ? `Conversation so far:\n${recent}\n\n` : ""}EARLIER PAPERS: ${input.previous?.dataset ? `yes, ${input.previous.papers.length} papers about "${input.previous.run.queries[0] ?? ""}"` : "no"}\n\nQuestion: ${input.question}`,
   });
   return {
     ...output,
@@ -532,6 +537,83 @@ async function compose(
 
 const ID = "id-ID";
 
+/**
+ * A follow-up over the papers of the conversation's latest report: the same paper set,
+ * recounted from its dataset, gets a new composed page for the new question. Null when
+ * there is no such report (older reports carry no dataset) or the format is not composed.
+ */
+async function followUpPage(
+  input: PipelineInput,
+): Promise<PipelineResult | null> {
+  const previous = input.previous;
+  if (!previous?.dataset || !COMPOSED[input.format]) return null;
+  const analysis = unpackAnalysis(previous);
+  if (!analysis?.papers.length) return null;
+  input.emit({
+    type: "research_step",
+    step: {
+      id: "reuse",
+      label: "Memakai paper dari jawaban sebelumnya",
+      status: "done",
+      detail: `${analysis.papers.length} paper`,
+    },
+  });
+  const report: Report = {
+    ...previous,
+    run: {
+      ...previous.run,
+      depth: input.depth,
+      format: input.format,
+      durationMs: null,
+    },
+    program: "",
+    headline: null,
+    followUps: null,
+  };
+  input.emit({ type: "report", report });
+  input.emit({
+    type: "research_step",
+    step: {
+      id: "write",
+      label: "Menyusun jawaban",
+      status: "active",
+      detail: null,
+    },
+  });
+  let answer: string;
+  let composed: Pick<Report, "headline" | "program" | "dataset">;
+  try {
+    const page = await compose(input, analysis);
+    composed = { headline: page.headline, program: page.program };
+    answer = page.markdown;
+  } catch (error) {
+    if (input.signal?.aborted) throw error;
+    console.error(
+      "[report] follow-up compose failed, using the fixed layout:",
+      error,
+    );
+    input.emit({ type: "report_program", program: null });
+    composed = { headline: null, program: null, dataset: null };
+    answer = await write(input, report, analysis.input.attributes);
+  }
+  input.emit({
+    type: "research_step",
+    step: {
+      id: "write",
+      label: "Menyusun jawaban",
+      status: "done",
+      detail: null,
+    },
+  });
+  const extra: ReportExtra = { gaps: previous.gaps, followUps: null };
+  input.emit({ type: "report_extra", extra });
+  return {
+    kind: "report",
+    answer,
+    report: { ...report, ...composed, ...extra },
+  };
+}
+
 export async function runReportPipeline(
   input: PipelineInput,
 ): Promise<PipelineResult> {
@@ -545,6 +627,11 @@ export async function runReportPipeline(
 
   // 1. Plan
   const planned = await plan(input);
+  if (planned.mode === "followup") {
+    const page = await followUpPage(input);
+    if (page) return page;
+    console.info("[report] no earlier papers to follow up on, searching");
+  }
   if (planned.mode === "chat" || planned.queries.length === 0) {
     console.info(
       `[report] planner chose chat for: ${input.question.slice(0, 80)}`,

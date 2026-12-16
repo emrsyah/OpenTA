@@ -36,11 +36,11 @@ export function TopBar({
       <Button
         variant="ghost"
         size="icon-sm"
-        className="-ml-1.5 text-ink-10 md:hidden"
+        className="-ml-2.5 text-ink-10 max-md:size-11 md:hidden"
         onClick={() => setMobileOpen(true)}
         aria-label="Buka menu"
       >
-        <ListIcon className="size-[18px]" />
+        <ListIcon className="size-5" />
       </Button>
       {collapsed && (
         <Button

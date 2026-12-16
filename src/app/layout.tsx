@@ -79,6 +79,8 @@ export const viewport: Viewport = {
   ],
   width: "device-width",
   initialScale: 1,
+  // Draw under the home indicator; bars pad themselves with the safe-area insets.
+  viewportFit: "cover",
   // The Android keyboard shrinks the layout, as on iOS, so the composer stays above it.
   interactiveWidget: "resizes-content",
 };

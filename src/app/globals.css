@@ -424,6 +424,12 @@
   }
 }
 
+/* A status tint laid over `raised`, so a toast never shows the page through it (the dark
+   tints are translucent). One flat colour: both layers are the same, nothing fades. */
+@utility tint-over-raised {
+  background: linear-gradient(var(--tint), var(--tint)), var(--color-raised);
+}
+
 /* Reduced motion: keep fades, drop travel and scale. */
 @media (prefers-reduced-motion: reduce) {
   [data-slot$="-content"],

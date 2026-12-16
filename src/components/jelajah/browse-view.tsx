@@ -293,7 +293,7 @@ export function BrowseView({ data }: { data: BrowseData }) {
       toast.error("Masuk dulu untuk bertanya", {
         id: "auth-required",
         action: {
-          label: "Masuk dengan Google",
+          label: "Masuk",
           onClick: () => {
             toast.dismiss("auth-required");
             signInGoogle();
@@ -346,7 +346,10 @@ export function BrowseView({ data }: { data: BrowseData }) {
       <TopBar>
         <Breadcrumb items={[{ label: "Jelajah" }]} />
       </TopBar>
-      <div ref={rootRef} className="@container flex-1 px-5 pb-10 md:px-6">
+      <div
+        ref={rootRef}
+        className="@container flex-1 px-5 pt-4 pb-10 md:px-6 md:pt-6"
+      >
         <div
           className={cn(
             "grid items-start gap-6",

@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Composer } from "@/components/beranda/composer";
 import type { ChatFilters } from "@/components/chat/chat-filter-types";
 import { NotePencilIcon } from "@/components/icons";
@@ -93,7 +100,11 @@ export function ResearchThread({
     window.history.replaceState(null, "", `/${conversationId}`);
   }, []);
 
-  // A new question scrolls into view at the top; the answer then grows below it.
+  // A new question moves to the top of the view, like a chat: its turn is at least a
+  // screen tall (the answer grows into the empty room below it), then it scrolls up.
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const room = useRoom(scrollerRef, dockRef);
   const count = turns.length;
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when a turn is added
   useEffect(() => {
@@ -155,7 +166,10 @@ export function ResearchThread({
       </TopBar>
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
+        <div
+          ref={scrollerRef}
+          className="flex min-w-0 flex-1 flex-col overflow-y-auto"
+        >
           <div className="mx-auto flex w-full max-w-190 flex-1 flex-col gap-10 px-5 pt-4 pb-10 md:px-6">
             {turns.map((turn, i) => {
               const isLast = i === turns.length - 1;
@@ -163,8 +177,14 @@ export function ResearchThread({
               return (
                 <article
                   key={turn.id}
-                  className="flex scroll-mt-20 flex-col gap-6"
+                  className="flex scroll-mt-4 flex-col gap-6"
                   ref={isLast ? lastQuestionRef : undefined}
+                  // Only a question asked here: a reopened chat starts where it ended.
+                  style={
+                    isLast && i >= storedTurns.length && room
+                      ? { minHeight: room }
+                      : undefined
+                  }
                 >
                   <div className="max-w-117 self-end rounded-xl bg-well px-3.5 py-2.5 text-read whitespace-pre-wrap text-ink-12">
                     {turn.question}
@@ -183,7 +203,10 @@ export function ResearchThread({
             })}
           </div>
 
-          <div className="sticky bottom-0 z-10 bg-panel px-5 pt-2 pb-4 md:px-6">
+          <div
+            ref={dockRef}
+            className="sticky bottom-0 z-10 bg-panel px-5 pt-2 pb-4 md:px-6"
+          >
             <div className="mx-auto w-full max-w-190">
               <Composer
                 ref={inputRef}
@@ -234,4 +257,29 @@ export function ResearchThread({
 /** The previous answer with papers: one written from it without searching cites its numbers. */
 function earlierOf(turns: Turn[], i: number): Turn | undefined {
   return turns.slice(0, i).findLast((t) => t.report || t.sources.length);
+}
+
+/**
+ * Height a turn needs so its question can scroll to the top of the thread: the view
+ * minus the dock, the turn's scroll margin (16) and the list's bottom padding (40).
+ * Kept in step with the window, the keyboard and the dock growing as the student types.
+ */
+function useRoom(
+  scroller: React.RefObject<HTMLDivElement | null>,
+  dock: React.RefObject<HTMLDivElement | null>,
+): number | null {
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const s = scroller.current;
+    const d = dock.current;
+    if (!s || !d) return;
+    const measure = () =>
+      setRoom(Math.max(0, s.clientHeight - d.offsetHeight - 56));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(s);
+    observer.observe(d);
+    return () => observer.disconnect();
+  }, [scroller, dock]);
+  return room;
 }
